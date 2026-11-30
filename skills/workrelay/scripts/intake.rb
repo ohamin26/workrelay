@@ -240,6 +240,7 @@ module WorkRelayIntake
               end
     skill_version = read_regular(File.expand_path('../VERSION', __dir__), 128, 'Skill version').strip
     snapshot = JSON.pretty_generate(
+      'receiptSchemaVersion' => 1,
       'skillVersion' => version(skill_version, 'Skill version'),
       'profile' => profile.slice('id', 'version'),
       'task' => task,

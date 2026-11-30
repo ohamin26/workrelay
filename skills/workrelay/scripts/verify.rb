@@ -1,0 +1,319 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require_relative 'intake'
+require 'time'
+
+module WorkRelayVerify
+  INPUT_LIMIT = 1024 * 1024
+  SHA256 = /\A[0-9a-f]{64}\z/
+  REVISION = /\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/
+  KINDS = %w[behavior scope].freeze
+  STATUSES = %w[pass fail unverified].freeze
+  STATES = %w[running interrupted needs_input blocked completed].freeze
+  INTAKE_KEYS = %w[skillVersion profile task source workspace recordsDir roles verification
+                   destination suggestedDestination publicationAuthority].freeze
+  CRITERION_KEYS = %w[id kind required method outcome].freeze
+  PLAN_KEYS = %w[schemaVersion task intakeSha256 intakeSkillVersion verifierSkillVersion createdAt criteria].freeze
+  RESULT_KEYS = %w[planSha256 revision state nextAction checks].freeze
+
+  USAGE = <<~TEXT
+    Usage: ruby verify.rb plan   --intake RECEIPT.json --criteria CRITERIA.json
+           ruby verify.rb record --intake RECEIPT.json --run RUN --results RESULTS.json
+
+    Freeze behavioral and scope criteria against an existing intake receipt.
+    Save private local observations without executing checks or accessing remotes.
+    Plan output is private. Record output contains only state and result counts.
+  TEXT
+
+  InvalidInput = WorkRelayIntake::InvalidInput
+  RecordError = WorkRelayIntake::RecordError
+  Intake = Struct.new(:task, :records, :sha256, :profile_criteria, :skill_version)
+
+  module_function
+
+  def parse_options(args)
+    command, *flags = args
+    required = case command
+               when 'plan' then %w[--intake --criteria]
+               when 'record' then %w[--intake --run --results]
+               else raise InvalidInput, 'Choose plan or record. Use --help for usage.'
+               end
+    options = {}
+    flags.each_slice(2) do |flag, value|
+      unless required.include?(flag) && !options.key?(flag) && value && !value.empty? && !value.start_with?('--')
+        raise InvalidInput, 'Invalid or repeated option. Use --help for usage.'
+      end
+      options[flag] = value
+    end
+    raise InvalidInput, 'A required option is missing. Use --help for usage.' unless options.size == required.size
+
+    [command, options]
+  end
+
+  def json(raw, label)
+    JSON.parse(raw, object_class: WorkRelayIntake::UniqueKeys, allow_duplicate_key: false)
+  rescue JSON::ParserError, InvalidInput
+    raise InvalidInput, "#{label} must be valid JSON without duplicate keys."
+  end
+
+  def private_file?(stat)
+    stat.file? && stat.uid == Process.euid && (stat.mode & 0o777) == 0o600
+  end
+
+  def read_private(path, label)
+    original = File.lstat(path)
+    raise InvalidInput, "#{label} must be a user-owned regular file with mode 0600." unless private_file?(original)
+
+    File.open(path, File::RDONLY | File::NONBLOCK | File::NOFOLLOW) do |io|
+      current = io.stat
+      unless private_file?(current) && [current.dev, current.ino] == [original.dev, original.ino]
+        raise InvalidInput, "#{label} changed while opening it."
+      end
+
+      WorkRelayIntake.bounded_utf8(io, INPUT_LIMIT, label)
+    end
+  rescue SystemCallError, IOError
+    raise InvalidInput, "Cannot read #{label.downcase} as a private regular file."
+  end
+
+  def owned_directory!(path)
+    dir = File.lstat(path)
+    unless dir.directory? && dir.uid == Process.euid && (dir.mode & 0o022).zero?
+      raise InvalidInput, 'Records directory must be user-owned and not writable by others.'
+    end
+  end
+
+  def intake_snapshot(input)
+    intake_path = File.expand_path(input)
+    records = File.realpath(File.dirname(intake_path))
+    owned_directory!(records)
+    raw = read_private(File.join(records, File.basename(intake_path)), 'Intake receipt')
+    snap = WorkRelayIntake.object(json(raw, 'Intake receipt'), INTAKE_KEYS, 'Intake receipt',
+                                  %w[receiptSchemaVersion])
+    skill_version = WorkRelayIntake.version(snap['skillVersion'], 'Intake skill version')
+    if snap.key?('receiptSchemaVersion')
+      schema = snap['receiptSchemaVersion']
+      raise InvalidInput, 'Unsupported intake receipt schema.' unless schema.is_a?(Integer) && schema == 1
+    elsif skill_version != '0.1.0'
+      raise InvalidInput, 'Intake receipt is missing its schema version.'
+    end
+    task = WorkRelayIntake.slug(snap['task'], 'Intake task')
+    unless snap['recordsDir'] == records && File.basename(intake_path) == "#{task}.intake.json" &&
+           snap['publicationAuthority'] == 'not_granted'
+      raise InvalidInput, 'Intake receipt does not match this task or records directory.'
+    end
+
+    profile = WorkRelayIntake.object(snap['profile'], %w[id version], 'Intake profile')
+    WorkRelayIntake.slug(profile['id'], 'Intake profile id')
+    WorkRelayIntake.version(profile['version'], 'Intake profile version')
+    source = WorkRelayIntake.object(snap['source'], %w[type sha256], 'Intake source')
+    unless %w[chat file].include?(source['type']) && source['sha256'].is_a?(String) && SHA256.match?(source['sha256'])
+      raise InvalidInput, 'Intake source is invalid.'
+    end
+    workspace = WorkRelayIntake.object(snap['workspace'], %w[mode path], 'Intake workspace')
+    unless %w[current directory worktree].include?(workspace['mode']) &&
+           WorkRelayIntake.descriptive_text(workspace['path'], 'Intake workspace path').start_with?('/')
+      raise InvalidInput, 'Intake workspace is invalid.'
+    end
+    roles = WorkRelayIntake.object(snap['roles'], %w[implementer verifier], 'Intake roles')
+    roles.each_value { |value| WorkRelayIntake.descriptive_text(value, 'Intake role') }
+    %w[destination suggestedDestination].each do |field|
+      next if snap[field].nil?
+
+      destination = WorkRelayIntake.object(snap[field], %w[target base], 'Intake destination')
+      WorkRelayIntake.destination(destination['target'], destination['base'], 'Intake destination')
+    end
+    Intake.new(task, records, Digest::SHA256.hexdigest(raw), profile_criteria(snap['verification']), skill_version)
+  rescue SystemCallError, IOError
+    raise InvalidInput, 'Cannot locate a private intake receipt.'
+  end
+
+  def profile_criteria(checks)
+    unless checks.is_a?(Array) && !checks.empty?
+      raise InvalidInput, 'Intake receipt has no verification criteria.'
+    end
+
+    checks.map.with_index(1) do |item, index|
+      check = WorkRelayIntake.object(item, %w[method outcome], 'Profile verification criterion')
+      check.each_value { |value| WorkRelayIntake.descriptive_text(value, 'Profile verification criterion') }
+      { 'id' => "profile-#{index}", 'kind' => 'behavior', 'required' => true }.merge(check)
+    end
+  end
+
+  def validated_criteria(value)
+    raise InvalidInput, 'Criteria must be an array.' unless value.is_a?(Array)
+
+    ids = {}
+    value.each do |item|
+      check = WorkRelayIntake.object(item, CRITERION_KEYS, 'Criterion')
+      id = WorkRelayIntake.slug(check['id'], 'Criterion id')
+      raise InvalidInput, 'Criterion ids must be unique.' if ids[id]
+
+      ids[id] = true
+      unless KINDS.include?(check['kind']) && [true, false].include?(check['required'])
+        raise InvalidInput, 'Each criterion must have a valid kind and boolean required flag.'
+      end
+      if check['kind'] == 'scope' && !check['required']
+        raise InvalidInput, 'Scope criteria must be required.'
+      end
+      %w[method outcome].each { |key| WorkRelayIntake.descriptive_text(check[key], 'Criterion method or outcome') }
+    end
+    unless value.any? { |check| check['kind'] == 'scope' }
+      raise InvalidInput, 'At least one required scope criterion is needed.'
+    end
+
+    value
+  end
+
+  def save_private(records, filename, data)
+    owned_directory!(records)
+    target = File.join(records, filename)
+    Tempfile.create('.verification-', records) do |file|
+      file.chmod(0o600)
+      file.binmode
+      file.write(data)
+      file.close
+      # Atomic, create-only: concurrent writers cannot replace a saved checkpoint.
+      File.link(file.path, target)
+    end
+  rescue Errno::EEXIST
+    raise RecordError, 'Verification record already exists; existing records are never overwritten.'
+  rescue SystemCallError, IOError
+    raise RecordError, 'Cannot safely create the private verification record.'
+  end
+
+  def plan_filename(task)
+    "#{task}.verification-plan.json"
+  end
+
+  def freeze_plan(options, intake, verifier_version)
+    raw = WorkRelayIntake.read_regular(options.fetch('--criteria'), INPUT_LIMIT, 'Criteria')
+    extra = json(raw, 'Criteria')
+    raise InvalidInput, 'Criteria must be an array.' unless extra.is_a?(Array)
+
+    criteria = validated_criteria(intake.profile_criteria + extra)
+    plan = { 'schemaVersion' => 1, 'task' => intake.task, 'intakeSha256' => intake.sha256,
+             'intakeSkillVersion' => intake.skill_version, 'verifierSkillVersion' => verifier_version,
+             'createdAt' => Time.now.utc.iso8601, 'criteria' => criteria }
+    content = JSON.pretty_generate(plan) + "\n"
+    raise InvalidInput, 'Verification plan is too large.' if content.bytesize > INPUT_LIMIT
+
+    save_private(intake.records, plan_filename(intake.task), content)
+    { 'planSha256' => Digest::SHA256.hexdigest(content), 'criteria' => criteria }
+  end
+
+  def load_plan(intake)
+    raw = read_private(File.join(intake.records, plan_filename(intake.task)), 'Verification plan')
+    plan = WorkRelayIntake.object(json(raw, 'Verification plan'), PLAN_KEYS, 'Verification plan')
+    unless plan['schemaVersion'].is_a?(Integer) && plan['schemaVersion'] == 1 &&
+           plan['task'] == intake.task && plan['intakeSha256'] == intake.sha256 &&
+           plan['intakeSkillVersion'] == intake.skill_version
+      raise InvalidInput, 'Verification plan does not match the intake receipt.'
+    end
+
+    WorkRelayIntake.descriptive_text(plan['createdAt'], 'Plan timestamp')
+    WorkRelayIntake.version(plan['verifierSkillVersion'], 'Plan verifier skill version')
+    criteria = validated_criteria(plan['criteria'])
+    unless criteria.first(intake.profile_criteria.size) == intake.profile_criteria
+      raise InvalidInput, 'Verification plan does not contain the frozen profile criteria.'
+    end
+
+    [criteria, Digest::SHA256.hexdigest(raw)]
+  end
+
+  def private_text(value, label, allow_blank: false)
+    unless value.is_a?(String) && (allow_blank || !value.strip.empty?) &&
+           !value.match?(/[[:cntrl:]&&[^\t\r\n]]/)
+      raise InvalidInput, "#{label} must be text#{allow_blank ? '' : ' and must not be empty'}."
+    end
+  end
+
+  def checked_outcomes(criteria, values)
+    raise InvalidInput, 'Checks must be an array covering every criterion.' unless values.is_a?(Array)
+
+    known = criteria.each_with_object({}) { |check, map| map[check.fetch('id')] = check }
+    observed = {}
+    values.each do |item|
+      unless item.is_a?(Hash) && STATUSES.include?(item['status'])
+        raise InvalidInput, 'Each check needs a valid observation status.'
+      end
+
+      detail = item['status'] == 'unverified' ? 'reason' : 'evidence'
+      WorkRelayIntake.object(item, ['id', 'status', detail], 'Observation')
+      id = item['id']
+      unless known.key?(id) && !observed.key?(id)
+        raise InvalidInput, 'Observation ids must match frozen criteria without duplicates.'
+      end
+
+      private_text(item[detail], 'Observation evidence or reason')
+      observed[id] = item
+    end
+    if observed.size != known.size
+      raise InvalidInput, 'Checks must be an array covering every criterion.'
+    end
+
+    criteria.map { |criterion| criterion.merge(observed.fetch(criterion['id'])) }
+  end
+
+  def record_run(options, intake, verifier_version)
+    run = WorkRelayIntake.slug(options.fetch('--run'), 'Run id')
+    criteria, plan_sha = load_plan(intake)
+    raw_result = WorkRelayIntake.read_regular(options.fetch('--results'), INPUT_LIMIT, 'Results')
+    result = WorkRelayIntake.object(json(raw_result, 'Results'), RESULT_KEYS, 'Results')
+    unless result['planSha256'] == plan_sha
+      raise InvalidInput, 'Results do not match the frozen verification plan digest.'
+    end
+
+    revision = result['revision']
+    unless revision.is_a?(String) && REVISION.match?(revision)
+      raise InvalidInput, 'Results must identify a 40- or 64-character lowercase hex revision.'
+    end
+
+    state = result['state']
+    raise InvalidInput, 'Unknown verification state.' unless STATES.include?(state)
+
+    private_text(result['nextAction'], 'Next action', allow_blank: state == 'completed')
+    checks = checked_outcomes(criteria, result['checks'])
+    if state == 'completed' && checks.any? { |check| check['required'] && check['status'] != 'pass' }
+      raise InvalidInput, 'Verification cannot be completed while a required check failed or is unverified.'
+    end
+
+    private_record = result.merge('schemaVersion' => 1, 'task' => intake.task, 'run' => run,
+                                  'intakeSha256' => intake.sha256, 'intakeSkillVersion' => intake.skill_version,
+                                  'verifierSkillVersion' => verifier_version, 'observedAt' => Time.now.utc.iso8601,
+                                  'checks' => checks)
+    save_private(intake.records, "#{intake.task}.#{run}.verification.json", JSON.pretty_generate(private_record) + "\n")
+    counts = KINDS.each_with_object({}) do |kind, totals|
+      totals[kind] = STATUSES.each_with_object({}) { |status, by_status| by_status[status] = 0 }
+    end
+    checks.each { |check| counts.fetch(check.fetch('kind'))[check.fetch('status')] += 1 }
+    { 'state' => state, 'counts' => counts }
+  end
+
+  def run(args)
+    if args == ['--help'] || args == ['-h']
+      puts USAGE
+      return 0
+    end
+
+    command, options = parse_options(args)
+    intake = intake_snapshot(options.fetch('--intake'))
+    raw_version = WorkRelayIntake.read_regular(File.expand_path('../VERSION', __dir__), 128, 'Skill version')
+    verifier_version = WorkRelayIntake.version(raw_version.strip, 'Verifier skill version')
+    payload = command == 'plan' ? freeze_plan(options, intake, verifier_version) : record_run(options, intake, verifier_version)
+    puts JSON.pretty_generate(payload)
+    0
+  rescue InvalidInput => e
+    warn "Error: #{e.message}"
+    64
+  rescue RecordError => e
+    warn "Error: #{e.message}"
+    73
+  rescue SystemCallError, IOError, EncodingError, JSON::GeneratorError, ArgumentError
+    warn 'Error: Cannot process the private verification data.'
+    74
+  end
+end
+
+exit WorkRelayVerify.run(ARGV) if $PROGRAM_NAME == __FILE__
