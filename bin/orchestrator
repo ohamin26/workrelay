@@ -14,6 +14,7 @@ Usage:
 Commands:
   orchestrate       Create an orchestration session via orchestration/run-task.sh.
   validate-session  Run configured validation via orchestration/validate-session.sh.
+  resume-session    Find an existing session and reconcile its GitHub pull request.
   cleanup-session   Clean up an orchestration session via orchestration/cleanup-session.sh.
   status            Show read-only orchestration workspace status.
   init-opencode     Generate reusable opencode command wrappers.
@@ -22,6 +23,7 @@ Examples:
   orchestrator orchestrate example-web feature-reservation-flow --request "Review this flow"
   orchestrator orchestrate --base-branch main example-web feature-reservation-flow --no-attach
   orchestrator validate-session --dry-run example-web feature-reservation-flow
+  orchestrator resume-session --target owner/example-web example-web feature-reservation-flow
   orchestrator cleanup-session --keep-branch example-web feature-reservation-flow
   orchestrator status
   orchestrator init-opencode --scope user --orchestrator-command /path/to/orchestrator/bin/orchestrator
@@ -322,6 +324,9 @@ case "$COMMAND" in
     ;;
   validate-session|validate)
     delegate "$SCRIPTS_DIR/validate-session.sh" "$@"
+    ;;
+  resume-session)
+    delegate "$SCRIPTS_DIR/resume-session.sh" "$@"
     ;;
   cleanup-session|cleanup)
     delegate "$SCRIPTS_DIR/cleanup-session.sh" "$@"
