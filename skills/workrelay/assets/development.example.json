@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "development-example",
+  "version": "1.0.0",
+  "sources": ["chat", "file"],
+  "workspace": { "mode": "current", "path": "." },
+  "recordsDir": "records",
+  "roles": {
+    "implementer": "기본 에이전트",
+    "verifier": "기본 에이전트"
+  },
+  "verification": [
+    {
+      "method": "브라우저에서 키보드로 확인",
+      "outcome": "모바일 화면에서 Tab과 Enter로 세 링크를 각각 열 수 있다."
+    }
+  ],
+  "defaults": { "target": "example/web", "base": "main" }
+}

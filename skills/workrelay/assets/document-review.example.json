@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "document-review-example",
+  "version": "1.0.0",
+  "sources": ["chat", "file"],
+  "workspace": { "mode": "current", "path": "." },
+  "recordsDir": "records",
+  "roles": {
+    "implementer": "기본 에이전트",
+    "verifier": "기본 에이전트"
+  },
+  "verification": [
+    {
+      "method": "원본 비교와 보고서의 근거 확인",
+      "outcome": "원본은 그대로이고 각 지적에 근거 문단이 있다."
+    }
+  ],
+  "defaults": { "target": "example/docs", "base": "main" }
+}

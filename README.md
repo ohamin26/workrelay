@@ -2,6 +2,10 @@
 
 작업마다 독립된 Git worktree와 tmux 세션을 준비하고, 요청·검증 결과를 기록하는 실행기입니다. 실행 중 끊긴 작업은 [작업 재개](docs/task-resume/usage.md) 명령으로 기존 worktree와 GitHub PR을 다시 찾을 수 있습니다. 조회가 기본이며, 명시적으로 요청한 경우에만 검증·푸시한 기존 브랜치의 PR을 엽니다. 커밋·푸시·머지는 이 명령이 수행하지 않습니다. [전체 설계](docs/pr-workflow/design.md)는 별도입니다.
 
+## 범용 스킬로 시작하기
+
+[WorkRelay 스킬](skills/workrelay/SKILL.md)은 Git 저장소 밖의 채팅·파일 요청도 받습니다. 사용자 프로필에서 작업 공간·역할·검증할 결과·기록 위치를 정하고, 작업마다 PR을 낼 저장소와 대상 브랜치를 별도로 선택합니다. 접수만으로 게시 권한이 생기지는 않습니다. [설치와 첫 접수 예시](docs/portable-intake/usage.md)
+
 ## 기준선 검증
 
 저장소 루트에서 두 테스트 묶음을 실행합니다. 기존 패키지 이름(`worktree-orchestrator`)과 CLI 이름(`orchestrator`)은 호환성을 위해 유지합니다.
