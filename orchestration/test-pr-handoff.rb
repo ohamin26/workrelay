@@ -1,0 +1,537 @@
+# frozen_string_literal: true
+
+require 'fileutils'
+require 'json'
+require 'open3'
+require 'rbconfig'
+require 'tmpdir'
+
+# Run the distributed skill from an issue-less non-Git inbox, using real local
+# Git and the intake/verification CLIs. Only the GitHub API is simulated.
+class PullRequestHandoffTest
+  SKILL = File.expand_path('../skills/workrelay', __dir__)
+  TARGET = 'example-org/submission'
+  BASE = 'docs/reviewed'
+  BRANCH = 'feature/report'
+  TASK = 'review-report'
+  RUN = 'full-review'
+  PR_URL = "https://github.com/#{TARGET}/pull/42"
+  PRIVATE = '/private/report logs/reviewer@example.invalid.txt'
+  BODY = "Reviewed public PR body.\n"
+  TITLE = 'Deliver reviewed report'
+
+  GH = <<~'MOCK'
+    require 'json'
+    fixture = ENV.fetch('HANDOFF_FIXTURE')
+    config = JSON.parse(File.read(File.join(fixture, 'remote.json')))
+    prs_path = File.join(fixture, 'pulls.json')
+    pulls = JSON.parse(File.read(prs_path))
+    args = ARGV
+    endpoint = args.find { |arg| arg.start_with?('repos/') }
+    method = (args[args.index('--method') + 1] if args.include?('--method')) || 'GET'
+    File.open(File.join(fixture, 'requests.log'), 'a') { |log| log.puts("#{method} #{endpoint}") }
+
+    def response(payload)
+      puts JSON.generate(payload)
+      exit 0
+    end
+
+    def deny(message)
+      warn message
+      exit 1
+    end
+
+    abort 'Unexpected gh command' unless args.shift == 'api' && args.each_cons(2).include?(%w[--hostname github.com])
+    deny('gh: Not authorized (HTTP 403)') if config['apiDenied']
+    repo = "repos/#{config.fetch('target')}"
+    if method == 'GET'
+      case endpoint
+      when repo
+        response(config.fetch('repository'))
+      when "#{repo}/pulls"
+        abort 'Missing complete pagination' unless args.include?('--paginate') && args.include?('--slurp')
+        wanted = args.each_cons(2).select { |flag, _| flag == '-f' }.map(&:last)
+        query = wanted.map { |opt| opt.split('=', 2) }.to_h
+        abort 'Expected exact head in all-state lookup' unless query['state'] == 'all' && query['head'].start_with?("#{config['target'].split('/').first}:")
+        head = query.fetch('head').split(':', 2).last
+        matches = pulls.select do |pr|
+          pr.dig('head', 'ref') == head && (!query['base'] || pr.dig('base', 'ref') == query['base'])
+        end
+        response([[], matches])
+      when "#{repo}/pulls/42"
+        pr = config.fetch('finalPRDetail') { pulls.find { |item| item['number'] == 42 } }
+        pr ? response(pr) : deny('gh: Not Found (HTTP 404)')
+      else
+        prefix = "#{repo}/git/ref/heads/"
+        if endpoint.to_s.start_with?(prefix)
+          branch = endpoint.delete_prefix(prefix)
+          sha = config.fetch('refs')[branch]
+          deny('gh: Not Found (HTTP 404)') unless sha
+          response('ref' => "refs/heads/#{branch}", 'object' => { 'type' => 'commit', 'sha' => sha })
+        end
+      end
+    elsif method == 'POST' && endpoint == "#{repo}/pulls"
+      abort 'Expected JSON request' unless args.each_cons(2).include?(%w[--input -])
+      body = JSON.parse($stdin.read)
+      abort 'Unexpected title/body' unless body.values_at('title', 'body') == [config['title'], config['body']]
+      abort 'Duplicate remote PR mutation' unless pulls.empty?
+      pr = config.fetch('prTemplate')
+      abort 'Wrong base/head sent' unless body.values_at('base', 'head') == [pr.dig('base', 'ref'), pr.dig('head', 'ref')]
+      pulls.push(pr)
+      File.write(prs_path, JSON.generate(pulls))
+      deny('gh: transport disconnected after creation') if config['lostResponse']
+      response(pr)
+    end
+    abort "Unexpected fixture endpoint: #{method} #{endpoint}"
+  MOCK
+
+  def initialize(root)
+    @root = root
+    @inbox = File.join(root, 'inbox no git')
+    @repo = File.join(root, 'submission checkout')
+    @records = File.join(root, 'private records')
+    @bin = File.join(root, 'bin')
+    @skill = File.join(root, 'copied skill')
+    @profile = File.join(root, 'profile.json')
+    @criteria = File.join(root, 'criteria.json')
+    @submission = File.join(root, 'reviewed.md')
+    @intake = File.join(@records, "#{TASK}.intake.json")
+    @body = File.join(root, 'public-draft.md')
+    [@inbox, @records, @bin].each { |path| Dir.mkdir(path, 0o700) }
+    FileUtils.cp_r(SKILL, @skill)
+    File.write(File.join(@inbox, 'report.md'), "Document to review.\n")
+    File.write(@body, BODY)
+    File.write(File.join(@bin, 'gh'), "#!#{RbConfig.ruby}\n#{GH}")
+    File.chmod(0o700, File.join(@bin, 'gh'))
+    @env = {
+      'PATH' => "#{@bin}#{File::PATH_SEPARATOR}#{ENV.fetch('PATH')}",
+      'HANDOFF_FIXTURE' => root,
+      'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => File::NULL,
+      'GIT_ALLOW_PROTOCOL' => '' # No accidental real network access by Git.
+    }
+    git_init
+    prepare_verified_task
+  end
+
+  def git_init
+    capture_git('init', '-q', '-b', 'main', @repo, chdir: @root)
+    git('config', 'user.name', 'Test')
+    git('config', 'user.email', 'test@example.invalid')
+    git('remote', 'add', 'origin', "https://github.com/#{TARGET}.git")
+    git('commit', '-qm', 'baseline', '--allow-empty')
+    @base_sha = git('rev-parse', 'HEAD').strip
+    git('switch', '-qc', BRANCH)
+    File.write(File.join(@repo, 'report.md'), "A private file was reviewed.\n")
+    git('add', 'report.md')
+    git('commit', '-qm', 'verified')
+    @sha = git('rev-parse', 'HEAD').strip
+  end
+
+  def capture_git(*args, chdir:)
+    output, stderr, status = Open3.capture3(@env, 'git', *args, chdir: chdir)
+    assert(status.success?, "Git fixture failed: #{stderr}")
+    output
+  end
+
+  def git(*args)
+    capture_git(*args, chdir: @repo)
+  end
+
+  def assert(condition, message)
+    raise message unless condition
+  end
+
+  def json_write(path, payload)
+    File.open(path, 'w', 0o600) { |file| file.puts JSON.generate(payload) }
+  end
+
+  def json_read(path)
+    JSON.parse(File.read(path))
+  end
+
+  def cli(script, *args)
+    Open3.capture3(@env, RbConfig.ruby, File.join(@skill, 'scripts', script), *args, chdir: @inbox)
+  end
+
+  def prepare(*args)
+    stdout, stderr, status = cli(*args)
+    assert(status.success?, "Cannot prepare fixture (#{args.first}): #{stderr}")
+    JSON.parse(stdout)
+  end
+
+  def prepare_verified_task
+    intake(TASK)
+    json_write(@criteria, [{
+      'id' => 'input-unchanged', 'kind' => 'scope', 'required' => true,
+      'method' => 'Compare file bytes', 'outcome' => 'Source file stays unchanged'
+    }])
+    @plan = prepare('verify.rb', 'plan', '--intake', @intake, '--criteria', @criteria).fetch('planSha256')
+    verify(RUN)
+    verify('blocked', state: 'blocked')
+    verify('wrong-revision', revision: @base_sha)
+    verify('content-sha', revision: 'a' * 64)
+  end
+
+  def intake(task, selected: true)
+    json_write(@profile, {
+      'schemaVersion' => 1, 'id' => 'test-profile', 'version' => '1.0.0', 'sources' => ['file'],
+      'workspace' => { 'mode' => 'directory', 'path' => @inbox }, 'recordsDir' => @records,
+      'roles' => { 'implementer' => 'author', 'verifier' => 'reviewer' },
+      'defaults' => { 'target' => TARGET, 'base' => BASE },
+      'verification' => [{ 'method' => 'Read report', 'outcome' => 'Report discusses observed results' }]
+    })
+    args = ['intake.rb', '--profile', @profile, '--task', task, '--file', 'report.md', '--record']
+    args += ['--target', TARGET, '--base', BASE] if selected
+    prepare(*args)
+    File.join(@records, "#{task}.intake.json")
+  end
+
+  def verify(run, revision: @sha, state: 'completed', intake: @intake, plan: @plan)
+    checks = %w[profile-1 input-unchanged].map { |id| { 'id' => id, 'status' => 'pass', 'evidence' => PRIVATE } }
+    if state != 'completed'
+      checks.first.delete('evidence')
+      checks.first.merge!('status' => 'unverified', 'reason' => PRIVATE)
+    end
+    json_write(@submission, {
+      'planSha256' => plan, 'revision' => revision, 'state' => state,
+      'nextAction' => state == 'completed' ? '' : PRIVATE, 'checks' => checks
+    })
+    prepare('verify.rb', 'record', '--intake', intake, '--run', run, '--results', @submission)
+  end
+
+  def verify_path(run)
+    File.join(@records, "#{TASK}.#{run}.verification.json")
+  end
+
+  def handoff_path(run = RUN)
+    File.join(@records, "#{TASK}.#{run}.handoff.json")
+  end
+
+  def pin_path
+    File.join(@records, "#{TASK}.handoff-pin.json")
+  end
+
+  def pr
+    {
+      'number' => 42, 'html_url' => PR_URL, 'state' => 'open', 'draft' => false,
+      'base' => { 'ref' => BASE, 'repo' => { 'full_name' => TARGET } },
+      'head' => { 'ref' => BRANCH, 'repo' => { 'full_name' => TARGET }, 'sha' => @sha }
+    }
+  end
+
+  def fake_remote(pulls: [], push_access: true, refs: { BASE => @base_sha, BRANCH => @sha }, **opts)
+    @remote = {
+      'target' => TARGET, 'repository' => { 'full_name' => TARGET, 'permissions' => { 'push' => push_access } },
+      'refs' => refs, 'title' => TITLE, 'body' => BODY, 'prTemplate' => pr
+    }.merge(opts.transform_keys(&:to_s))
+    json_write(File.join(@root, 'remote.json'), @remote)
+    json_write(File.join(@root, 'pulls.json'), pulls)
+  end
+
+  def requests
+    File.readlines(File.join(@root, 'requests.log'), chomp: true)
+  rescue Errno::ENOENT
+    []
+  end
+
+  def posts
+    requests.count { |request| request.start_with?('POST ') }
+  end
+
+  def cli_handoff(*args, run: RUN, branch: BRANCH, intake: @intake)
+    stdout, stderr, status = cli('handoff.rb', '--intake', intake, '--run', run, '--checkout', @repo,
+                                 '--branch', branch, *args)
+    [stdout, stderr].each do |channel|
+      [PRIVATE, @root, @records, @inbox].each do |private_value|
+        assert(!channel.include?(private_value), 'handoff output leaked private data')
+      end
+    end
+    [stdout, stderr, status]
+  end
+
+  def success(*args, expected_sha: @sha, **opts)
+    stdout, stderr, status = cli_handoff(*args, **opts)
+    assert(status.success?, "handoff unexpectedly failed: stdout #{stdout}; stderr #{stderr}")
+    assert(JSON.parse(stdout) == {
+      'status' => 'handed_off', 'target' => TARGET, 'base' => BASE, 'branch' => BRANCH,
+      'verifiedHead' => expected_sha, 'prUrl' => PR_URL
+    }, "unexpected handoff output: #{stdout}")
+  end
+
+  def reject(*args, expected: nil, advice: nil, **opts)
+    stdout, stderr, status = cli_handoff(*args, **opts)
+    assert(!status.success?, "unexpected successful handoff: #{stdout} #{stderr}")
+    result = JSON.parse(stdout) unless stdout.empty?
+    assert(result.nil? || result['status'] != 'handed_off', 'failure made completion claim')
+    assert(result == { 'status' => expected }, "expected #{expected} rather than #{stdout}") if expected
+    assert(advice.match?(stderr), 'handoff did not provide actionable advice') if advice
+  end
+
+  def publish(body = @body)
+    ['--publish', '--title', TITLE, '--body-file', body]
+  end
+
+  def test(name)
+    [handoff_path, pin_path, File.join(@records, "#{TASK}.handoff-pr.json"), File.join(@root, 'requests.log')].each { |path| FileUtils.rm_f(path) }
+    fake_remote
+    refs = git('for-each-ref')
+    yield
+    assert(git('for-each-ref') == refs, 'handoff mutated Git refs')
+    assert(requests.all? { |call| call.start_with?('GET ') || call == "POST repos/#{TARGET}/pulls" },
+           'handoff called an API outside read/PR create')
+    puts "PASS: #{name}"
+  end
+
+  def assert_incomplete
+    assert(posts.zero? && !File.exist?(handoff_path), 'incomplete handoff performed a mutation or left a success receipt')
+  end
+
+  def run
+    test('a pushed branch without an open PR is incomplete by default') do
+      reject(expected: 'no_pr', advice: /--publish/)
+      assert(!requests.empty?, 'no observable read of branch/PR was performed')
+      assert_incomplete
+    end
+
+    test('an absent remote branch remains incomplete even with explicit publish') do
+      fake_remote(refs: { BASE => @base_sha })
+      reject(*publish)
+      assert_incomplete
+    end
+
+    test('issue-less input creates one remotely confirmed PR and a private receipt') do
+      success(*publish)
+      assert(posts == 1 && json_read(File.join(@root, 'pulls.json')).length == 1, 'wrong number of PR mutations')
+      assert((File.stat(handoff_path).mode & 0o777) == 0o600, 'handoff receipt is not private')
+    end
+
+    test('repeat handoff uses the same open PR and does not replace the receipt') do
+      success(*publish)
+      before = File.stat(handoff_path)
+      success
+      success(*publish)
+      assert(posts == 1 && File.stat(handoff_path).ino == before.ino, 'recovery created another PR or replaced the receipt')
+    end
+
+    test('a saved handoff stops reporting success when its PR later closes') do
+      success(*publish)
+      original_receipt = File.binread(handoff_path)
+      fake_remote(pulls: [pr.merge('state' => 'closed', 'merged' => false)])
+      reject
+      assert(posts == 1 && File.binread(handoff_path) == original_receipt,
+             'closed PR was replaced or the historical receipt was rewritten')
+    end
+
+    test('a saved handoff is not replaced when GitHub returns no matching PR') do
+      success(*publish)
+      original_receipt = File.binread(handoff_path)
+      fake_remote
+      reject(*publish)
+      assert(posts == 1 && File.binread(handoff_path) == original_receipt,
+             'missing PR was replaced or its historical receipt was rewritten')
+    end
+
+    test('a later verification run does not replace a saved PR that disappears') do
+      verify('another-run')
+      success(*publish)
+      fake_remote
+      reject(*publish, run: 'another-run')
+      assert(posts == 1 && !File.exist?(handoff_path('another-run')), 'later run replaced missing PR')
+    end
+
+    test('a later verified commit can reuse the same remote PR') do
+      next_sha = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'newly verified').strip
+      verify('reverified', revision: next_sha)
+      success(*publish)
+      updated = pr
+      updated['head']['sha'] = next_sha
+      fake_remote(pulls: [updated], refs: { BASE => @base_sha, BRANCH => next_sha })
+      git('update-ref', "refs/heads/#{BRANCH}", next_sha, @sha)
+      begin
+        success(run: 'reverified', expected_sha: next_sha)
+        assert(posts == 1, 'verified update did not reuse the existing PR')
+      ensure
+        git('update-ref', "refs/heads/#{BRANCH}", @sha, next_sha)
+      end
+    end
+
+    test('read-only credentials can confirm a matching open PR') do
+      fake_remote(pulls: [pr], push_access: false)
+      success
+      assert(posts.zero?, 'read-only confirmation attempted publication')
+    end
+
+    test('an accepted create with a lost response is reconciled without a second POST') do
+      fake_remote(lostResponse: true)
+      success(*publish)
+      success
+      assert(posts == 1, 'lost response caused another mutation')
+    end
+
+    test('remote denial never completes or publishes') do
+      fake_remote(apiDenied: true)
+      reject(*publish, expected: 'blocked', advice: /authoriz|permission|access/i)
+      assert_incomplete
+    end
+
+    test('missing or non-true write permission prevents publication') do
+      [{}, { 'push' => false }, { 'push' => 'true' }].each do |permissions|
+        fake_remote(repository: { 'full_name' => TARGET, 'permissions' => permissions })
+        reject(*publish)
+      end
+      assert_incomplete
+    end
+
+    test('a closed or merged PR is not an open handoff and is not replaced') do
+      [false, true].each do |merged|
+        fake_remote(pulls: [pr.merge('state' => 'closed', 'merged' => merged)])
+        reject(*publish)
+      end
+      assert_incomplete
+    end
+
+    test('draft PR is not an open handoff and is not replaced') do
+      fake_remote(pulls: [pr.merge('draft' => true)])
+      reject(*publish)
+      assert_incomplete
+    end
+
+    test('wrong remote base does not yield success or a replacement PR') do
+      different = pr.merge('base' => { 'ref' => 'main', 'repo' => { 'full_name' => TARGET } })
+      fake_remote(pulls: [different])
+      reject(*publish)
+      assert_incomplete
+    end
+
+    test('a listed PR that closes before final detail is not handed off') do
+      fake_remote(pulls: [pr], finalPRDetail: pr.merge('state' => 'closed', 'merged' => false))
+      reject(*publish, expected: 'closed')
+      head_read = requests.index("GET repos/#{TARGET}/git/ref/heads/#{BRANCH}")
+      detail_read = requests.index("GET repos/#{TARGET}/pulls/42")
+      assert(head_read && detail_read && detail_read > head_read, 'PR detail did not follow remote head read')
+      assert_incomplete
+    end
+
+    test('a listed PR retargeted before final detail is not handed off') do
+      different = pr.merge('base' => { 'ref' => 'main', 'repo' => { 'full_name' => TARGET } })
+      fake_remote(pulls: [pr], finalPRDetail: different)
+      reject(*publish, expected: 'blocked')
+      head_read = requests.index("GET repos/#{TARGET}/git/ref/heads/#{BRANCH}")
+      detail_read = requests.index("GET repos/#{TARGET}/pulls/42")
+      assert(head_read && detail_read && detail_read > head_read, 'PR detail did not follow remote head read')
+      assert_incomplete
+    end
+
+    test('mismatched remote branch SHA cannot use stale verification') do
+      fake_remote(pulls: [pr], refs: { BASE => @base_sha, BRANCH => @base_sha })
+      reject(*publish, expected: 'head_changed', advice: /verif|head|commit/i)
+      assert_incomplete
+    end
+
+    test('mismatched PR HEAD cannot use stale verification') do
+      stale = pr
+      stale['head']['sha'] = @base_sha
+      fake_remote(pulls: [stale])
+      reject(*publish)
+      assert_incomplete
+    end
+
+    test('GitHub PR from a different source repository is not handed off') do
+      fork = pr
+      fork['head']['repo']['full_name'] = 'somebody-else/submission'
+      fake_remote(pulls: [fork])
+      reject
+      assert_incomplete
+    end
+
+    test('a URL on the wrong repository is not accepted as a handoff') do
+      fake_remote(pulls: [pr.merge('html_url' => 'https://github.com/other-org/submission/pull/42')])
+      reject
+      assert_incomplete
+    end
+
+    test('a checkout with uncommitted files is not handed off') do
+      fake_remote(pulls: [pr])
+      untracked = File.join(@repo, 'unexpected-file')
+      File.write(untracked, 'Unverified material')
+      begin
+        reject
+        assert_incomplete
+      ensure
+        File.unlink(untracked)
+      end
+    end
+
+    test('wrong origin does not attempt publication') do
+      git('remote', 'set-url', '--push', 'origin', 'https://github.com/other-org/submission.git')
+      begin
+        reject(*publish)
+        assert_incomplete
+      ensure
+        git('config', '--unset', 'remote.origin.pushurl')
+      end
+    end
+
+    test('blocked, stale, and non-commit verification cannot hand off') do
+      %w[blocked wrong-revision content-sha].each { |run| reject(*publish, run: run) }
+      assert_incomplete
+    end
+
+    test('changing or removing checks from saved observations blocks handoff') do
+      original = json_read(verify_path(RUN))
+      changed = Marshal.load(Marshal.dump(original))
+      changed.fetch('checks').find { |item| item['id'] == 'input-unchanged' }['required'] = false
+      omitted = Marshal.load(Marshal.dump(original))
+      omitted.fetch('checks').reject! { |item| item['id'] == 'input-unchanged' }
+      begin
+        [changed, omitted, original.merge('intakeSha256' => 'b' * 64)].each do |content|
+          json_write(verify_path(RUN), content)
+          reject(*publish)
+        end
+        assert(requests.empty?, 'different verification criteria reached the remote')
+        assert_incomplete
+      ensure
+        json_write(verify_path(RUN), original)
+      end
+    end
+
+    test('profile destination suggestions cannot grant selection or publish') do
+      draft = intake('suggested-only', selected: false)
+      plan = prepare('verify.rb', 'plan', '--intake', draft, '--criteria', @criteria).fetch('planSha256')
+      verify(RUN, intake: draft, plan: plan)
+      reject(*publish, intake: draft)
+      assert(requests.empty?, 'a destination suggestion triggered remote access')
+      assert_incomplete
+    end
+
+    test('the PR body cannot be a private receipt, including through aliases') do
+      alias_path = File.join(@root, 'linked-receipt.md')
+      File.symlink(verify_path(RUN), alias_path)
+      hardlink = File.join(@root, 'hardlink-receipt.md')
+      File.link(verify_path(RUN), hardlink)
+      [verify_path(RUN), alias_path, hardlink].each { |path| reject(*publish(path)) }
+      assert_incomplete
+    end
+
+    # A second local branch at the same SHA is not an alternate destination for
+    # this task. Keep the second branch outside the test to assert unchanged refs.
+    alt = 'feature/other-report'
+    git('branch', alt, @sha)
+    test('a task already handed off cannot open another PR under a new branch') do
+      fake_remote(refs: { BASE => @base_sha, BRANCH => @sha, alt => @sha })
+      success(*publish)
+      git('switch', '-q', alt)
+      begin
+        reject(*publish, branch: alt)
+        assert(posts == 1, 'the same task opened a second PR')
+      ensure
+        git('switch', '-q', BRANCH)
+      end
+    end
+    puts 'Portable PR handoff tests passed'
+  end
+end
+
+Dir.mktmpdir('workrelay-pr-handoff-test-') do |directory|
+  PullRequestHandoffTest.new(File.realpath(directory)).run
+end
