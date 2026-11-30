@@ -1,0 +1,82 @@
+version: 1
+
+workspace:
+  root: /path/to/private/workspace
+  worktreesDir: worktrees
+  promptsDir: prompts
+  logsDir: logs
+  docsDir: docs
+  scriptsDir: orchestration
+  sessionsDir: logs/sessions
+
+naming:
+  branchTemplate: "worktree/{{taskSlug}}"
+  legacyBranchTemplate: "agent/{{agent}}/{{taskSlug}}"
+  tmuxSessionTemplate: "ai-{{repo}}-{{agent}}-{{taskSlug}}"
+  worktreePathTemplate: "{{workspaceRoot}}/{{worktreesDir}}/{{repo}}/{{taskSlug}}"
+  legacyWorktreePathTemplate: "{{workspaceRoot}}/{{worktreesDir}}/{{repo}}/{{agent}}-{{taskSlug}}"
+  promptPathTemplate: "{{workspaceRoot}}/{{promptsDir}}/{{repo}}/{{taskSlug}}.md"
+  contextPathTemplate: "{{workspaceRoot}}/{{promptsDir}}/{{repo}}/{{taskSlug}}.context.md"
+  logPathTemplate: "{{workspaceRoot}}/{{logsDir}}/{{date}}/{{repo}}"
+
+agents:
+  default: opencode
+  allowAutoStart:
+    - opencode
+
+repos:
+  example-web:
+    path: example-web
+    baseBranch:
+      default: current
+      detachedHeadPolicy: require-explicit
+    install:
+      - "true"
+    validate:
+      - name: test
+        command: "true"
+
+context:
+  maxContextPackBytes: 262144
+  maxGeneratedPromptBytes: 524288
+  allowedSources:
+    - prompts
+    - docs
+    - logs/**/*.summary.md
+    - logs/**/*.validation.md
+    - logs/**/*.context.md
+  denyRawTmuxLogs: true
+
+security:
+  forbiddenFilenames:
+    - ".env*"
+    - "*.pem"
+    - "*.key"
+    - "*.p12"
+    - "*.pfx"
+    - "*.jks"
+    - "*.keystore"
+    - "*.cer"
+    - "*.crt"
+    - "google-services.json"
+    - "GoogleService-Info.plist"
+    - "*.mobileprovision"
+    - "*.provisionprofile"
+    - "id_rsa"
+    - "id_dsa"
+    - "id_ecdsa"
+    - "id_ed25519"
+    - "credentials.json"
+    - "service-account*.json"
+    - "token*"
+    - "secret*"
+  forbidSecretLikeContent: true
+
+cleanup:
+  refuseDirtyWorktree: true
+  deleteBranchByDefault: true
+  deleteGeneratedPromptsByDefault: true
+  killTmuxSessionByDefault: true
+  allowedBranchPrefixes:
+    - worktree/
+    - agent/

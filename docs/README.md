@@ -1,0 +1,19 @@
+# 프로젝트 문서
+
+공유 실행기를 GitHub에 올려 같은 저장소의 개발에 직접 사용하는 과정과, 검증된 PR 제출을 기본으로 하는 범용 스킬의 설계를 관리한다.
+
+**처음 진행한다면:** [진행 순서](self-hosting/rollout.md)로 다음 단계를 확인하고 [체크리스트](self-hosting/checklist.md)에 결과와 근거를 남긴다. 설계 문서가 있다고 해당 기능이 구현된 것은 아니다.
+
+| 기능 폴더 | 문서 | 용도 |
+|---|---|---|
+| `worktree-runner/` | [구조](worktree-runner/overview.md) · [사용법](worktree-runner/usage.md) | 현재 실행기가 제공하는 기능과 명령 |
+| `pr-workflow/` | [범용 PR 작업 스킬 설계](pr-workflow/design.md) | 프로필, 수행·검증 역할, PR 필수·머지 별도 승인 원칙 |
+| `task-resume/` | [작업 재개 인수 기준](task-resume/acceptance.md) | 첫 개선 PR이 실제로 입증해야 할 동작 |
+| `github-project/` | [이슈·PR 운영 방식](github-project/workflow.md) | 자체 개발용 보드 설정, 상태 전환, 이슈·PR 연결 |
+| `self-hosting/` | [진행 순서](self-hosting/rollout.md) · [실행 체크리스트](self-hosting/checklist.md) | 최초 기준선부터 자체 적용·외부 검증·릴리스까지 |
+
+## 문서를 추가할 때
+
+- 정본은 프로젝트 루트의 `docs/<기능명>/`에 둔다. 폴더·파일 이름은 영문 소문자와 하이픈을 쓰고, 새 기능 문서는 이 목차에 상대 링크로 등록한다.
+- 설계 문서는 목표와 판단 근거를, 사용법은 실제 지원 동작을, 체크리스트는 완료 여부와 근거를 담는다. 같은 내용을 여러 경로에서 따로 갱신하지 않는다.
+- `templates/`의 명령 템플릿은 실행에 쓰이는 배포 자산이므로 옮기지 않는다. 개인 작업 프롬프트, 실행 로그, 인증정보, 로컬 절대 경로도 이 문서 트리에 넣지 않는다.

@@ -1,0 +1,16 @@
+# Machine-specific files and local orchestration state
+.DS_Store
+/orchestration.config.yml
+/worktrees/
+/prompts/
+/logs/
+/.omx/
+/node_modules/
+
+# Credentials must not be committed
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
