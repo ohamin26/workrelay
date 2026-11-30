@@ -9,6 +9,7 @@
 | `worktree-runner/` | [구조](worktree-runner/overview.md) · [사용법](worktree-runner/usage.md) | 현재 실행기가 제공하는 기능과 명령 |
 | `pr-workflow/` | [범용 PR 작업 스킬 설계](pr-workflow/design.md) | 프로필, 수행·검증 역할, PR 필수·머지 별도 승인 원칙 |
 | `portable-intake/` | [범용 스킬 설치·프로필·접수](portable-intake/usage.md) | 채팅·파일 입력, 로컬 기록, 제출 대상과 권한의 분리 |
+| `execution-routing/` | [구현 방식 선택과 기존 세션 연결](execution-routing/usage.md) | 기본 에이전트·pstack 방법 선택, worktree·프롬프트·로그 보존 |
 | `verification-evidence/` | [검증 계획과 결과 기록](verification-evidence/usage.md) | 동작·범위별 판정, 검증 상태, 비공개 근거와 공개용 요약 |
 | `pr-handoff/` | [검증한 커밋의 원격 PR 인계](pr-handoff/usage.md) | 열린 PR 재사용·제출, 원격 URL과 HEAD 확인, 머지 없이 종료 |
 | `task-resume/` | [작업 재개 사용법](task-resume/usage.md) · [인수 기준](task-resume/acceptance.md) | 첫 개선 PR이 실제로 입증해야 할 동작 |
