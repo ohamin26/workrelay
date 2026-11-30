@@ -30,7 +30,8 @@ module WorkRelayVerify
 
   InvalidInput = WorkRelayIntake::InvalidInput
   RecordError = WorkRelayIntake::RecordError
-  Intake = Struct.new(:task, :records, :sha256, :profile_criteria, :skill_version, :destination)
+  Intake = Struct.new(:task, :records, :sha256, :profile_criteria, :skill_version, :destination,
+                      :workspace, :source, :implementation_method)
 
   module_function
 
@@ -92,7 +93,7 @@ module WorkRelayVerify
     owned_directory!(records)
     raw = read_private(File.join(records, File.basename(intake_path)), 'Intake receipt')
     snap = WorkRelayIntake.object(json(raw, 'Intake receipt'), INTAKE_KEYS, 'Intake receipt',
-                                  %w[receiptSchemaVersion])
+                                  %w[receiptSchemaVersion implementationMethod])
     skill_version = WorkRelayIntake.version(snap['skillVersion'], 'Intake skill version')
     if snap.key?('receiptSchemaVersion')
       schema = snap['receiptSchemaVersion']
@@ -126,8 +127,10 @@ module WorkRelayVerify
       destination = WorkRelayIntake.object(snap[field], %w[target base], 'Intake destination')
       WorkRelayIntake.destination(destination['target'], destination['base'], 'Intake destination')
     end
+    method = WorkRelayIntake.implementation_method(snap.fetch('implementationMethod', 'native'),
+                                                   'Intake implementation method')
     Intake.new(task, records, Digest::SHA256.hexdigest(raw), profile_criteria(snap['verification']), skill_version,
-               snap['destination'])
+               snap['destination'], workspace, source, method)
   rescue SystemCallError, IOError
     raise InvalidInput, 'Cannot locate a private intake receipt.'
   end

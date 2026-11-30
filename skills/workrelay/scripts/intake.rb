@@ -9,6 +9,7 @@ module WorkRelayIntake
   PROFILE_LIMIT = 64 * 1024
   REQUEST_LIMIT = 1024 * 1024
   SLUG = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
+  IMPLEMENTATION_METHODS = %w[native pstack].freeze
   VERSION = /\A[A-Za-z0-9][A-Za-z0-9._+-]{0,63}\z/
   TARGET = %r{\A[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/[A-Za-z0-9_.-]+\z}
   BASE = %r{\A[A-Za-z0-9_][A-Za-z0-9_./-]*\z}
@@ -148,6 +149,14 @@ module WorkRelayIntake
     { 'target' => target, 'base' => base }
   end
 
+  def implementation_method(value, label)
+    unless IMPLEMENTATION_METHODS.include?(value)
+      raise InvalidInput, "#{label} must be native or pstack."
+    end
+
+    value
+  end
+
   def load_profile(file)
     path = File.expand_path(file)
     home = File.realpath(File.dirname(path))
@@ -156,7 +165,7 @@ module WorkRelayIntake
     # detect them before passing normalized keys to the object hook.
     data = JSON.parse(raw, object_class: UniqueKeys, allow_duplicate_key: false)
     profile = object(data, %w[schemaVersion id version sources workspace recordsDir roles verification], 'Profile',
-                     %w[defaults])
+                     %w[defaults implementationMethod])
     unless profile['schemaVersion'].is_a?(Integer) && profile['schemaVersion'] == 1
       raise InvalidInput, 'Profile schemaVersion must be 1.'
     end
@@ -188,6 +197,9 @@ module WorkRelayIntake
       end
     end
 
+    if profile.key?('implementationMethod')
+      implementation_method(profile['implementationMethod'], 'Profile implementation method')
+    end
     if profile.key?('defaults')
       defaults = object(profile['defaults'], %w[target base], 'Profile destination defaults')
       defaults = destination(defaults['target'], defaults['base'], 'Profile destination defaults')
@@ -239,7 +251,7 @@ module WorkRelayIntake
                 read_regular(options.fetch('--file'), REQUEST_LIMIT, 'File request')
               end
     skill_version = read_regular(File.expand_path('../VERSION', __dir__), 128, 'Skill version').strip
-    snapshot = JSON.pretty_generate(
+    data = {
       'receiptSchemaVersion' => 1,
       'skillVersion' => version(skill_version, 'Skill version'),
       'profile' => profile.slice('id', 'version'),
@@ -252,7 +264,9 @@ module WorkRelayIntake
       'destination' => selected,
       'suggestedDestination' => profile['defaults'],
       'publicationAuthority' => 'not_granted'
-    ) + "\n"
+    }
+    data['implementationMethod'] = profile['implementationMethod'] if profile.key?('implementationMethod')
+    snapshot = JSON.pretty_generate(data) + "\n"
     save_snapshot(snapshot, profile.fetch('recordsDir'), task) if options['--record']
     print snapshot
     0

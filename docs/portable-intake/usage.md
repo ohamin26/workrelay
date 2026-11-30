@@ -23,6 +23,7 @@ cd "$PRIVATE_DIR"
 | `sources` | 이 프로필에서 사용할 요청 출처 `chat`, `file` |
 | `workspace`, `recordsDir` | 작업 공간과 접수 기록 디렉터리 |
 | `roles` | 수행자 `implementer`와 검증자 `verifier`의 설명. 에이전트를 실행하지 않는다. |
+| `implementationMethod` | 선택 사항. 기본값 `native` 또는 `pstack`. 실제 경로와 담당자는 [구현 연결](../execution-routing/usage.md) 단계에서 확인한다. |
 | `verification` | `method`와 관찰할 `outcome`의 목록. 도구명만이 아니라 결과를 정의한다. |
 | `defaults` | 선택 사항인 `target`, `base` 추천값. 제출 선택이나 권한이 아니다. |
 
