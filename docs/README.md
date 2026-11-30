@@ -10,6 +10,7 @@
 | `pr-workflow/` | [범용 PR 작업 스킬 설계](pr-workflow/design.md) | 프로필, 수행·검증 역할, PR 필수·머지 별도 승인 원칙 |
 | `portable-intake/` | [범용 스킬 설치·프로필·접수](portable-intake/usage.md) | 채팅·파일 입력, 로컬 기록, 제출 대상과 권한의 분리 |
 | `verification-evidence/` | [검증 계획과 결과 기록](verification-evidence/usage.md) | 동작·범위별 판정, 검증 상태, 비공개 근거와 공개용 요약 |
+| `pr-handoff/` | [검증한 커밋의 원격 PR 인계](pr-handoff/usage.md) | 열린 PR 재사용·제출, 원격 URL과 HEAD 확인, 머지 없이 종료 |
 | `task-resume/` | [작업 재개 사용법](task-resume/usage.md) · [인수 기준](task-resume/acceptance.md) | 첫 개선 PR이 실제로 입증해야 할 동작 |
 | `github-project/` | [이슈·PR 운영 방식](github-project/workflow.md) · [브랜치 이름](github-project/branch-naming.md) | 자체 개발용 보드 설정, 상태 전환, 이슈·PR 연결 |
 | `self-hosting/` | [진행 순서](self-hosting/rollout.md) · [실행 체크리스트](self-hosting/checklist.md) | 최초 기준선부터 자체 적용·외부 검증·릴리스까지 |

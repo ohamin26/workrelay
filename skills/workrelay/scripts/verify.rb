@@ -6,6 +6,7 @@ require 'time'
 
 module WorkRelayVerify
   INPUT_LIMIT = 1024 * 1024
+  RECORDED_RUN_LIMIT = 4 * INPUT_LIMIT
   SHA256 = /\A[0-9a-f]{64}\z/
   REVISION = /\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/
   KINDS = %w[behavior scope].freeze
@@ -16,6 +17,7 @@ module WorkRelayVerify
   CRITERION_KEYS = %w[id kind required method outcome].freeze
   PLAN_KEYS = %w[schemaVersion task intakeSha256 intakeSkillVersion verifierSkillVersion createdAt criteria].freeze
   RESULT_KEYS = %w[planSha256 revision state nextAction checks].freeze
+  RUN_KEYS = (RESULT_KEYS + %w[schemaVersion task run intakeSha256 intakeSkillVersion verifierSkillVersion observedAt]).freeze
 
   USAGE = <<~TEXT
     Usage: ruby verify.rb plan   --intake RECEIPT.json --criteria CRITERIA.json
@@ -28,7 +30,7 @@ module WorkRelayVerify
 
   InvalidInput = WorkRelayIntake::InvalidInput
   RecordError = WorkRelayIntake::RecordError
-  Intake = Struct.new(:task, :records, :sha256, :profile_criteria, :skill_version)
+  Intake = Struct.new(:task, :records, :sha256, :profile_criteria, :skill_version, :destination)
 
   module_function
 
@@ -61,7 +63,7 @@ module WorkRelayVerify
     stat.file? && stat.uid == Process.euid && (stat.mode & 0o777) == 0o600
   end
 
-  def read_private(path, label)
+  def read_private(path, label, limit: INPUT_LIMIT)
     original = File.lstat(path)
     raise InvalidInput, "#{label} must be a user-owned regular file with mode 0600." unless private_file?(original)
 
@@ -71,7 +73,7 @@ module WorkRelayVerify
         raise InvalidInput, "#{label} changed while opening it."
       end
 
-      WorkRelayIntake.bounded_utf8(io, INPUT_LIMIT, label)
+      WorkRelayIntake.bounded_utf8(io, limit, label)
     end
   rescue SystemCallError, IOError
     raise InvalidInput, "Cannot read #{label.downcase} as a private regular file."
@@ -124,7 +126,8 @@ module WorkRelayVerify
       destination = WorkRelayIntake.object(snap[field], %w[target base], 'Intake destination')
       WorkRelayIntake.destination(destination['target'], destination['base'], 'Intake destination')
     end
-    Intake.new(task, records, Digest::SHA256.hexdigest(raw), profile_criteria(snap['verification']), skill_version)
+    Intake.new(task, records, Digest::SHA256.hexdigest(raw), profile_criteria(snap['verification']), skill_version,
+               snap['destination'])
   rescue SystemCallError, IOError
     raise InvalidInput, 'Cannot locate a private intake receipt.'
   end
@@ -256,6 +259,35 @@ module WorkRelayVerify
     criteria.map { |criterion| criterion.merge(observed.fetch(criterion['id'])) }
   end
 
+  def completed_run(intake, run)
+    WorkRelayIntake.slug(run, 'Run id')
+    criteria, plan_sha = load_plan(intake)
+    raw = read_private(File.join(intake.records, "#{intake.task}.#{run}.verification.json"), 'Verification run',
+                       limit: RECORDED_RUN_LIMIT)
+    result = WorkRelayIntake.object(json(raw, 'Verification run'), RUN_KEYS, 'Verification run')
+    unless result.values_at('schemaVersion', 'task', 'run', 'intakeSha256', 'intakeSkillVersion', 'planSha256') ==
+           [1, intake.task, run, intake.sha256, intake.skill_version, plan_sha] && result['schemaVersion'].is_a?(Integer)
+      raise InvalidInput, 'Verification run does not match the intake and frozen plan.'
+    end
+    WorkRelayIntake.version(result['verifierSkillVersion'], 'Run verifier skill version')
+    WorkRelayIntake.descriptive_text(result['observedAt'], 'Run timestamp')
+    unless result['state'] == 'completed' && result['revision'].is_a?(String) && REVISION.match?(result['revision'])
+      raise InvalidInput, 'Choose a completed verification run for the exact revision.'
+    end
+    private_text(result['nextAction'], 'Next action', allow_blank: true)
+    observations = result['checks']
+    unless observations.is_a?(Array) && observations.all? { |row| row.is_a?(Hash) }
+      raise InvalidInput, 'Verification run has invalid observations.'
+    end
+    input_checks = observations.map { |row| row.slice('id', 'status', 'reason', 'evidence') }
+    checks = checked_outcomes(criteria, input_checks)
+    unless checks == observations && checks.none? { |row| row['required'] && row['status'] != 'pass' }
+      raise InvalidInput, 'Completed verification run does not match the original criteria or a required check did not pass.'
+    end
+
+    result
+  end
+
   def record_run(options, intake, verifier_version)
     run = WorkRelayIntake.slug(options.fetch('--run'), 'Run id')
     criteria, plan_sha = load_plan(intake)
@@ -283,7 +315,10 @@ module WorkRelayVerify
                                   'intakeSha256' => intake.sha256, 'intakeSkillVersion' => intake.skill_version,
                                   'verifierSkillVersion' => verifier_version, 'observedAt' => Time.now.utc.iso8601,
                                   'checks' => checks)
-    save_private(intake.records, "#{intake.task}.#{run}.verification.json", JSON.pretty_generate(private_record) + "\n")
+    content = JSON.pretty_generate(private_record) + "\n"
+    raise InvalidInput, 'Verification record is too large.' if content.bytesize > RECORDED_RUN_LIMIT
+
+    save_private(intake.records, "#{intake.task}.#{run}.verification.json", content)
     counts = KINDS.each_with_object({}) do |kind, totals|
       totals[kind] = STATUSES.each_with_object({}) { |status, by_status| by_status[status] = 0 }
     end

@@ -56,7 +56,7 @@ ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" \
 
 `destination`은 이번 요청에서 명시한 저장소와 base이고, `suggestedDestination`은 프로필의 추천값이다. 입력한 목적지가 있어도 출력의 `publicationAuthority`는 `not_granted`다. 프로필이나 선택된 목적지만으로 게시 권한을 추정하지 않는다. 실제 제출 전에는 요청의 게시 범위와 저장소 접근권을 별도로 확인한다. 목적지 또는 접근권이 불분명하면 게시하지 않는다.
 
-이 명령은 검증 방법과 관찰 결과를 **설정**할 뿐 실행하거나 통과를 보증하지 않는다. 검증된 변경의 PR 제출은 후속 기능의 범위다. 현재 동작과 전체 목표의 차이는 [범용 PR 오케스트레이션 설계](../pr-workflow/design.md)를 참고한다.
+이 명령은 검증 방법과 관찰 결과를 **설정**할 뿐 실행하거나 통과를 보증하지 않는다. 검증된 변경의 PR 제출은 별도 [인계 명령](../pr-handoff/usage.md)으로 진행한다. 현재 동작과 전체 목표의 차이는 [범용 PR 오케스트레이션 설계](../pr-workflow/design.md)를 참고한다.
 
 ## 선택: Codex 스킬 디렉터리에 복사
 
