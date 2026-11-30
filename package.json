@@ -1,0 +1,12 @@
+{
+  "name": "worktree-orchestrator",
+  "version": "0.1.0",
+  "description": "Standalone config-driven worktree/tmux orchestration CLI.",
+  "bin": {
+    "orchestrator": "bin/orchestrator"
+  },
+  "scripts": {
+    "test:orchestrator": "bash orchestration/test-cli-facade.sh && bash orchestration/test-codex-adapter.sh",
+    "test:orchestration-config": "bash orchestration/test-config-loader.sh && bash orchestration/test-config-shell.sh && bash orchestration/test-cleanup-guard.sh"
+  }
+}
