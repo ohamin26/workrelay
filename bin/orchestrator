@@ -19,10 +19,10 @@ Commands:
   init-opencode     Generate reusable opencode command wrappers.
 
 Examples:
-  orchestrator orchestrate example-web reservation-flow --request "Review this flow"
-  orchestrator orchestrate --base-branch main example-web reservation-flow --no-attach
-  orchestrator validate-session --dry-run example-web reservation-flow
-  orchestrator cleanup-session --keep-branch example-web reservation-flow
+  orchestrator orchestrate example-web feature-reservation-flow --request "Review this flow"
+  orchestrator orchestrate --base-branch main example-web feature-reservation-flow --no-attach
+  orchestrator validate-session --dry-run example-web feature-reservation-flow
+  orchestrator cleanup-session --keep-branch example-web feature-reservation-flow
   orchestrator status
   orchestrator init-opencode --scope user --orchestrator-command /path/to/orchestrator/bin/orchestrator
 

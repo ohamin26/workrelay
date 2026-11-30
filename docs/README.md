@@ -9,7 +9,7 @@
 | `worktree-runner/` | [구조](worktree-runner/overview.md) · [사용법](worktree-runner/usage.md) | 현재 실행기가 제공하는 기능과 명령 |
 | `pr-workflow/` | [범용 PR 작업 스킬 설계](pr-workflow/design.md) | 프로필, 수행·검증 역할, PR 필수·머지 별도 승인 원칙 |
 | `task-resume/` | [작업 재개 인수 기준](task-resume/acceptance.md) | 첫 개선 PR이 실제로 입증해야 할 동작 |
-| `github-project/` | [이슈·PR 운영 방식](github-project/workflow.md) | 자체 개발용 보드 설정, 상태 전환, 이슈·PR 연결 |
+| `github-project/` | [이슈·PR 운영 방식](github-project/workflow.md) · [브랜치 이름](github-project/branch-naming.md) | 자체 개발용 보드 설정, 상태 전환, 이슈·PR 연결 |
 | `self-hosting/` | [진행 순서](self-hosting/rollout.md) · [실행 체크리스트](self-hosting/checklist.md) | 최초 기준선부터 자체 적용·외부 검증·릴리스까지 |
 
 ## 문서를 추가할 때

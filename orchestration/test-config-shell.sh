@@ -231,4 +231,24 @@ if [[ "$(orchestration_session_metadata_field --path "$SESSION_METADATA_FILE" --
   exit 1
 fi
 
+TYPED_CONFIG="$TMP_DIR/typed.yml"
+sed 's|branchTemplate: "worktree/{{taskSlug}}"|branchTemplate: "{{typedTask}}"|' "$CONFIG" > "$TYPED_CONFIG"
+ORCHESTRATION_CONFIG_FILE="$TYPED_CONFIG"
+load_orchestration_config
+for type in feature fix refactor docs test ci chore; do
+  actual="$(orchestration_branch_name "$type-issue-21-check")"
+  if [[ "$actual" != "$type/issue-21-check" ]]; then
+    printf 'Expected %s to use its task-type branch prefix, got %s.\n' "$type" "$actual" >&2
+    exit 1
+  fi
+done
+
+for slug in feat-account codex-account reservation feature feature- fix--retry ci-Run docs-release-; do
+  if orchestration_branch_name "$slug" > "$TMP_DIR/typed-reject.out" 2> "$TMP_DIR/typed-reject.err"; then
+    printf 'Expected typed branch naming to reject %s.\n' "$slug" >&2
+    exit 1
+  fi
+  [[ ! -s "$TMP_DIR/typed-reject.out" && -s "$TMP_DIR/typed-reject.err" ]]
+done
+
 printf 'config-shell tests passed\n'

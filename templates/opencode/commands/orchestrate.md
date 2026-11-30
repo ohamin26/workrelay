@@ -21,7 +21,7 @@ $ARGUMENTS
 Example:
 
 ```text
-/orchestrate example-web reservation-flow -- Review the reservation flow and propose fixes
+/orchestrate example-web feature-reservation-flow -- Review the reservation flow and propose fixes
 ```
 
 If `base-branch` is omitted, the orchestrator resolves the target repo's current checkout branch through the existing orchestration flow. Provide `base-branch` only when you need to override that default or when the target repo is detached.

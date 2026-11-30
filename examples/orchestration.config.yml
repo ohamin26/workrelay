@@ -10,7 +10,8 @@ workspace:
   sessionsDir: logs/sessions
 
 naming:
-  branchTemplate: "worktree/{{taskSlug}}"
+  # A task slug such as feature-user-profile creates feature/user-profile.
+  branchTemplate: "{{typedTask}}"
   legacyBranchTemplate: "agent/{{agent}}/{{taskSlug}}"
   tmuxSessionTemplate: "ai-{{repo}}-{{agent}}-{{taskSlug}}"
   worktreePathTemplate: "{{workspaceRoot}}/{{worktreesDir}}/{{repo}}/{{taskSlug}}"
@@ -78,5 +79,11 @@ cleanup:
   deleteGeneratedPromptsByDefault: true
   killTmuxSessionByDefault: true
   allowedBranchPrefixes:
-    - worktree/
+    - feature/
+    - fix/
+    - refactor/
+    - docs/
+    - test/
+    - ci/
+    - chore/
     - agent/

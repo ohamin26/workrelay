@@ -26,17 +26,17 @@ Options:
   -h, --help        Show this help.
 
 Example:
-  orchestration/cleanup-session.sh example-web reservation-flow
-  orchestration/cleanup-session.sh --force example-web reservation-flow
-  orchestration/cleanup-session.sh --keep-branch example-web reservation-flow
-  orchestration/cleanup-session.sh --keep-prompts example-web reservation-flow
-  orchestration/cleanup-session.sh --agent opencode example-web reservation-flow
+  orchestration/cleanup-session.sh example-web feature-reservation-flow
+  orchestration/cleanup-session.sh --force example-web feature-reservation-flow
+  orchestration/cleanup-session.sh --keep-branch example-web feature-reservation-flow
+  orchestration/cleanup-session.sh --keep-prompts example-web feature-reservation-flow
+  orchestration/cleanup-session.sh --agent opencode example-web feature-reservation-flow
 
 Safety:
   - Refuses to remove dirty worktrees unless --force is passed.
-  - Refuses to clean a worktree if its current branch does not match worktree/<task-slug>.
+  - Refuses to clean a worktree if its current branch does not match the session branch.
   - Refuses to clean when session metadata is missing or does not match derived paths.
-  - Deletes only orchestration branches matching worktree/* or legacy agent/*/* unless --keep-branch is passed.
+  - Deletes only the recorded session branch under a configured cleanup prefix unless --keep-branch is passed.
   - Deletes only the prompt/context artifacts recorded in session metadata unless --keep-prompts is passed.
 USAGE
 }

@@ -28,13 +28,13 @@ Usage:
   orchestration/start-session.sh [--agent <agent>] [--skip-install] <repo> <task-slug> [base-branch]
 
 Example:
-  orchestration/start-session.sh example-web reservation-flow main
-  orchestration/start-session.sh --skip-install example-web reservation-flow main
-  orchestration/start-session.sh --agent opencode example-web reservation-flow main
+  orchestration/start-session.sh example-web feature-reservation-flow main
+  orchestration/start-session.sh --skip-install example-web feature-reservation-flow main
+  orchestration/start-session.sh --agent opencode example-web feature-reservation-flow main
 
 Creates:
   - git worktree: <workspace-root>/worktrees/<repo>/<task-slug>
-  - branch:       worktree/<task-slug>
+  - branch:       determined by naming.branchTemplate (e.g. feature/reservation-flow)
   - tmux session: ai-<repo>-<agent>-<task-slug>
   - windows:      00-control, 10-<agent>, 20-review, 30-test, 40-git, 90-logs
 

@@ -141,12 +141,12 @@ Options:
   -h, --help               Show this help.
 
 Examples:
-  orchestration/run-task.sh example-web reservation-flow main \
+  orchestration/run-task.sh example-web feature-reservation-flow main \
     --request "Review the reservation flow and propose fixes" \
-    --context-pack "<workspace-root>/prompts/example-web/reservation-flow.context.md" \
+    --context-pack "<workspace-root>/prompts/example-web/feature-reservation-flow.context.md" \
     --start-agent
 
-  orchestration/run-task.sh --agent opencode example-web reservation-flow main --no-attach
+  orchestration/run-task.sh --agent opencode example-web feature-reservation-flow main --no-attach
 
 Creates the same worktree/tmux layout as start-session.sh, then records the request,
 updates task-board.md, and prepares the agent pane. Agent start is allowlisted,

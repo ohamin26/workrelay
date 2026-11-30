@@ -20,10 +20,10 @@ $ARGUMENTS
 Examples:
 
 ```text
-/cleanup-session example-web reservation-flow
-/cleanup-session --keep-session example-web reservation-flow
-/cleanup-session --keep-branch example-web reservation-flow
-/cleanup-session --keep-prompts example-web reservation-flow
+/cleanup-session example-web feature-reservation-flow
+/cleanup-session --keep-session example-web feature-reservation-flow
+/cleanup-session --keep-branch example-web feature-reservation-flow
+/cleanup-session --keep-prompts example-web feature-reservation-flow
 ```
 
 `--agent` is optional and defaults to `opencode`.
@@ -31,7 +31,7 @@ Examples:
 ## Option meaning
 
 - `--keep-session`: remove the worktree without killing the tmux session.
-- `--keep-branch`: keep the local branch after worktree handling. By default cleanup deletes the local `worktree/<task-slug>` branch. Legacy `agent/<agent>/<task-slug>` branches remain cleanable for existing sessions.
+- `--keep-branch`: keep the local branch after worktree handling. Cleanup only deletes the recorded session branch when the workspace configuration permits it. Keep the original naming configuration when cleaning up a legacy session.
 - `--keep-prompts`: keep generated `prompts/<repo>/<task-slug>.md` and `prompts/<repo>/<task-slug>.context.md`. By default cleanup deletes them because they are session-scoped artifacts.
 - `--remove-branch`: deprecated compatibility option. Branch deletion is already the default.
 - `--force`: remove a dirty worktree. Use only when the human intentionally discards local changes.
