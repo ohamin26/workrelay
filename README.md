@@ -6,6 +6,8 @@
 
 [WorkRelay 스킬](skills/workrelay/SKILL.md)은 Git 저장소 밖의 채팅·파일 요청도 받습니다. 사용자 프로필에서 작업 공간·역할·검증할 결과·기록 위치를 정하고, 작업마다 PR을 낼 저장소와 대상 브랜치를 별도로 선택합니다. 접수만으로 게시 권한이 생기지는 않습니다. [설치와 첫 접수 예시](docs/portable-intake/usage.md)
 
+[검증 근거 기록](docs/verification-evidence/usage.md): 원하는 동작과 바뀌면 안 되는 범위를 먼저 고정하고, 조건별 통과·실패·미확인과 근거를 연결합니다. 필수 조건이 미확인이거나 실패하면 검증 완료로 기록할 수 없습니다.
+
 ## 기준선 검증
 
 저장소 루트에서 두 테스트 묶음을 실행합니다. 기존 패키지 이름(`worktree-orchestrator`)과 CLI 이름(`orchestrator`)은 호환성을 위해 유지합니다.

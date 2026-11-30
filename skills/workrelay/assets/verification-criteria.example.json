@@ -1,0 +1,23 @@
+[
+  {
+    "id": "original-retained",
+    "kind": "scope",
+    "required": true,
+    "method": "검토 전후 원본 파일의 바이트를 비교한다.",
+    "outcome": "원본 파일은 수정되지 않았다."
+  },
+  {
+    "id": "findings-grounded",
+    "kind": "behavior",
+    "required": true,
+    "method": "보고서의 각 지적을 원문 위치와 대조한다.",
+    "outcome": "각 지적에 해당 원문의 근거 문단이 연결되어 있다."
+  },
+  {
+    "id": "scope-no-extra-change",
+    "kind": "scope",
+    "required": true,
+    "method": "작업 전후 결과물 목록과 변경분을 비교한다.",
+    "outcome": "요청하지 않은 파일이나 변경이 없다."
+  }
+]
