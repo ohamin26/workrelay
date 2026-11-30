@@ -1,6 +1,6 @@
 # WorkRelay
 
-작업마다 독립된 Git worktree와 tmux 세션을 준비하고, 요청·검증 결과를 기록하는 실행기입니다. 이 기준선에서는 환경 준비와 검증을 제공하며 **커밋·푸시·PR 생성·머지는 자동으로 수행하지 않습니다.** 검증된 PR까지 인계하는 범용 스킬은 [설계안](docs/pr-workflow/design.md)에서 다룹니다.
+작업마다 독립된 Git worktree와 tmux 세션을 준비하고, 요청·검증 결과를 기록하는 실행기입니다. 실행 중 끊긴 작업은 [작업 재개](docs/task-resume/usage.md) 명령으로 기존 worktree와 GitHub PR을 다시 찾을 수 있습니다. 조회가 기본이며, 명시적으로 요청한 경우에만 검증·푸시한 기존 브랜치의 PR을 엽니다. 커밋·푸시·머지는 이 명령이 수행하지 않습니다. [전체 설계](docs/pr-workflow/design.md)는 별도입니다.
 
 ## 기준선 검증
 

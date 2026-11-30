@@ -122,6 +122,7 @@ LEGACY_WORKTREE_DIR="$(orchestration_legacy_worktree_path "$REPO" "$AGENT" "$TAS
 LEGACY_BRANCH="$(orchestration_legacy_branch_name "$AGENT" "$TASK_SLUG")"
 SESSION="$(orchestration_session_name "$REPO" "$AGENT" "$TASK_SLUG")"
 SESSION_METADATA_FILE="$(orchestration_session_metadata_path "$REPO" "$AGENT" "$TASK_SLUG")"
+RESUME_RECEIPT="$SESSION_METADATA_FILE.resume"
 PROMPT_ROOT_REAL="$(cd "$PROMPT_ROOT" && pwd -P)"
 PROMPT_FILE="$(orchestration_prompt_path "$REPO" "$TASK_SLUG")"
 CONTEXT_PACK_FILE="$(orchestration_context_path "$REPO" "$TASK_SLUG")"
@@ -186,6 +187,11 @@ orchestration_ensure_path_under "$WORKTREE_DIR" "$WORKTREE_ROOT"
 orchestration_ensure_path_under "$PROMPT_FILE" "$PROMPT_ROOT_REAL"
 orchestration_ensure_path_under "$CONTEXT_PACK_FILE" "$PROMPT_ROOT_REAL"
 orchestration_ensure_path_under "$SESSION_METADATA_FILE" "$ORCHESTRATION_SESSION_ROOT"
+orchestration_ensure_path_under "$RESUME_RECEIPT" "$ORCHESTRATION_SESSION_ROOT"
+if [[ -e "$RESUME_RECEIPT" && ! -f "$RESUME_RECEIPT" ]]; then
+  printf 'Error: refuses non-regular resume receipt: %s\n' "$RESUME_RECEIPT" >&2
+  exit 76
+fi
 
 if [[ -d "$WORKTREE_DIR" ]]; then
   CURRENT_BRANCH="$(git -C "$WORKTREE_DIR" branch --show-current)"
@@ -260,8 +266,13 @@ if [[ -L "$SESSION_METADATA_FILE" ]]; then
 fi
 
 if [[ -f "$SESSION_METADATA_FILE" ]]; then
+  orchestration_ensure_path_under "$RESUME_RECEIPT" "$ORCHESTRATION_SESSION_ROOT"
   rm -f "$SESSION_METADATA_FILE"
   printf 'Deleted session metadata: %s\n' "$SESSION_METADATA_FILE"
+  if [[ -f "$RESUME_RECEIPT" ]]; then
+    rm -f "$RESUME_RECEIPT"
+    printf 'Deleted resume receipt: %s\n' "$RESUME_RECEIPT"
+  fi
 else
   printf 'Session metadata not found, skipping: %s\n' "$SESSION_METADATA_FILE"
 fi
