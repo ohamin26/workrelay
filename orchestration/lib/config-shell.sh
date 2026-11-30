@@ -260,14 +260,26 @@ orchestration_template() {
   local date_value="${5:-}"
 
   orchestration_config_json_query '
-    template = config.fetch("naming").fetch(ARGV.fetch(0))
+    key = ARGV.fetch(0)
+    task_slug = ARGV.fetch(2)
+    template = config.fetch("naming").fetch(key)
+
+    if key == "branchTemplate" && template == "{{typedTask}}"
+      typed_task = /\A(feature|fix|refactor|docs|test|ci|chore)-([a-z0-9]+(?:-[a-z0-9]+)*)\z/.match(task_slug)
+      unless typed_task
+        warn "Error: task slug must use <type>-<lowercase-kebab-name> (types: feature, fix, refactor, docs, test, ci, chore)."
+        exit 64
+      end
+      template = "#{typed_task[1]}/#{typed_task[2]}"
+    end
+
     values = {
       "workspaceRoot" => config.fetch("workspace").fetch("root"),
       "worktreesDir" => config.fetch("workspace").fetch("worktreesDir"),
       "promptsDir" => config.fetch("workspace").fetch("promptsDir"),
       "logsDir" => config.fetch("workspace").fetch("logsDir"),
       "repo" => ARGV.fetch(1),
-      "taskSlug" => ARGV.fetch(2),
+      "taskSlug" => task_slug,
       "agent" => ARGV.fetch(3),
       "date" => ARGV.fetch(4)
     }

@@ -1,0 +1,29 @@
+name: WorkRelay PR
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: WorkRelay PR verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check source branch name
+        shell: bash
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+          LC_ALL: C
+        run: |
+          if ! [[ "$BRANCH_NAME" =~ ^(feature|fix|refactor|docs|test|ci|chore)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo 'Expected <type>/<lowercase-kebab-slug>. Types: feature, fix, refactor, docs, test, ci, chore.' >&2
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: npm run test:orchestrator
+      - run: npm run test:orchestration-config

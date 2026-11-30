@@ -20,8 +20,8 @@ $ARGUMENTS
 Examples:
 
 ```text
-/validate-session example-web reservation-flow
-/validate-session --dry-run example-web reservation-flow
+/validate-session example-web feature-reservation-flow
+/validate-session --dry-run example-web feature-reservation-flow
 ```
 
 `--agent` is optional and defaults to `opencode`.

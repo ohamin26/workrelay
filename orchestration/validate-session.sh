@@ -18,9 +18,9 @@ Options:
   -h, --help    Show this help.
 
 Examples:
-orchestration/validate-session.sh example-web reservation-flow
-orchestration/validate-session.sh --dry-run example-web reservation-flow
-orchestration/validate-session.sh --agent opencode example-web reservation-flow
+orchestration/validate-session.sh example-web feature-reservation-flow
+orchestration/validate-session.sh --dry-run example-web feature-reservation-flow
+orchestration/validate-session.sh --agent opencode example-web feature-reservation-flow
 
 This runs repo-specific validation inside the agent worktree and writes a summary.
 It does not decide completion, integrate changes, commit, push, or clean up.
