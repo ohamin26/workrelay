@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "workrelay-self-host",
+  "version": "1.5.0",
+  "sources": ["chat", "file"],
+  "workspace": { "mode": "worktree", "path": "../candidate" },
+  "recordsDir": "records",
+  "implementationMethod": "native",
+  "roles": { "implementer": "문서와 예제 작성", "verifier": "격리된 후보 검증" },
+  "verification": [{
+    "method": "후보 HEAD에서 CLI 및 설정 테스트 두 묶음을 실행한다.",
+    "outcome": "두 명령이 모두 성공하고 후보 체크아웃에 변경이 남지 않는다."
+  }]
+}
