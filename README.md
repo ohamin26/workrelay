@@ -11,14 +11,14 @@ WorkRelay is a reusable skill for **Codex and Claude Code**. It turns a chat or 
 Install Node.js 22 or later (including `npx`) and Ruby. In a terminal, run:
 
 ```sh
-npx workrelay@1.0.1 init
+npx workrelay@1.0.2 init
 ```
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). The installer adds the skill to your user environment, so you do not repeat this for each project. You do not need to log in to npm or install GitHub CLI just to install WorkRelay.
 
-For unattended installation, use `npx workrelay@1.0.1 init --agent codex`, `--agent claude-code`, or `--agent both`.
+For unattended installation, use `npx workrelay@1.0.2 init --agent codex`, `--agent claude-code`, or `--agent both`.
 
-[Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay/v/1.0.1) · [GitHub release](https://github.com/ohamin26/workrelay/releases/tag/v1.0.1)
+[Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay/v/1.0.2) · [GitHub release](https://github.com/ohamin26/workrelay/releases/tag/v1.0.2)
 
 <a id="2-첫-작업-요청"></a>
 
