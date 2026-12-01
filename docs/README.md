@@ -1,27 +1,29 @@
-# 프로젝트 문서
+# WorkRelay documentation
 
-공유 실행기를 GitHub에 올려 같은 저장소의 개발에 직접 사용하는 과정과, 검증된 PR 제출을 기본으로 하는 범용 스킬의 설계를 관리한다.
+**English** | [한국어](README.ko.md)
 
-**사용자:** [Codex·Claude Code 설치와 첫 요청](../README.md#1-내-환경에-설치) · [설치 확인과 문제 해결](installation/quickstart.md)
+New to WorkRelay? Start with the [installation command and first request](../README.md). If you already use the skill, pick the guide for the next step of your task.
 
-**저장소 기여자:** [진행 순서](self-hosting/rollout.md)로 다음 단계를 확인하고 [체크리스트](self-hosting/checklist.md)에 결과와 근거를 남긴다. 설계 문서가 있다고 해당 기능이 구현된 것은 아니다.
+## Install and use the skill
 
-| 기능 폴더 | 문서 | 용도 |
-|---|---|---|
-| `installation/` | [설치 확인과 문제 해결](installation/quickstart.md) · [npm 설치기](installation/npm.md) | Codex·Claude Code 사용자 설치, 호출, 환경별 제한 |
-| `worktree-runner/` | [구조](worktree-runner/overview.md) · [사용법](worktree-runner/usage.md) | 현재 실행기가 제공하는 기능과 명령 |
-| `pr-workflow/` | [범용 PR 작업 스킬 설계](pr-workflow/design.md) | 프로필, 수행·검증 역할, PR 필수·머지 별도 승인 원칙 |
-| `portable-intake/` | [범용 스킬 설치·프로필·접수](portable-intake/usage.md) | 채팅·파일 입력, 로컬 기록, 제출 대상과 권한의 분리 |
-| `execution-routing/` | [구현 방식 선택과 기존 세션 연결](execution-routing/usage.md) | 기본 에이전트·pstack 방법 선택, worktree·프롬프트·로그 보존 |
-| `verification-evidence/` | [검증 계획과 결과 기록](verification-evidence/usage.md) | 동작·범위별 판정, 검증 상태, 비공개 근거와 공개용 요약 |
-| `pr-handoff/` | [검증한 커밋의 원격 PR 인계](pr-handoff/usage.md) | 열린 PR 재사용·제출, 원격 URL과 HEAD 확인, 머지 없이 종료 |
-| `verified-merge/` | [별도 승인과 머지 결과 확인](verified-merge/usage.md) | 승인한 PR·HEAD만 병합, 재개 시 원격 결과 확인 |
-| `task-resume/` | [작업 재개 사용법](task-resume/usage.md) · [인수 기준](task-resume/acceptance.md) | 첫 개선 PR이 실제로 입증해야 할 동작 |
-| `github-project/` | [이슈·PR 운영 방식](github-project/workflow.md) · [브랜치 이름](github-project/branch-naming.md) | 자체 개발용 보드 설정, 상태 전환, 이슈·PR 연결 |
-| `self-hosting/` | [진행 순서](self-hosting/rollout.md) · [실행 체크리스트](self-hosting/checklist.md) · [베타 재현](self-hosting/beta/rehearsal.md) · [안정판 설치·복귀](self-hosting/stable/release.md) | 최초 기준선부터 자체 적용·외부 검증·릴리스까지 |
+| I want to… | Guide |
+|---|---|
+| Install for Codex, Claude Code, or both | [npm installer](installation/npm.md) · [Check an installation or troubleshoot](installation/quickstart.md) |
+| Start a task from chat or a file and decide where its PR goes | [Profiles and task intake](portable-intake/usage.md) |
+| Choose the current agent, pstack, or an existing worktree session | [Execution routing](execution-routing/usage.md) |
+| Define success and preserve the evidence | [Verification plans and results](verification-evidence/usage.md) |
+| Hand off the exact commit that passed verification | [GitHub PR handoff](pr-handoff/usage.md) |
+| Merge a specific PR when separately authorized | [Verified merge](verified-merge/usage.md) |
+| Operate the optional runner or resume an interrupted session | [Worktree runner](worktree-runner/usage.md) · [Resume a session](task-resume/usage.md) |
 
-## 문서를 추가할 때
+## Project and contributor references (Korean)
 
-- 정본은 프로젝트 루트의 `docs/<기능명>/`에 둔다. 폴더·파일 이름은 영문 소문자와 하이픈을 쓰고, 새 기능 문서는 이 목차에 상대 링크로 등록한다.
-- 설계 문서는 목표와 판단 근거를, 사용법은 실제 지원 동작을, 체크리스트는 완료 여부와 근거를 담는다. 같은 내용을 여러 경로에서 따로 갱신하지 않는다.
-- `templates/`의 명령 템플릿은 실행에 쓰이는 배포 자산이므로 옮기지 않는다. 개인 작업 프롬프트, 실행 로그, 인증정보, 로컬 절대 경로도 이 문서 트리에 넣지 않는다.
+These documents describe how this repository is maintained. You do not need a GitHub Project, a worktree runner, or these project-specific policies to start using the portable skill.
+
+- **Design and acceptance:** [PR workflow design](pr-workflow/design.md), [runner architecture](worktree-runner/overview.md), [session-resume acceptance criteria](task-resume/acceptance.md).
+- **Contributions:** [issue and PR workflow](github-project/workflow.md), [branch naming](github-project/branch-naming.md).
+- **Release operations:** [rollout sequence](self-hosting/rollout.md), [evidence checklist](self-hosting/checklist.md), [beta rehearsal](self-hosting/beta/rehearsal.md), [stable install and rollback](self-hosting/stable/release.md).
+
+## Adding documentation
+
+Keep project documentation under `docs/<feature>/` and link new guides from this index. Use plain `.md` for the default English guide and `.ko.md` for its Korean edition; link the pair near the top of each page. Keep design rationale, instructions, and verification evidence in their respective guides rather than duplicating them. Deployment templates belong in `templates/`; private prompts, credentials, local paths and raw execution logs do not belong in the documentation.

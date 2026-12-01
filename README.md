@@ -1,43 +1,61 @@
 # WorkRelay
 
-Codex와 Claude Code에서 쓰는 **요청 → 검증 → PR** 스킬입니다. 작업을 시작할 때 “무엇이 되면 끝인가”를 정하고, 검증한 커밋의 PR을 인계합니다. GitHub 이슈나 전용 보드 없이 문서 한 개로도 시작할 수 있습니다.
+[English](README.md) | [한국어](README.ko.md)
 
-## 1. 내 환경에 설치
+WorkRelay is a reusable skill for **Codex and Claude Code**. It turns a chat or file request into explicit acceptance criteria, records verification evidence, and hands a verified commit off as a pull request (PR). You can start with a project folder and a chat request; a GitHub Issue or Project board is not required.
 
-Node.js 22 이상(npx 포함)과 Ruby가 필요합니다. **터미널**에서 실행하세요.
+<a id="1-내-환경에-설치"></a>
+
+## 1. Install
+
+Install Node.js 22 or later (including `npx`) and Ruby. In a terminal, run:
 
 ```sh
 npx workrelay@1.0.1 init
 ```
 
-메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 고르세요. 사용자 계정에 한 번 설치하면 프로젝트마다 반복할 필요가 없습니다. 설치에는 npm 로그인이나 GitHub CLI가 필요하지 않습니다.
+Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). The installer adds the skill to your user environment, so you do not repeat this for each project. You do not need to log in to npm or install GitHub CLI just to install WorkRelay.
 
-[설치 옵션·기존 베타에서 교체](docs/installation/npm.md) · [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.1) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/tag/v1.0.1)
+For unattended installation, use `npx workrelay@1.0.1 init --agent codex`, `--agent claude-code`, or `--agent both`.
 
-## 2. 첫 작업 요청
+[Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay/v/1.0.1) · [GitHub release](https://github.com/ohamin26/workrelay/releases/tag/v1.0.1)
 
-README가 있는 프로젝트에서 새 대화를 열고, 해당 줄을 **채팅창**에 입력하세요.
+<a id="2-첫-작업-요청"></a>
+
+## 2. Send your first request
+
+Open the project you want to work in, start a **new conversation**, and paste the matching example into the chat—not the terminal. It asks the agent to record the request without changing files or opening a PR.
 
 **Codex**
+
 ```text
-$workrelay 이 README의 설치 설명을 검토하고 싶어. 원본을 바꾸지 말고, 빠진 단계마다 근거 문단을 붙이는 걸 통과 기준으로 잡아줘. 지금은 접수만 하고 게시하지 마.
+$workrelay Review the installation instructions in this README. Do not change the original. Make each finding cite the paragraph it refers to. For now, only record the request; do not open a PR.
 ```
 
 **Claude Code**
+
 ```text
-/workrelay 이 README의 설치 설명을 검토하고 싶어. 원본을 바꾸지 말고, 빠진 단계마다 근거 문단을 붙이는 걸 통과 기준으로 잡아줘. 지금은 접수만 하고 게시하지 마.
+/workrelay Review the installation instructions in this README. Do not change the original. Make each finding cite the paragraph it refers to. For now, only record the request; do not open a PR.
 ```
 
-첫 요청에서는 작업할 폴더와 검증 기준을 확인하면 됩니다. 이 단계에서 커밋이나 PR은 생기지 않습니다. 전체 작업을 진행할 때는 제출할 저장소와 대상 브랜치를 따로 지정합니다. PR 인계와 머지 승인은 별개입니다.
+Tell WorkRelay which project folder to use, where to keep private task records, and what observable result counts as complete. A review plan or a successful local check is not a PR or release.
 
-[설치 확인·문제 해결](docs/installation/quickstart.md) · [작업 프로필 예시](docs/portable-intake/usage.md) · [기존 worktree·로그 연결](docs/execution-routing/usage.md) · [전체 문서](docs/README.md)
+## 3. Request a PR handoff
 
-## 기여자용
+When you are ready for implementation, specify the desired artifact, what must remain unchanged, and the destination repository and base branch. For example:
 
-기존 CLI 이름은 `orchestrator`입니다. 저장소 루트에서 `npm run test:orchestrator`, `npm run test:orchestration-config`, `npm run test:workrelay-package`로 검증합니다. [실행기 사용법](docs/worktree-runner/usage.md) · [릴리스 담당자용 설치·교체·복귀 절차](docs/self-hosting/stable/release.md)
+```text
+Keep the original README unchanged and create a separate review report. Verify that every finding cites the source paragraph, then open a PR to OWNER/REPO's main branch. Do not merge it.
+```
 
-외부 기여는 **포크 → 작업 브랜치 → 원본 `main` 대상 PR** 순서로 제출해 주세요. [머지 조건과 원본 쓰기 권한](docs/github-project/workflow.md#원본-저장소의-쓰기-권한)을 충족한 경우에만 소유자가 반영합니다.
+Replace `OWNER/REPO` with your chosen repository. Opening a PR requires Git, an authenticated GitHub CLI (`gh`), and access to that repository. A PR handoff is not permission to merge or release.
 
-## 라이선스
+[Installation troubleshooting](docs/installation/quickstart.md) · [Set up a task profile](docs/portable-intake/usage.md) · [Use existing worktrees and logs](docs/execution-routing/usage.md) · [All documentation](docs/README.md)
 
-WorkRelay는 [MIT 라이선스](LICENSE)로 배포합니다. 설치기와 공통 스킬에도 같은 전문을 포함합니다. 선택형 외부 도구 pstack은 함께 배포하지 않으며 자체 라이선스를 따릅니다.
+## Contribute
+
+Use the repository's [fork-and-PR contribution workflow](docs/github-project/workflow.md#원본-저장소의-쓰기-권한) (**Korean-only**). WorkRelay's own source repository accepts changes through owner-reviewed pull requests; MIT licensing does not grant write access.
+
+## License
+
+WorkRelay is distributed under the [MIT License](LICENSE). The optional external tool pstack is not bundled and remains under its own license.

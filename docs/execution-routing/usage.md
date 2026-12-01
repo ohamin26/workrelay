@@ -1,17 +1,50 @@
-# 기존 작업에 기본 에이전트 또는 pstack 연결하기
+# Choose a WorkRelay execution route for an existing project
 
-기본 에이전트로 충분하면 OMX·pstack·Git 없이 시작한다. 이미 쓰던 worktree·프롬프트·로그가 있다면 버리지 않는다. 먼저 [접수 기록](../portable-intake/usage.md)을 한 번 만들고, [배포 스킬의 실행 경로 명령과 예시](../../skills/workrelay/references/execution.md)로 **누가, 어디서, 어떤 방법으로** 작업할지 고정한다.
+[English](usage.md) | [한국어](usage.ko.md)
 
-| 작업 상황 | 구현할 주체 | 그대로 사용하는 것 |
+The default agent is enough for many tasks; you do not need OMX, pstack, or Git just to begin. If a project already uses worktrees, prompts, or logs, keep that setup. First create one [intake record](../portable-intake/usage.md), then use the [shipped execution-route commands and examples (Korean)](../../skills/workrelay/references/execution.md) to decide **who works, where, and how**.
+
+| Situation | Implementer | What stays in use |
 |---|---|---|
-| 프로필 기본값 `native` | 현재 에이전트 | 접수 원본과 지정 작업 폴더 |
-| `pstack` 선택 | 현재 에이전트 | 같은 접수 원본 + 선택한 설치본의 한 가지 스킬 |
-| `--session` 지정 | 기존 등록 세션의 담당자 | 원래 작업 브랜치·worktree·프롬프트·로그. pstack을 추가해도 주체는 바뀌지 않는다. |
+| Profile uses the default `native` method | Current agent | Intake source and selected workspace |
+| Select `pstack` | Current agent | Same intake source and one skill from the selected installation |
+| Specify `--session` | Implementer registered in the existing session | Original task branch, worktree, prompt, and logs. Adding pstack does not change the implementer. |
 
-**pstack 선택:** 현재 어댑터는 [Codex용 pstack 포트](https://github.com/michael-denyer/pstack-claude)의 `.codex-plugin/plugin.json`과 선택한 `skills/<이름>/SKILL.md`를 확인한다. Unix의 동명 실행 파일을 찾거나 패키지를 설치하지 않는다. 플러그인 버전과 선택한 문서의 해시를 기록한다. 이것은 설치본 출처에 대한 서명 검증이 아니다. 명시적 설치 경로·지원 스킬이 없으면 실패하며 다른 방법으로 실행하지 않는다.
+## Route the existing intake
 
-**기존 실행기 선택:** `workspace.mode=worktree`, `workspace.path`는 실제 연결할 worktree여야 한다. `--session`에는 기존 실행기의 원래 로컬 등록 JSON(권한 `0600`)을 준다. 설정과 기록 경로, Git의 연결된 worktree/브랜치, 기존 프롬프트의 요청 지문을 대조한다. 기존 실행기가 넣은 사용자 요청이 일치하거나, 원래 프롬프트 파일 자체로 접수한 경우여야 한다. 원래 사용자 소유의 일반 파일·디렉터리를 사용하며 등록 정보나 프롬프트를 복사해 새 세션인 것처럼 처리하지 않는다. 로그 본문은 읽지 않는다.
+Use the **same recorded intake** for every route; `route.rb` selects/binds an implementer but does not launch one. Replace the example absolute paths with your actual paths.
 
-**권한 경계:** 이 명령은 준비된 경로를 알려줄 뿐 기존 호스트의 권한을 회수하거나 새로운 샌드박스를 만들지는 않는다. 구현에는 커밋·푸시·PR·머지·릴리스 권한을 위임하지 않는다. 실제 샌드박스·인증정보 제한은 호스트에서 유지한다. 원격 게시가 필요하면 구현 후 [검증](../verification-evidence/usage.md)과 [PR 인계](../pr-handoff/usage.md)를 수행한다.
+```sh
+SKILL_DIR="/path/to/skills/workrelay"
+INTAKE="/path/to/private/records/TASK.intake.json"
 
-스킬 `0.4.0`은 방법 선택 필드가 없던 알파의 접수 기록도 `native`로 읽는다. 선택 필드를 사용하는 새 프로필은 새 스킬로 읽는다. 스킬 버전과 GitHub 배포 태그는 별개다.
+# Current agent, using the selected workspace and original request.
+ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE"
+
+# Same agent, following one skill from an already-installed, trusted Codex pstack plugin.
+TRUSTED_PLUGIN_DIR="/path/to/installed/pstack-plugin"
+ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --method pstack \
+  --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd
+
+# Bind to the implementer already recorded in this worktree session.
+SESSION_METADATA="/path/to/private/session-registration.json"
+ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADATA"
+```
+
+`--skill` also accepts `principle-prove-it-works`. For a pstack-assisted registered session, combine `--session "$SESSION_METADATA"` with the same explicit `--method pstack --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd` options. Do not trust a path from the intake text. The command confirms the binding; it does not start or dispatch the implementer.
+
+## Selecting pstack
+
+The current adapter checks the Codex pstack port's [plugin manifest](https://github.com/michael-denyer/pstack-claude/blob/main/.codex-plugin/plugin.json) and the selected `skills/<name>/SKILL.md`. It does not search for a same-named Unix executable or install a package. It records the plugin version and the selected document's hash; this is **not** signature verification of the installation's provenance. If the explicit installation path or selected skill is missing, the route fails closed instead of falling back to another method.
+
+## Reusing an existing orchestrator session
+
+Set `workspace.mode=worktree` and make `workspace.path` point to the actual worktree. Pass the existing runner's original local registration JSON (permissions `0600`) to `--session`. WorkRelay checks the runner configuration and record paths, Git's linked worktree and branch, and the original prompt's request fingerprint. The runner's recorded request must match, or the original prompt file itself must be the intake source.
+
+The original user-owned file and directory are used in place. WorkRelay does not copy registration data or prompts to make the session look new, and it does not read log contents.
+
+## Permission boundary
+
+This route identifies prepared paths. It does not revoke the existing host's permissions or create a new sandbox. It grants no commit, push, PR, merge, or release authority to the implementer. Keep sandboxing and credential restrictions in the host. To publish a result, use [verification](../verification-evidence/usage.md) and [PR handoff](../pr-handoff/usage.md) after implementation.
+
+Skill version `0.4.0` reads intake records from the alpha that had no method field as `native`. New profiles using the method field require a newer skill. The skill version and GitHub release tag are separate.

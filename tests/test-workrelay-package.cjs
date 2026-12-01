@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const hosts = ['codex', 'claude-code'];
 const configDir = { codex: '.codex', 'claude-code': '.claude' };
-const packagedVersion = '1.0.1';
+const packagedVersion = '1.0.2';
 const canonicalSkill = path.join(root, 'skills', 'workrelay');
 let temporary;
 let bin;
@@ -163,16 +163,28 @@ test('tarball installs only the public npm package and unchanged shared skill', 
     'LICENSE',
     'README.md',
     'bin/workrelay.cjs',
+    'docs/README.ko.md',
     'package.json',
     ...files(canonicalSkill).map((name) => `skills/workrelay/${name}`),
   ].sort());
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, 'LICENSE')),
     fs.readFileSync(path.join(root, 'LICENSE')));
+  const english = fs.readFileSync(path.join(packageRoot, 'README.md'), 'utf8');
+  const korean = fs.readFileSync(path.join(packageRoot, 'docs', 'README.ko.md'), 'utf8');
+  assert.match(english, /^# WorkRelay\n\n\*\*English\*\*/);
+  assert.match(english, /npx workrelay@1 init/);
+  assert.match(english, /\$workrelay Review this README/);
+  assert.match(english, /\/workrelay Review this README/);
+  assert.match(english, /blob\/main\/packages\/workrelay\/README\.ko\.md/);
+  assert.match(korean, /^# WorkRelay\n\n\[English\]/);
+  assert.match(korean, /npx workrelay@1 init/);
+  assert.match(korean, /blob\/main\/packages\/workrelay\/README\.md/);
+  assert.match(korean, /OWNER\/REPO/);
   checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
 });
 
 test('packaging refuses a missing or mismatched MIT license before creating an artifact', () => {
-  for (const defect of ['missing-root', 'missing-skill', 'mismatched']) {
+  for (const defect of ['missing-root', 'missing-skill', 'mismatched', 'missing-package-readme-ko']) {
     const checkout = directory(temporary, `license-${defect}-`);
     fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
     for (const rel of ['scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
@@ -184,6 +196,7 @@ test('packaging refuses a missing or mismatched MIT license before creating an a
     if (defect === 'missing-root') fs.unlinkSync(path.join(checkout, 'LICENSE'));
     if (defect === 'missing-skill') fs.unlinkSync(path.join(checkout, 'skills/workrelay/LICENSE'));
     if (defect === 'mismatched') fs.appendFileSync(path.join(checkout, 'skills/workrelay/LICENSE'), '\nchanged\n');
+    if (defect === 'missing-package-readme-ko') fs.unlinkSync(path.join(checkout, 'packages/workrelay/README.ko.md'));
 
     const output = path.join(checkout, 'output');
     const result = run(process.execPath,

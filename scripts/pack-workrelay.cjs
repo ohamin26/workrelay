@@ -53,6 +53,7 @@ function run() {
   }
 
   for (const required of packageFiles.map((file) => path.join(sourcePackage, file)).concat([
+    path.join(sourcePackage, 'README.ko.md'),
     license, path.join(payload, 'LICENSE'), path.join(payload, 'SKILL.md'), path.join(payload, 'VERSION')
   ])) {
     if (!fs.existsSync(required)) throw new Error(`Missing package input: ${path.relative(root, required)}`);
@@ -96,6 +97,7 @@ function run() {
     for (const file of packageFiles) {
       copyRegularFile(path.join(sourcePackage, file), path.join(stage, file));
     }
+    copyRegularFile(path.join(sourcePackage, 'README.ko.md'), path.join(stage, 'docs', 'README.ko.md'));
     copyRegularFile(license, path.join(stage, 'LICENSE'));
     const stageManifestPath = path.join(stage, 'package.json');
     const stageManifest = JSON.parse(fs.readFileSync(stageManifestPath, 'utf8'));

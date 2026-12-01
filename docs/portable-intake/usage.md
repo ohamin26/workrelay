@@ -1,12 +1,18 @@
-# 범용 작업 접수와 프로필
+# Portable Work Intake and Profiles
 
-`workrelay` 스킬은 요청 출처와 결과를 제출할 목적지를 분리한다. 이번 단계의 `intake.rb`는 프로필과 요청을 확인하고 접수 정보를 출력한다. Git 저장소가 아닌 폴더에서도 실행할 수 있다. **PR 생성, 원격 접근, 작업 수행과 검증은 이 명령의 기능이 아니다.**
+[English](usage.md) | [한국어](usage.ko.md)
 
-처음 설치하려면 [Codex·Claude Code 빠른 시작](../../README.md#1-내-환경에-설치)을 먼저 보세요. 아래는 에이전트가 하는 접수를 직접 재현하려는 사용자용입니다.
+<a id="범용-작업-접수와-프로필"></a>
 
-## 프로필 준비
+WorkRelay keeps the **source of a request** separate from the **destination for its result**. The `intake.rb` command reads a profile and a request, then prints an intake receipt. It works outside a Git repository. It does **not** create a PR, access a remote repository, perform the task, or run verification.
 
-스킬 디렉터리 경로를 `SKILL_DIR`로 지정한다. 다음 예는 Ruby가 필요하며, 현재 폴더가 Git 저장소일 필요는 없다. `/path/to/skills/workrelay`는 받은 스킬 폴더의 실제 경로로 바꾼다.
+New to WorkRelay? Install it using the [Codex and Claude Code quick start](../../README.md#1-install). This guide shows how to run the same intake operation directly.
+
+<a id="프로필-준비"></a>
+
+## Prepare profiles
+
+Set `SKILL_DIR` to the installed WorkRelay skill directory. Ruby is required; the current directory does not need to be a Git repository. Replace `/path/to/skills/workrelay` with the real path to your installed skill.
 
 ```sh
 SKILL_DIR="/path/to/skills/workrelay"
@@ -17,46 +23,49 @@ cp "$SKILL_DIR/assets/document-review.example.json" "$PRIVATE_DIR/docs/profile.j
 cd "$PRIVATE_DIR"
 ```
 
-`workspace.path`와 `recordsDir`은 프로필 파일 기준 상대 경로 또는 절대 경로다. 두 디렉터리 모두 실행 전에 있어야 하며 예시의 `.`과 `records`는 각각 해당 프로필 폴더와 그 아래 기록 폴더를 가리킨다. `--record` 사용 시 기록 디렉터리는 현재 사용자 소유여야 하며 그룹·다른 사용자에게 쓰기 권한이 없어야 한다. `workspace.mode`는 `current`, `directory`, `worktree` 중 하나로 계획을 기록하며 이 명령이 폴더나 worktree를 생성하지는 않는다. 요청 원문이나 비밀값은 공개 저장소에 넣지 않는다.
+In each profile, `workspace.path` and `recordsDir` are relative to that profile file or absolute paths. Both directories must exist before you run the command. In the examples, `.` is the profile's directory and `records` is its child directory. When using `--record`, the records directory must be owned by the current user and not writable by the group or other users. `workspace.mode` records one of `current`, `directory`, or `worktree`; intake does not create a directory or worktree. Do not put request text or secrets in a public repository.
 
-| 항목 | 의미 |
+| Profile field | Meaning |
 |---|---|
-| `schemaVersion`, `id`, `version` | 프로필 형식과 사용자가 관리하는 프로필 식별자·버전 |
-| `sources` | 이 프로필에서 사용할 요청 출처 `chat`, `file` |
-| `workspace`, `recordsDir` | 작업 공간과 접수 기록 디렉터리 |
-| `roles` | 수행자 `implementer`와 검증자 `verifier`의 설명. 에이전트를 실행하지 않는다. |
-| `implementationMethod` | 선택 사항. 기본값 `native` 또는 `pstack`. 실제 경로와 담당자는 [구현 연결](../execution-routing/usage.md) 단계에서 확인한다. |
-| `verification` | `method`와 관찰할 `outcome`의 목록. 도구명만이 아니라 결과를 정의한다. |
-| `defaults` | 선택 사항인 `target`, `base` 추천값. 제출 선택이나 권한이 아니다. |
+| `schemaVersion`, `id`, `version` | Profile schema and user-managed profile identity/version |
+| `sources` | Request sources allowed for the profile: `chat` or `file` |
+| `workspace`, `recordsDir` | Work area and private intake-record directory |
+| `roles` | Descriptions of the implementer and verifier; these do not launch agents |
+| `implementationMethod` | Optional `native` (default) or `pstack`; the actual route and owner are resolved later in [execution routing](../execution-routing/usage.md) |
+| `verification` | `method` and observable `outcome` entries; describe a result, not just a tool |
+| `defaults` | Optional suggested `target` and `base`; these are not a destination selection or permission |
 
-개발 예시의 검증 결과는 모바일에서 세 링크를 키보드로 열 수 있는지다. `assets/document-review.example.json`은 원본 보존과 지적별 근거 문단을 검증 결과로 설정한다. 예시는 자신의 실제 환경에 맞춰 복사·수정한다.
+The development example asks whether three links can be opened by keyboard on mobile. The document-review example requires preserving the original and attaching an evidence paragraph to each finding. Copy and adapt an example to your actual workspace.
 
-## 채팅 요청 접수
+<a id="채팅-요청-접수"></a>
 
-사용자가 이번 작업에서 제출 대상을 선택한 경우 `--target`과 `--base`를 함께 지정한다. 이 예의 `example/web`과 `main`은 형식 예시이며 실제 게시를 수행하지 않는다. `--chat`은 표준 입력을 읽는다.
+## Intake from a chat request
 
-```sh
-printf '%s\n' '모바일에서 세 링크를 키보드로 열 수 있게 한다.' | \
-  ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/dev/profile.json" --task mobile-links \
-    --chat --target example/web --base main --record
-```
-
-출력 JSON에서 `source.type`, `destination`, `skillVersion`, `profile.id`, `profile.version`을 확인한다. `--record`를 지정하면 `$PRIVATE_DIR/dev/records/mobile-links.intake.json`을 권한 `0600`으로 새로 만든다. 동일 이름의 기록은 덮어쓰지 않는다. 명령은 요청 원문 대신 요청의 해시를 기록하므로, 원문이 필요한 경우 사용자가 별도로 안전하게 보관한다.
-
-## 파일 요청 접수
-
-요청 파일과 결과 제출 저장소는 서로 다를 수 있다. 아래는 별도 문서 검토 프로필로 요청 파일을 읽는 예다. `destination`을 지정하지 않아도 접수 정보는 만들 수 있지만, 프로필의 추천값은 제출 선택으로 바뀌지 않는다.
+When the user has selected a destination for this task, pass both `--target` and `--base`. Here, `example/web` and `main` illustrate the format; this command does not publish anything. `--chat` reads the request from standard input.
 
 ```sh
-printf '%s\n' '원본을 보존하고 문서 검토 보고서를 작성한다.' > request.txt
-ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" \
-  --task document-review --file request.txt
+printf '%s\n' 'Make the three links usable by keyboard on mobile.' | ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/dev/profile.json" --task mobile-links --chat --target example/web --base main --record
 ```
 
-초안을 저장한 뒤 목적지가 정해지면 같은 작업 ID에 `--target`과 `--base`를 넣고 `--record` 없이 결과를 확인한다. 최초 접수 기록은 바뀌지 않는다. 선택 결과를 최초 기록에 남기려면 목적지가 정해질 때까지 미리보기로 진행한 뒤 한 번만 저장한다.
+Inspect `source.type`, `destination`, `skillVersion`, `profile.id`, and `profile.version` in the JSON output. With `--record`, intake creates `$PRIVATE_DIR/dev/records/mobile-links.intake.json` with mode `0600`. It never overwrites an existing receipt with the same name. The record stores a request hash, not the request text. If the text itself must be retained, save it separately and securely.
 
-## 제출 전 경계
+<a id="파일-요청-접수"></a>
 
-`destination`은 이번 요청에서 명시한 저장소와 base이고, `suggestedDestination`은 프로필의 추천값이다. 입력한 목적지가 있어도 출력의 `publicationAuthority`는 `not_granted`다. 프로필이나 선택된 목적지만으로 게시 권한을 추정하지 않는다. 실제 제출 전에는 요청의 게시 범위와 저장소 접근권을 별도로 확인한다. 목적지 또는 접근권이 불분명하면 게시하지 않는다.
+## Intake from a file
 
-이 명령은 검증 방법과 관찰 결과를 **설정**할 뿐 실행하거나 통과를 보증하지 않는다. 검증된 변경의 PR 제출은 별도 [인계 명령](../pr-handoff/usage.md)으로 진행한다. 현재 동작과 전체 목표의 차이는 [범용 PR 오케스트레이션 설계](../pr-workflow/design.md)를 참고한다.
+The request file and the repository that will receive the result can be different. This example reads a document-review request without selecting a destination:
+
+```sh
+printf '%s\n' 'Preserve the original and prepare a document-review report.' > request.txt
+ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" --task document-review --file request.txt
+```
+
+You can preview intake without recording it. If the destination is chosen later, run the same task ID with both `--target` and `--base`, **without** `--record`, to inspect the selected destination. The original receipt remains unchanged. If the destination must appear in the first saved receipt, keep the request as a preview until it is selected, then save it once.
+
+<a id="제출-전-경계"></a>
+
+## Before handing work off
+
+`destination` is the repository and base branch explicitly selected for this task; `suggestedDestination` is only a profile suggestion. Even when a destination is present, the output's `publicationAuthority` remains `not_granted`. Neither a profile nor a selected destination grants permission to publish. Before submission, separately confirm that the user requested the publication action and that the account can access the destination. Do not publish when either is unclear.
+
+Intake only **configures** verification methods and desired outcomes; it does not run checks or assert that they passed. Hand off a verified change using the separate [PR handoff command](../pr-handoff/usage.md). For the distinction between current behavior and the complete design goal, see the [portable PR workflow design](../pr-workflow/design.md).

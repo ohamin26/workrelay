@@ -1,14 +1,48 @@
-# 검증된 PR만 머지하기
+# Merge only a specifically approved, verified PR
 
-[PR 인계](../pr-handoff/usage.md)가 끝나도 범용 WorkRelay는 머지하지 않는다. 별도 승인은 **어느 저장소의 어느 PR, 어떤 커밋까지인지** 구체적이어야 한다. [배포 스킬의 명령과 재개 절차](../../skills/workrelay/references/merge.md)에서 조회와 실제 머지를 구분한다.
+[English](usage.md) | [한국어](usage.ko.md)
 
-| 상황 | 결과 |
+A WorkRelay PR handoff is **not** permission to merge. A separate merge authorization must identify the repository, PR, and commit it covers. The [shipped merge commands and resume procedure (Korean)](../../skills/workrelay/references/merge.md) distinguish read-only status checks from the actual merge.
+
+| Situation | Expected result |
 |---|---|
-| 사용자가 PR 제출만 요청함 | 열린 PR을 인계하면 완료다. 머지를 시도하지 않는다. |
-| PR은 같지만 리뷰 도중 커밋이 추가됨 | 이전 승인으로 머지하지 않는다. 변경된 HEAD를 다시 검증하고 인계한다. |
-| WorkRelay 자체 개발 PR | [이 저장소의 사전 위임 조건](../github-project/workflow.md)이 충족되면 다시 묻지 않고 **검증된 HEAD 하나만** squash merge한다. 외부 PR·다른 저장소에는 이 권한이 없다. |
-| 응답이 유실되거나 재개됨 | PR과 대상 브랜치를 새로 조회한다. 실제 원격 머지 SHA가 확인돼야 완료다. |
+| The user asked only for a PR | Hand off the open PR and stop. Do not attempt a merge. |
+| A commit is added while the PR is under review | The earlier authorization no longer covers the new HEAD. Reverify that version and hand it off again. |
+| WorkRelay's own development PR | If [this repository's preauthorized conditions (Korean)](../github-project/workflow.md) are satisfied, squash-merge only the verified HEAD without asking again. This authority does not apply to external PRs or other repositories. |
+| A response was lost or the task resumed | Re-read the PR and target branch. Finish only after confirming the actual remote merge SHA. |
 
-**지원 범위:** GitHub.com의 같은 저장소에서 squash를 사용하며, 대상 브랜치의 활성 ruleset에 리뷰 대화 해결을 요구하는 PR 규칙 및 엄격한 최신 필수 검사 규칙이 있어야 한다. 필요한 규칙과 우회 대상이 없다는 사실을 계정이 읽을 수 있어야 한다. 보호가 없는 저장소, 기존(classic) 보호가 대신 적용되거나 겹쳐 있는 브랜치, 머지 큐, 리뷰 목록 등을 완전히 확인할 수 없는 경우에는 직접 머지하지 않는다. 이 제한은 **선택형 머지 도우미에만** 적용되며, 범용 스킬의 기본 결과인 검증된 PR 인계를 막지 않는다.
+## Read-only preflight and authorized merge
 
-GitHub는 머지할 때 예상 HEAD를 대조하지만 예상 base를 함께 고정하는 옵션은 제공하지 않는다. 따라서 머지 중에는 다른 운영자가 PR을 재지정하거나 base 이력을 다시 쓰거나 보호 설정을 바꾸지 않도록 조율해야 한다. [GitHub 머지 API의 입력과 응답](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)
+Set paths to the private records and the **same clean checkout and branch used for handoff**. The first command reads remote status without writing. An open eligible PR that has not received an explicit merge grant returns `approval_required`.
+
+```sh
+SKILL_DIR="/path/to/skills/workrelay"
+INTAKE="/path/to/private/records/TASK.intake.json"
+RUN="verified-run-id"
+SUBMIT_CHECKOUT="/path/to/clean/worktree"
+WORK_BRANCH="feature/example-change"
+
+# Read-only lookup; safe to repeat when resuming.
+ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
+  --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
+```
+
+Only after a separate trusted grant for this exact repository, PR, and verified commit, set their values from that authorization—not by reading the current PR and treating it as consent. Then run the explicit operation once:
+
+```sh
+APPROVED_PR_URL="https://github.com/OWNER/REPO/pull/123"
+APPROVED_FULL_SHA="0123456789abcdef0123456789abcdef01234567"
+ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
+  --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" \
+  --approve-pr "$APPROVED_PR_URL" --approve-head "$APPROVED_FULL_SHA"
+```
+
+The sample URL/SHA are placeholders; replace both with the independently reviewed values. Never repeat the authorized command after a lost response or inconclusive result. Resume with the read-only lookup and reconcile against GitHub first.
+
+## Supported scope
+
+The optional merge helper supports squash merges on GitHub.com in the same repository, and requires an active target-branch ruleset with a PR rule requiring resolved review threads and strict, up-to-date required checks. The authenticated account must be able to read the required rules and verify that there are no bypass actors.
+
+Do not directly merge if the branch has no protection, classic branch protection applies or overlaps, a merge queue is enabled, or review data cannot be enumerated completely. These constraints apply **only to the optional merge helper**; they do not prevent the default WorkRelay outcome—handing off a verified PR.
+
+GitHub lets the merge request pin the expected HEAD but does not provide an option to pin the expected base at the same time. Coordinate so that another operator does not retarget the PR, rewrite base history, or change protection while the merge is in progress. See the [GitHub merge API inputs and response](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request).

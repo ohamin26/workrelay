@@ -1,6 +1,6 @@
 {
   "name": "workrelay",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Install the WorkRelay skill for Codex, Claude Code, or both.",
   "license": "MIT",
   "repository": {
@@ -14,5 +14,5 @@
   "private": true,
   "engines": { "node": ">=22" },
   "bin": { "workrelay": "bin/workrelay.cjs" },
-  "files": ["README.md", "bin/workrelay.cjs", "skills/workrelay"]
+  "files": ["README.md", "bin/workrelay.cjs", "docs/README.ko.md", "skills/workrelay"]
 }
