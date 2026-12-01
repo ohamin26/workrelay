@@ -2,6 +2,8 @@
 
 `workrelay` 스킬은 요청 출처와 결과를 제출할 목적지를 분리한다. 이번 단계의 `intake.rb`는 프로필과 요청을 확인하고 접수 정보를 출력한다. Git 저장소가 아닌 폴더에서도 실행할 수 있다. **PR 생성, 원격 접근, 작업 수행과 검증은 이 명령의 기능이 아니다.**
 
+처음 설치하려면 [Codex·Claude Code 빠른 시작](../../README.md#1-내-환경에-설치)을 먼저 보세요. 아래는 에이전트가 하는 접수를 직접 재현하려는 사용자용입니다.
+
 ## 프로필 준비
 
 스킬 디렉터리 경로를 `SKILL_DIR`로 지정한다. 다음 예는 Ruby가 필요하며, 현재 폴더가 Git 저장소일 필요는 없다. `/path/to/skills/workrelay`는 받은 스킬 폴더의 실제 경로로 바꾼다.
@@ -58,19 +60,3 @@ ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" \
 `destination`은 이번 요청에서 명시한 저장소와 base이고, `suggestedDestination`은 프로필의 추천값이다. 입력한 목적지가 있어도 출력의 `publicationAuthority`는 `not_granted`다. 프로필이나 선택된 목적지만으로 게시 권한을 추정하지 않는다. 실제 제출 전에는 요청의 게시 범위와 저장소 접근권을 별도로 확인한다. 목적지 또는 접근권이 불분명하면 게시하지 않는다.
 
 이 명령은 검증 방법과 관찰 결과를 **설정**할 뿐 실행하거나 통과를 보증하지 않는다. 검증된 변경의 PR 제출은 별도 [인계 명령](../pr-handoff/usage.md)으로 진행한다. 현재 동작과 전체 목표의 차이는 [범용 PR 오케스트레이션 설계](../pr-workflow/design.md)를 참고한다.
-
-## 선택: Codex 스킬 디렉터리에 복사
-
-스킬을 Codex에서 발견하도록 하려면 받은 스킬 폴더를 별도로 복사할 수 있다. 아래는 `CODEX_HOME`이 설정돼 있으면 그곳을, 아니면 `~/.codex`를 사용한다. 같은 이름이 이미 있으면 덮어쓰지 않고 중단한다. 실제 설치는 사용자가 선택해서 실행한다. 프로필과 기록은 복사하지 않는다.
-
-```sh
-DEST="${CODEX_HOME:-$HOME/.codex}/skills/workrelay"
-mkdir -p "$(dirname "$DEST")"
-if mkdir "$DEST"; then
-  cp -R "$SKILL_DIR/." "$DEST/"
-else
-  printf '%s\n' "이미 존재하거나 생성할 수 없습니다: $DEST" >&2
-fi
-```
-
-복사가 중간에 실패했다면 대상 내용을 확인한 뒤 직접 정리한다. 기존 스킬이나 프로필을 자동으로 교체하지 않는다.
