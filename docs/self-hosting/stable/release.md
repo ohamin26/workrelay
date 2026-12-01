@@ -1,6 +1,6 @@
 # WorkRelay v1.0.0 설치·업그레이드·복귀
 
-**[이슈 #11](https://github.com/ohamin26/workrelay/issues/11)의 안정판 릴리스 노트 겸 운영 절차다. 이 문서의 병합은 배포가 아니다.** 발행 전에는 [공개 베타](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0-beta.1)를 사용한다. 발행 여부와 최종 40자리 SHA는 #11과 GitHub Releases에서 확인한다.
+[GitHub v1.0.0](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0)과 [npm workrelay@1.0.0](https://www.npmjs.com/package/workrelay/v/1.0.0)이 정식 배포됐다. 두 배포물의 커밋·무결성 및 설치 검증은 [이슈 #11](https://github.com/ohamin26/workrelay/issues/11)에서 확인한다.
 
 일반 사용자는 [Codex·Claude Code 빠른 시작](../../../README.md#1-내-환경에-설치)을 사용한다. 아래의 수동 설치 예제는 **Codex 기본 경로를 대상으로 한 릴리스 검증**이며 두 호스트의 일반 설치 명령이 아니다.
 
@@ -19,13 +19,13 @@
 
 ## 깨끗한 설치
 
-아래 명령은 **Bash에서** 실행한다. 먼저 이번에 설치할 정확한 태그와 신뢰하는 릴리스의 커밋을 고른다. 아래 값은 발행된 베타의 실제 값이다. 승인된 안정판이 게시된 뒤에는 두 값을 **함께** 바꾼다.
+아래 명령은 **Bash에서** 실행한다. 먼저 이번에 설치할 정확한 태그와 신뢰하는 릴리스의 커밋을 고른다. 아래 값은 게시된 안정판의 태그와 커밋이다. 다른 버전을 검증할 때는 두 값을 **함께** 바꾼다.
 
 ```bash
 set -eu
 umask 077
-TAG=v1.0.0-beta.1
-EXPECTED=f9545f62dc81f47708632cf0eb739842c279aefe
+TAG=v1.0.0
+EXPECTED=40b445941f90ad739e74f0dd006126e9b4b5c0e1
 SOURCE_URL=https://github.com/ohamin26/workrelay.git
 SOURCE=$(mktemp -d)
 git clone --quiet --branch "$TAG" --depth 1 "$SOURCE_URL" "$SOURCE"
