@@ -32,6 +32,8 @@
 1. [브랜치 규칙](branch-naming.md)에 맞는 작업 브랜치로 `main` 대상 PR을 연다. 검증·변경 범위를 확인하고 이슈 카드를 In Review로 옮긴다.
 2. 최신 base와 HEAD 조합에서 필수 검사 `WorkRelay PR verification`(브랜치 이름, 기존 실행기·설정과 npm 패키지 테스트)이 통과해야 한다. Draft, 충돌, 미해결 리뷰 스레드·변경 요청, 정책상 필수 승인 대기 상태에서는 머지하지 않는다.
 3. 담당 에이전트가 방금 확인한 HEAD를 고정해 `gh pr merge <번호> --squash --match-head-commit <검증한-SHA>`로 진행한다. CI를 기다리는 것은 사람의 재승인을 기다리는 것이 아니다. HEAD나 base가 바뀌면 새 조합을 재검증한다. 관리자 우회나 강제 푸시는 하지 않는다.
+   - 소유자 전용 변경 규칙 때문에 모든 검사가 성공해도 CLI가 `BLOCKED`로 중단할 수 있다. 소유자 계정인지, 유효한 규칙이 이 문서의 두 브랜치 규칙뿐인지, PR·필수 CI 규칙의 예외 목록이 비어 있는지와 위의 모든 조건을 다시 확인한다. 하나라도 확인할 수 없다면 중단한다.
+   - 이 경우에만 GitHub의 [일반 PR 병합 API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)에 동일한 HEAD를 지정한다: `gh api --method PUT repos/ohamin26/workrelay/pulls/<번호>/merge -f merge_method=squash -f sha=<검증한-SHA>`. 응답의 `merged: true`와 원격 결과를 확인한다. 서버가 거부하면 중단한다. 보호 설정을 바꾸거나 관리자 권한으로 재시도하지 않는다.
 4. 실제 원격 merge SHA, 연결 이슈 종료, 보드 Done을 확인한다. 에이전트가 중단되면 재개 시 원격 상태부터 확인한다. 머지와 별개인 태그·Release·배포는 이 정책으로 시작하지 않는다.
 
 범용 스킬의 [선택형 머지](../verified-merge/usage.md)를 쓸 때도 위의 기여자·이슈·필수 CI·SHA 조건을 먼저 확인한다. 스킬 자체에는 이 저장소에 대한 자동 승인이 들어 있지 않다.
