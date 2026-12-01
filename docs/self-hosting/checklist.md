@@ -31,8 +31,8 @@
 
 - [x] 요청 출처·작업 공간·기록 경로·검증 방법은 프로필로, PR 목적지는 작업별 명시적 선택으로 분리했다. [이슈 #3](https://github.com/ohamin26/workrelay/issues/3)의 실제 채팅 접수에서 `workrelay 0.1.0`·`workrelay-self-host 1.0.0`을 기록하고 저장본과 출력을 대조했다. 이 기록만으로 게시 권한이 생기지 않는다.
 - [x] [이슈 #6](https://github.com/ohamin26/workrelay/issues/6)에서 기본 에이전트는 Git·OMX 없는 폴더에서 인용 보고서를 작성했고, 별도 요청은 실제 pstack `0.9.160`의 TDD 절차로 실패를 재현한 뒤 수정해 통과시켰다. 알파 실행기의 기존 세션에서는 재연결 전후 프롬프트·요약·등록 파일의 해시와 worktree 목록이 같았다.
-- [x] [이슈 #4](https://github.com/ohamin26/workrelay/issues/4)에서 직전 스킬 `0.1.0`의 실제 접수로 동작·범위 조건을 고정했다. 스킬 `0.2.0`으로 두 종류의 미확인 사유를 기록했고, 같은 관찰로 `completed`를 요청하면 거부되고 완료 파일이 생기지 않음을 확인했다. [검증 기록 사용법](../verification-evidence/usage.md)
-- [x] [이슈 #5](https://github.com/ohamin26/workrelay/issues/5)의 실제 [기능 PR](https://github.com/ohamin26/workrelay/pull/19)에서 푸시만 된 상태는 미완료로 남았다. 접수·검증 스킬 `0.2.0`의 기록으로 인계 스킬 `0.3.0`이 PR을 열었고, 같은 작업을 다시 조회해 동일 URL·대상·검증 SHA를 확인했다. [사용법](../pr-handoff/usage.md)
+- [x] [이슈 #4](https://github.com/ohamin26/workrelay/issues/4)에서 직전 스킬 `0.1.0`의 실제 접수로 동작·범위 조건을 고정했다. 스킬 `0.2.0`으로 두 종류의 미확인 사유를 기록했고, 같은 관찰로 `completed`를 요청하면 거부되고 완료 파일이 생기지 않음을 확인했다. [검증 기록 사용법](../verification-evidence/usage.ko.md)
+- [x] [이슈 #5](https://github.com/ohamin26/workrelay/issues/5)의 실제 [기능 PR](https://github.com/ohamin26/workrelay/pull/19)에서 푸시만 된 상태는 미완료로 남았다. 접수·검증 스킬 `0.2.0`의 기록으로 인계 스킬 `0.3.0`이 PR을 열었고, 같은 작업을 다시 조회해 동일 URL·대상·검증 SHA를 확인했다. [사용법](../pr-handoff/usage.ko.md)
 - [x] [이슈 #7](https://github.com/ohamin26/workrelay/issues/7)에서 승인 없음·검사 실패·미해결 리뷰·검증 후 HEAD 변경 시 머지 요청이 없음을 회귀 검사로 확인했다. [직전 PR #20](https://github.com/ohamin26/workrelay/pull/20)의 실제 원격 병합 상태와 SHA `dda4f93`도 새 조회기로 대조했다. 자체 개발 사전 승인은 해당 저장소의 조건을 만족할 때만 적용한다.
 - [x] [이슈 #8](https://github.com/ohamin26/workrelay/issues/8)에서는 #7 병합본 `93c6043`(스킬 `0.5.0`)과 [프로필 `workrelay-self-host@1.5.0`](beta/profile.json)로 별도 후보를 검증했다. 첫 프로세스를 종료한 뒤 새 셸에서 기존 접수·실행 ID만으로 [PR #22](https://github.com/ohamin26/workrelay/pull/22)의 동일한 [후보 `de0ffe9`](https://github.com/ohamin26/workrelay/commit/de0ffe9150ce601f7a37e4c6261e0a4813a3f7c6)를 다시 찾았다. 해당 브랜치의 원격 PR은 1개였고 비공개 기록의 개수·내용과 worktree 목록도 그대로였다. [재현 절차·한계](beta/rehearsal.md)
 

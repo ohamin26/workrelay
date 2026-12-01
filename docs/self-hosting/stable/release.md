@@ -2,11 +2,11 @@
 
 [GitHub v1.0.0](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0)과 [npm workrelay@1.0.0](https://www.npmjs.com/package/workrelay/v/1.0.0)이 정식 배포됐다. 두 배포물의 커밋·무결성 및 설치 검증은 [이슈 #11](https://github.com/ohamin26/workrelay/issues/11)에서 확인한다.
 
-일반 사용자는 [Codex·Claude Code 빠른 시작](../../../README.md#1-내-환경에-설치)을 사용한다. 아래의 수동 설치 예제는 **Codex 기본 경로를 대상으로 한 릴리스 검증**이며 두 호스트의 일반 설치 명령이 아니다.
+일반 사용자는 [Codex·Claude Code 빠른 시작](../../../README.ko.md#1-내-환경에-설치)을 사용한다. 아래의 수동 설치 예제는 **Codex 기본 경로를 대상으로 한 릴리스 검증**이며 두 호스트의 일반 설치 명령이 아니다.
 
 ## 무엇이 달라지는가
 
-베타의 실행기·스킬 동작·기록 형식은 유지한다. 공통 스킬에 MIT 전문을 포함하고 [npm 설치기](../../installation/npm.md)를 추가한다. 배포 단위는 GitHub `v1.0.0` ↔ npm `workrelay@1.0.0`이다. 스킬 내부 버전(`0.5.0`)과 기존 실행기 패키지 버전은 이와 별개다. 스킬의 `VERSION`만으로 설치본을 구분하지 않는다. 알파(`0.3.0`)에서 올리면 구현 담당자 연결과 조건부 머지 도우미도 사용할 수 있다.
+베타의 실행기·스킬 동작·기록 형식은 유지한다. 공통 스킬에 MIT 전문을 포함하고 [npm 설치기](../../installation/npm.ko.md)를 추가한다. 배포 단위는 GitHub `v1.0.0` ↔ npm `workrelay@1.0.0`이다. 스킬 내부 버전(`0.5.0`)과 기존 실행기 패키지 버전은 이와 별개다. 스킬의 `VERSION`만으로 설치본을 구분하지 않는다. 알파(`0.3.0`)에서 올리면 구현 담당자 연결과 조건부 머지 도우미도 사용할 수 있다.
 
 | 확인한 경로 | 결과와 경계 |
 |---|---|
@@ -43,7 +43,7 @@ mv "$STAGE/new" "$DEST"
 ruby "$DEST/scripts/intake.rb" --help
 ```
 
-실제 첫 작업은 [프로필·접수 예제](../../portable-intake/usage.md)를 따른다. 프로필·입력·`records/`는 스킬 설치 경로 밖에 둔다. 접수 → 검증 계획 → 담당자 조회 순으로 실행한다. **재개할 때는 다시 접수하거나 계획을 생성하지 않는다.** 원래 접수 파일로 `route.rb --intake "$INTAKE"`를 다시 실행하고, 고정한 계획에 새 실행 ID로 [검증 결과](../../verification-evidence/usage.md)를 기록한다. 이미 PR을 인계했다면 [같은 PR 조회](../../pr-handoff/usage.md)로 URL·대상·검증 SHA를 다시 대조한다.
+실제 첫 작업은 [프로필·접수 예제](../../portable-intake/usage.ko.md)를 따른다. 프로필·입력·`records/`는 스킬 설치 경로 밖에 둔다. 접수 → 검증 계획 → 담당자 조회 순으로 실행한다. **재개할 때는 다시 접수하거나 계획을 생성하지 않는다.** 원래 접수 파일로 `route.rb --intake "$INTAKE"`를 다시 실행하고, 고정한 계획에 새 실행 ID로 [검증 결과](../../verification-evidence/usage.ko.md)를 기록한다. 이미 PR을 인계했다면 [같은 PR 조회](../../pr-handoff/usage.ko.md)로 URL·대상·검증 SHA를 다시 대조한다.
 
 ## 이미 설치한 경우: 교체와 복귀
 
@@ -73,7 +73,7 @@ ruby "$DEST/scripts/intake.rb" --help
 ## 릴리스 담당자 확인
 
 1. 깨끗한 최종 병합 SHA에서 기존 두 npm 테스트 묶음과 `npm run test:workrelay-package`를 실행한다. 로컬 전용 후보 태그에서 위 설치·재개·교체·복귀도 확인한다. 이 태그는 푸시하지 않는다.
-2. 같은 SHA에서 [로컬 패키지](../../installation/npm.md)를 만든다. tarball의 파일 목록·실제 manifest 버전·SHA-512(SRI)를 확인하고 #11에 전체 커밋 SHA와 함께 남긴다. npm 게시 대상은 **검증한 .tgz 자체**다. 루트의 기존 `worktree-orchestrator`나 소스 하위 디렉터리를 직접 게시하지 않는다.
+2. 같은 SHA에서 [로컬 패키지](../../installation/npm.ko.md)를 만든다. tarball의 파일 목록·실제 manifest 버전·SHA-512(SRI)를 확인하고 #11에 전체 커밋 SHA와 함께 남긴다. npm 게시 대상은 **검증한 .tgz 자체**다. 루트의 기존 `worktree-orchestrator`나 소스 하위 디렉터리를 직접 게시하지 않는다.
 3. **별도 게시 승인 전에는 npm 게시, 원격 태그, GitHub Release(초안 포함)를 만들지 않는다.** 승인 대상은 GitHub 저장소·태그·전체 SHA와 공식 npm 레지스트리의 패키지명·버전·tarball SRI다. npm 게시 계정의 이름/권한, 태그·버전 미충돌, 루트와 tarball 및 설치된 스킬의 MIT 전문 일치를 확인한다. 기존 베타 태그는 변경하지 않는다. 이름·내용·SHA가 달라지면 중단하고 재승인받는다.
 4. 승인 후 같은 배포 단위로 게시한다. GitHub 새 clone의 태그가 승인 SHA로 해석되고 정식 Release의 태그가 일치하는지 확인한다. npm에서는 `npm view workrelay@1.0.0 version dist.integrity --registry=https://registry.npmjs.org`를 대조한다. 한쪽만 성공하면 완료로 보지 않으며 기존 버전·태그를 삭제하거나 덮지 말고 원격 상태부터 확인한다.
 5. 양쪽이 확인된 뒤에만 README의 기본 설치 안내를 검증한 npm 버전으로 바꾸고 빈 홈에서 새로 시험한다. #11에 두 배포 링크, 원격 SHA와 무결성 값을 남긴 뒤 종료한다.

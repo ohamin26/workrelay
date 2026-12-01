@@ -1,40 +1,47 @@
-# 검증된 커밋을 PR로 인계하기
+# Hand Off a Verified Commit as a PR
 
-**완료 기준:** GitHub에서 직접 조회해, 이번에 선택한 저장소·base·작업 브랜치·검증 커밋이 모두 같은 열린 PR의 URL을 확인했다. 출력이 `handed_off`일 때만 인계 완료다. 작업 폴더, 검증 통과, 푸시 성공, 닫힌 PR, 로컬에 남은 URL은 각각 완료 증거가 아니다.
+[English](usage.md) | [한국어](usage.ko.md)
 
-## 무엇을 준비하나
+<a id="검증된-커밋을-pr로-인계하기"></a>
 
-1. [접수 기록](../portable-intake/usage.md)에 명시적으로 선택한 `OWNER/REPO`와 대상 브랜치가 있어야 한다. 초안에 있는 추천값으로 대신하지 않는다. 채팅이나 파일로 시작해도 되고 GitHub 이슈 번호는 필요 없다.
-2. [검증 결과](../verification-evidence/usage.md)에서 **현재 유효한 실행 ID**를 고른다. 필수 조건이 모두 통과했고 상태가 `completed`여야 한다. 도우미는 종료 코드나 공유용 건수가 아니라 원래 접수·검증 계획·비공개 결과 기록을 대조한다. 명령 예시의 `RUN`은 검증할 때 쓴 실행 ID다. 도우미가 여러 실행 중 최신 결과를 고르는 것은 아니다. 이후 실패 등 기존 근거를 뒤집는 관찰이 있으면 이전 통과 실행을 골라 제출하지 말고 재검증한다.
-3. 결과를 제출할 **깨끗한 Git 체크아웃의 루트**와 작업 브랜치를 지정한다. 입력 폴더는 Git 저장소가 아니어도 된다. 이번 GitHub 어댑터는 github.com의 동일 저장소 PR과 40자리 Git 커밋 SHA를 지원한다. 파일 해시만 검증한 경우에는 제출용 Git 커밋에 그 파일이 그대로 들어갔는지 확인하고 그 커밋을 대상으로 새 검증 실행을 기록한다. 파일 해시를 커밋 SHA로 바꿔 적는 것만으로는 검증이 아니다.
+**Done means:** query GitHub and confirm a URL for the same open PR that matches the selected repository, base branch, work branch, and verified commit. Only a `handed_off` result is complete. A local worktree, passing checks, successful push, closed PR, or URL stored locally is not proof of handoff.
 
-## 조회 → 필요할 때만 생성
+<a id="무엇을-준비하나"></a>
 
-Git과 인증된 GitHub CLI(`gh api --paginate --slurp` 지원)가 필요하다. 먼저 원격 변경 없이 확인한다.
+## Prerequisites
+
+1. The [intake receipt](../portable-intake/usage.md) must explicitly select `OWNER/REPO` and the target branch. Do not substitute a suggested profile default. The request can come from chat or a file; a GitHub issue number is not required.
+2. Select the **currently valid run ID** from [verification results](../verification-evidence/usage.md). All required criteria must pass and its state must be `completed`. The handoff helper checks the original intake, plan, and private detailed result—not an exit code or public summary counts. `RUN` below is the run ID you verified. The helper does not decide which of multiple runs is newest. If later observations invalidate an earlier pass, do not submit using the old run; verify again.
+3. Provide the root of a clean Git checkout for the result and the work branch. The input directory itself does not have to be a Git repository. The current GitHub adapter supports PRs in the same repository on github.com and a full 40-character Git commit SHA. If only a file hash was verified, first confirm that the exact file is in the submission commit, then record a new verification run for that commit. Do not relabel a file hash as a commit SHA.
+
+<a id="조회--필요할-때만-생성"></a>
+
+## Query first; create only if needed
+
+Git and an authenticated GitHub CLI (`gh api --paginate --slurp` support) are required. Begin with a remote read; this command does not change GitHub:
 
 ```sh
-ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" \
-  --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
+ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
 ```
 
-일치하는 열린 PR이 있으면 그대로 인계한다. 원격 작업 브랜치가 없으면 도우미가 대신 푸시하지 않는다. **사용자의 게시 위임, 저장소 공개 범위와 실제 권한, `origin`의 fetch·push 주소, 작업 브랜치와 검증 SHA를 확인한 뒤에만** 해당 커밋을 해당 작업 브랜치에 일반 푸시한다. 기본 브랜치 직접 푸시·강제 푸시·자동 재검증은 하지 않는다.
+If a matching open PR exists, hand off that PR. The helper does not push if the remote work branch does not exist. **Only after confirming the user's publication request, repository visibility, actual access rights, both `origin` fetch and push URLs, the work branch, and the verified SHA**, push that commit normally to the named work branch. Do not push directly to the default branch, force-push, or automatically re-verify.
 
-원격 브랜치는 있지만 PR이 없다면, 검토한 공개용 제목과 본문으로 생성한다. `--publish`는 이번 PR 생성을 요청하는 옵션이지 프로필에 대한 포괄 권한이 아니다.
+If the remote branch exists but has no PR, create one with a reviewed public title and body. `--publish` requests creation of this PR; it does not grant blanket authority from a profile.
 
 ```sh
-ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" \
-  --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" \
-  --publish --title "$REVIEWED_TITLE" --body-file "$REVIEWED_PR_BODY"
+ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" --publish --title "$REVIEWED_TITLE" --body-file "$REVIEWED_PR_BODY"
 ```
 
-본문은 비공개 기록 폴더 밖의 별도 일반 텍스트 파일로 준비한다. 접수·검증 파일이나 원본 로그를 복사하지 않는다. 명령은 검증 내용을 알아서 편집·익명화하거나 PR 본문에 붙이지 않는다. 이미 있는 PR의 본문도 덮어쓰지 않는다. **WorkRelay 자체 개발에만** 본문에 `Closes #이슈번호`를 넣고 [보드·검증 후 병합 규칙](../github-project/workflow.md)을 별도로 적용한다. 일반 사용자는 보드·이슈·머지 없이 인계를 끝낸다.
+Prepare the body in a separate plain-text file outside the private records directory. Do not copy intake/verification files or raw logs. The command does not automatically edit, anonymize, or attach verification evidence to the PR body. It does not overwrite the body of an existing PR. Only for WorkRelay's own development, include `Closes #ISSUE_NUMBER` and separately follow the [project board and verified-merge policy](../github-project/workflow.md). General users finish handoff without a board, issue, or merge.
 
-## 다시 실행할 때
+<a id="다시-실행할-때"></a>
 
-- 같은 작업·브랜치로 다시 조회한다. 생성 응답을 잃었더라도 원격을 다시 읽고 같은 PR을 찾는다. 로컬 인계 기록은 원격 조회를 대체하지 않는다.
-- SHA 불일치, 잘못된 목적지, 모호한 후보, 초안·종료된 PR, 조회 실패는 인계 완료가 아니다. 권한을 확인할 수 없으면 새 PR을 만들지 않는다. 다른 브랜치로 바꿔 중복 PR을 열지 않는다.
-- 한 번 확인한 PR은 같은 작업의 다음 검증 실행에서도 같은 URL을 사용한다. 검증한 새 커밋으로 기존 작업 브랜치를 갱신할 수 있지만, 예전에 인계한 PR이 보이지 않으면 다른 PR을 열어 대체하지 않는다.
-- GitHub의 생성 요청은 SHA가 아닌 브랜치를 받는다. 생성과 원격 HEAD 변경을 한 동작으로 잠글 수 없으므로, 생성 응답만으로 성공 처리하지 않고 원격 ref와 PR 상세를 다시 대조한다. 그 사이 상태가 바뀌었거나 조회하지 못하면 인계하지 않는다.
-- 세부 검증 근거는 비공개로 보관한다. 성공 시 로컬 기록과 출력의 URL을 인계한다. GitHub가 관찰 **이후에도** PR이 열려 있거나 HEAD가 그대로임을 보장하지는 않는다. 후속 작업은 다시 조회한다.
+## Resume safely
 
-[범용 스킬](../../skills/workrelay/SKILL.md) · [기존 worktree 세션 재개와의 차이](../task-resume/usage.md)
+- Query again with the same task and branch. If a create response was lost, re-read the remote and find the existing PR. A local handoff record is not a substitute for a remote query.
+- A SHA mismatch, wrong destination, ambiguous candidate, draft or closed PR, or query failure is not a completed handoff. If access cannot be confirmed, do not create another PR. Do not switch branches to create a duplicate.
+- Reuse the same PR URL on later verification runs for the same task. You may update an existing work branch with a newly verified commit, but do not open a replacement PR if the previously handed-off PR cannot be found.
+- GitHub's create request accepts a branch, not a SHA. PR creation and a change to the remote HEAD cannot be locked into one operation. The helper therefore rechecks the remote ref and PR details rather than treating the create response as success. If the state changes during this check or cannot be queried, do not hand off.
+- Keep detailed verification evidence private. On success, hand off the local record and output URL. GitHub cannot guarantee the PR remains open or at the same HEAD after the observation; query it again before subsequent work.
+
+[WorkRelay skill](../../skills/workrelay/SKILL.md) · [How this differs from resuming an existing worktree session](../task-resume/usage.md)

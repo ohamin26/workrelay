@@ -1,30 +1,38 @@
-# npm 설치기: 하나의 스킬, 세 가지 설치 선택
+# npm installer: one skill, three installation choices
 
-[공식 npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.1)의 버전은 `1.0.1`입니다. Node.js 22 이상과 Ruby가 필요합니다. 설치기는 Codex나 Claude Code 자체를 설치하거나 대신 로그인하지 않습니다.
+[English](npm.md) | [한국어](npm.ko.md)
 
-## 터미널에서 설치
+<a id="npm-설치기-하나의-스킬-세-가지-설치-선택"></a>
+
+The official [npm package](https://www.npmjs.com/package/workrelay/v/1.0.1) is version `1.0.1`. Requirements: Node.js 22 or later (including `npx`) and Ruby. WorkRelay installs the same skill for Codex and Claude Code; it does not install or sign you in to either host.
+
+## Install from a terminal
+
+<a id="터미널에서-설치"></a>
 
 ```sh
 npx workrelay@1.0.1 init
 ```
 
-메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다**를 선택하세요. 메뉴 없이 두 환경에 설치하려면 `npx workrelay@1.0.1 init --agent both`를 사용하세요. 한 곳만 지정할 때는 `both` 대신 `codex` 또는 `claude-code`를 씁니다.
+Choose **1. Codex / 2. Claude Code / 3. Both** (shown as `둘 다` in the terminal). Skip the menu with `--agent codex`, `--agent claude-code`, or `--agent both`.
 
-| 선택 | 스킬이 놓이는 기본 위치 | 새 대화에서 사용 |
+| Choice | Default skill directory | Invoke in a new conversation |
 |---|---|---|
 | Codex | `~/.codex/skills/workrelay` | `$workrelay …` |
 | Claude Code | `~/.claude/skills/workrelay` | `/workrelay …` |
-| 둘 다 | 위 두 곳 | 그때 요청한 도구 하나만 실행 |
+| Both | Both directories above | Only the host you message runs the task |
 
-사용자 지정 `CODEX_HOME`과 `CLAUDE_CONFIG_DIR`을 존중합니다. 스킬은 패키지에 포함되므로 설치 중 GitHub에서 다시 받지 않습니다. Git과 인증된 `gh`는 나중에 PR을 인계할 때 필요합니다.
+The installer honors custom `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The skill is bundled and is not fetched from GitHub. Installation does not require npm login or GitHub CLI. A PR handoff requires Git, authenticated `gh`, and destination access.
 
-## 재설치와 베타에서 교체
+## Reinstall or replace a GitHub beta
 
-같은 버전을 다시 설치해도 내용이 같으면 변경하지 않습니다. 사용자 수정본, 추가 파일, 다른 내용의 설치본이 있으면 기존 폴더를 보존하고 중단합니다. 기존 GitHub CLI 베타에는 출처 정보가 추가된 `SKILL.md`가 있어 그대로는 동일 설치가 아닙니다. 잘 작동하는 베타를 억지로 교체할 필요는 없습니다. 교체할 때만 실행 중인 작업을 멈추고 원래 스킬 폴더를 스킬 검색 경로 밖에 별도로 보관한 뒤 다시 실행하세요. 프로필·기록·worktree·로그는 이동하지 않습니다.
+<a id="재설치와-베타에서-교체"></a>
 
-## 유지보수자: 로컬 tarball 시험
+Reinstalling the same version leaves identical files unchanged. If the target contains edits, extra files, or a different or partial installation, WorkRelay stops without overwriting it. A GitHub CLI beta can differ because its `SKILL.md` includes source metadata. Do not force-replace a working beta. To migrate, pause ongoing work, back up the skill directory outside the host's search path, and then install. Keep profiles, task records, worktrees, and logs in place.
 
-저장소 루트에서 Bash로 실행하세요. 임시 홈과 오프라인 npm 캐시를 사용하므로 실제 사용자 설정을 건드리지 않습니다.
+## Maintainers: local package test
+
+Run from the repository root in Bash. This uses a temporary home and offline npm cache.
 
 ```bash
 set -eu
@@ -40,6 +48,8 @@ npm run pack:workrelay -- --out-dir "$LAB"
 )
 ```
 
-호스트별 설치·재설치·충돌 검사와 첫 요청까지 재현하려면 `npm run test:workrelay-package`를 실행합니다. 패키지 생성과 테스트는 npm 게시가 아닙니다. [게시 승인과 버전 확인](../self-hosting/stable/release.md#릴리스-담당자-확인)
+Run `npm run test:workrelay-package` to test host selection, reinstall, conflict handling, and initial use. Packing is not publishing. The maintainer [release guide](../self-hosting/stable/release.md) is Korean-only.
 
-검증 환경은 macOS와 Linux CI입니다. Windows에서의 동작까지 검증한 것은 아닙니다.
+## Compatibility
+
+Validated on macOS and Linux CI; Windows has not been validated.
