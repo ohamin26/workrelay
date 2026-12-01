@@ -357,3 +357,26 @@ test('piped input without --agent does not silently choose a host', () => {
   rejected(f.init([], '3\n'));
   assert.deepEqual(fs.readdirSync(f.home), []);
 });
+
+test('tarball bytes do not depend on checkout read permissions', () => {
+  const f = fixture();
+  const artifacts = [];
+  for (const [label, mask] of [['shared', 0o022], ['private', 0o077]]) {
+    const checkout = path.join(f.cwd, label);
+    for (const rel of ['scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
+      const copy = path.join(checkout, rel);
+      fs.mkdirSync(path.dirname(copy), { recursive: true });
+      fs.cpSync(path.join(root, rel), copy, { recursive: true });
+    }
+    for (const name of files(checkout)) {
+      const file = path.join(checkout, name);
+      const executable = fs.statSync(file).mode & 0o100;
+      fs.chmodSync(file, (executable ? 0o777 : 0o666) & ~mask);
+    }
+    const output = path.join(f.cwd, label + '-output');
+    success(run(process.execPath, [path.join(checkout, 'scripts/pack-workrelay.cjs'), '--out-dir', output],
+      { cwd: checkout, env: f.env }));
+    artifacts.push(createHash('sha512').update(fs.readFileSync(path.join(output, `workrelay-${packagedVersion}.tgz`))).digest('hex'));
+  }
+  assert.equal(artifacts[0], artifacts[1], 'identical Git trees must pack to the same bytes');
+});

@@ -31,7 +31,8 @@ function copyRegularFile(source, destination) {
   if (!info.isFile()) throw new Error(`Expected regular source file, not a directory or link: ${source}`);
   fs.mkdirSync(path.dirname(destination), { recursive: true, mode: 0o700 });
   fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
-  fs.chmodSync(destination, info.mode & 0o777);
+  // Git tracks only the owner execute bit; checkout umask is not part of a release.
+  fs.chmodSync(destination, info.mode & 0o100 ? 0o755 : 0o644);
 }
 
 function assertRealDirectories(paths) {
