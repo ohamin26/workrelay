@@ -2,6 +2,8 @@
 
 **[이슈 #11](https://github.com/ohamin26/workrelay/issues/11)의 안정판 릴리스 노트 겸 운영 절차다. 이 문서의 병합은 배포가 아니다.** 발행 전에는 [공개 베타](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0-beta.1)를 사용한다. 발행 여부와 최종 40자리 SHA는 #11과 GitHub Releases에서 확인한다.
 
+일반 사용자는 [Codex·Claude Code 빠른 시작](../../../README.md#1-내-환경에-설치)을 사용한다. 아래의 수동 설치 예제는 **Codex 기본 경로를 대상으로 한 릴리스 검증**이며 두 호스트의 일반 설치 명령이 아니다.
+
 ## 무엇이 달라지는가
 
 베타 대비 이번 후보의 변경은 문서뿐이다. 실행기·공통 스킬과 기록 형식을 바꾸지 않는다. Git 배포 버전(`v1.0.0-beta.1` → 안정판), 스킬 내부 버전(`0.5.0`), npm 패키지 버전은 서로 다르다. 스킬의 `VERSION`만으로 설치본을 구분하지 않는다. 알파(`0.3.0`)에서 올리면 구현 담당자 연결과 조건부 머지 도우미도 사용할 수 있다.
@@ -72,4 +74,4 @@ ruby "$DEST/scripts/intake.rb" --help
 
 - 검증 전용 clone에만 로컬 태그(예: `v1.0.0-rc.local`)를 후보 SHA에 붙인다. 설치 예제의 `SOURCE_URL`을 그 clone의 `file:///…` URL로, `TAG`와 `EXPECTED`를 후보 태그와 전체 SHA로 바꿔 설치·재개·교체·복귀를 시험한다. 이 태그는 푸시하지 않는다. 검증 커밋과 `npm run test:orchestrator`, `npm run test:orchestration-config` 결과를 #11에 연결한다. 문서 PR을 squash merge하면 새 SHA이므로 최종 병합 커밋에서 다시 확인한다.
 - **별도 게시 승인 전에는 원격 태그나 Release(초안 포함)를 만들지 않는다.** 승인 대상은 저장소·태그 `v1.0.0`·전체 SHA다. SHA가 달라졌거나 같은 이름의 태그/Release가 예상과 다르면 중단한다. 기존 태그를 이동하지 않는다.
-- 게시 후 새 clone에서 원격 태그를 가져와 `git rev-parse 'refs/tags/v1.0.0^{commit}'`이 승인 SHA인지 확인한다. GitHub Release의 `tag_name`이 같은 태그이고 draft/prerelease가 아닌지 확인한다. Release의 브랜치 이름만 SHA 증거로 쓰지 않는다. 릴리스 링크·확인 SHA를 #11에 남긴 뒤 종료한다.
+- 게시 후 새 clone에서 원격 태그를 가져와 `git rev-parse 'refs/tags/v1.0.0^{commit}'`이 승인 SHA인지 확인한다. GitHub Release의 `tag_name`이 같은 태그이고 draft/prerelease가 아닌지 확인한다. Release의 브랜치 이름만 SHA 증거로 쓰지 않는다. 릴리스 노트에는 두 호스트의 설치 명령에 검증한 안정판 태그를 명시한다. 게시가 확인된 뒤에만 README의 베타 핀을 안정판으로 바꾸고 두 명령을 빈 홈에서 시험한다. 릴리스 링크·확인 SHA를 #11에 남긴 뒤 종료한다.
