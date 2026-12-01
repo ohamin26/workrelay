@@ -48,4 +48,4 @@
 
 - [x] [설치·호환성·검증 결과와 복귀 절차](stable/release.md)를 정리했다. 앞 단계의 기능·두 외부 환경 검증을 연결했다.
 - [x] 격리된 환경에서 후보 태그로 설치·중단·재개하고 기존 설치를 교체한 뒤 보관한 버전으로 복귀했다. 실제 검증 SHA와 결과는 [#11](https://github.com/ohamin26/workrelay/issues/11)에서 추적한다.
-- [ ] 별도 게시 승인 후 원격 안정판 태그·GitHub Release·승인 SHA와 npm 버전·승인한 tarball의 무결성 값이 일치하는지 확인한다. 그 전에는 이슈와 마일스톤을 완료 처리하지 않는다.
+- [x] [GitHub 안정판 태그·Release](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0)의 커밋은 `40b445941f90ad739e74f0dd006126e9b4b5c0e1`이다. [npm 1.0.0](https://www.npmjs.com/package/workrelay/v/1.0.0)의 공개 tarball은 사전에 검증한 파일과 바이트 단위로 일치했다. [검증 기록](https://github.com/ohamin26/workrelay/issues/11).

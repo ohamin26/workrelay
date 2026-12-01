@@ -4,19 +4,15 @@ Codex와 Claude Code에서 쓰는 **요청 → 검증 → PR** 스킬입니다. 
 
 ## 1. 내 환경에 설치
 
-**현재 공개 버전은 GitHub 베타입니다.** Codex·Claude Code·둘 다를 한 번에 선택하는 [npm 설치기](docs/installation/npm.md)는 아직 레지스트리에 게시하지 않았습니다.
+Node.js 22 이상(npx 포함)과 Ruby가 필요합니다. **터미널**에서 실행하세요.
 
-[GitHub CLI](https://cli.github.com/)(`gh skill install` 지원)와 Ruby가 필요합니다. **터미널**에서 사용하는 환경의 한 줄만 실행하세요. 두 환경 모두 쓰면 두 줄을 각각 실행합니다. 아래 명령은 [공개 베타](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0-beta.1)를 사용자 계정에 설치하므로 프로젝트마다 반복할 필요가 없습니다.
-
-**Codex**
 ```sh
-gh skill install ohamin26/workrelay workrelay --pin v1.0.0-beta.1 --agent codex --scope user
+npx workrelay@1.0.0 init
 ```
 
-**Claude Code**
-```sh
-gh skill install ohamin26/workrelay workrelay --pin v1.0.0-beta.1 --agent claude-code --scope user
-```
+메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 고르세요. 사용자 계정에 한 번 설치하면 프로젝트마다 반복할 필요가 없습니다. 설치에는 npm 로그인이나 GitHub CLI가 필요하지 않습니다.
+
+[설치 옵션·기존 베타에서 교체](docs/installation/npm.md) · [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.0) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0)
 
 ## 2. 첫 작업 요청
 
