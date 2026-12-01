@@ -14,6 +14,8 @@
 
 [승인한 PR만 머지하기](docs/verified-merge/usage.md): 제출과 별개로 승인한 PR URL·커밋이 일치할 때만 squash merge하고, 원격 병합 결과를 다시 확인합니다.
 
+릴리스 태그를 고정해 설치하거나 기존 스킬을 교체·복귀하려면 [버전별 설치 가이드](docs/self-hosting/stable/release.md)를 따른다.
+
 ## 기준선 검증
 
 저장소 루트에서 두 테스트 묶음을 실행합니다. 기존 패키지 이름(`worktree-orchestrator`)과 CLI 이름(`orchestrator`)은 호환성을 위해 유지합니다.

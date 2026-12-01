@@ -15,7 +15,7 @@
 | `verified-merge/` | [별도 승인과 머지 결과 확인](verified-merge/usage.md) | 승인한 PR·HEAD만 병합, 재개 시 원격 결과 확인 |
 | `task-resume/` | [작업 재개 사용법](task-resume/usage.md) · [인수 기준](task-resume/acceptance.md) | 첫 개선 PR이 실제로 입증해야 할 동작 |
 | `github-project/` | [이슈·PR 운영 방식](github-project/workflow.md) · [브랜치 이름](github-project/branch-naming.md) | 자체 개발용 보드 설정, 상태 전환, 이슈·PR 연결 |
-| `self-hosting/` | [진행 순서](self-hosting/rollout.md) · [실행 체크리스트](self-hosting/checklist.md) · [베타 재현](self-hosting/beta/rehearsal.md) | 최초 기준선부터 자체 적용·외부 검증·릴리스까지 |
+| `self-hosting/` | [진행 순서](self-hosting/rollout.md) · [실행 체크리스트](self-hosting/checklist.md) · [베타 재현](self-hosting/beta/rehearsal.md) · [안정판 설치·복귀](self-hosting/stable/release.md) | 최초 기준선부터 자체 적용·외부 검증·릴리스까지 |
 
 ## 문서를 추가할 때
 
