@@ -29,13 +29,14 @@ npx workrelay@1.0.0 init
 ```bash
 set -eu
 LAB=$(mktemp -d)
+VERSION=$(node -p "require('./packages/workrelay/package.json').version")
 npm run pack:workrelay -- --out-dir "$LAB"
 (
   export HOME="$LAB/home" CODEX_HOME="$LAB/home/.codex" CLAUDE_CONFIG_DIR="$LAB/home/.claude"
   export npm_config_cache="$LAB/npm-cache" npm_config_userconfig="$LAB/empty.npmrc"
   mkdir -p "$HOME"
   cd "$HOME"
-  npm exec --offline --yes --package="$LAB/workrelay-1.0.0.tgz" -- workrelay init --agent both
+  npm exec --offline --yes --package="$LAB/workrelay-$VERSION.tgz" -- workrelay init --agent both
 )
 ```
 
