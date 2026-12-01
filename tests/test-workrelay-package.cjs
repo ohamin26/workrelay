@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const hosts = ['codex', 'claude-code'];
 const configDir = { codex: '.codex', 'claude-code': '.claude' };
-const packagedVersion = '1.0.0';
+const packagedVersion = '1.0.1';
 const canonicalSkill = path.join(root, 'skills', 'workrelay');
 let temporary;
 let bin;
@@ -148,6 +148,12 @@ test('tarball installs only the public npm package and unchanged shared skill', 
   assert.equal(manifest.name, 'workrelay');
   assert.equal(manifest.version, packagedVersion);
   assert.equal(manifest.license, 'MIT');
+  assert.deepEqual(manifest.repository, {
+    type: 'git',
+    url: 'git+https://github.com/ohamin26/workrelay.git',
+  });
+  assert.equal(manifest.homepage, 'https://github.com/ohamin26/workrelay#readme');
+  assert.deepEqual(manifest.bugs, { url: 'https://github.com/ohamin26/workrelay/issues' });
   assert.deepEqual(Object.keys(manifest.bin), ['workrelay']);
   assert.equal(path.normalize(manifest.bin.workrelay), path.join('bin', 'workrelay.cjs'));
   assert.deepEqual(manifest.dependencies ?? {}, {});

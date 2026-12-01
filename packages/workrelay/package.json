@@ -1,8 +1,16 @@
 {
   "name": "workrelay",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Install the WorkRelay skill for Codex, Claude Code, or both.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ohamin26/workrelay.git"
+  },
+  "homepage": "https://github.com/ohamin26/workrelay#readme",
+  "bugs": {
+    "url": "https://github.com/ohamin26/workrelay/issues"
+  },
   "private": true,
   "engines": { "node": ">=22" },
   "bin": { "workrelay": "bin/workrelay.cjs" },
