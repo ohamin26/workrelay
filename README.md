@@ -4,6 +4,8 @@ Codex와 Claude Code에서 쓰는 **요청 → 검증 → PR** 스킬입니다. 
 
 ## 1. 내 환경에 설치
 
+**현재 공개 버전은 GitHub 베타입니다.** Codex·Claude Code·둘 다를 한 번에 선택하는 [npm 설치기](docs/installation/npm.md)는 아직 레지스트리에 게시하지 않았습니다.
+
 [GitHub CLI](https://cli.github.com/)(`gh skill install` 지원)와 Ruby가 필요합니다. **터미널**에서 사용하는 환경의 한 줄만 실행하세요. 두 환경 모두 쓰면 두 줄을 각각 실행합니다. 아래 명령은 [공개 베타](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0-beta.1)를 사용자 계정에 설치하므로 프로젝트마다 반복할 필요가 없습니다.
 
 **Codex**
@@ -36,4 +38,4 @@ $workrelay 이 README의 설치 설명을 검토하고 싶어. 원본을 바꾸�
 
 ## 기여자용
 
-기존 CLI 이름은 `orchestrator`입니다. 저장소 루트에서 `npm run test:orchestrator`와 `npm run test:orchestration-config`로 검증합니다. [실행기 사용법](docs/worktree-runner/usage.md) · [릴리스 담당자용 설치·교체·복귀 절차](docs/self-hosting/stable/release.md)
+기존 CLI 이름은 `orchestrator`입니다. 저장소 루트에서 `npm run test:orchestrator`, `npm run test:orchestration-config`, `npm run test:workrelay-package`로 검증합니다. [실행기 사용법](docs/worktree-runner/usage.md) · [릴리스 담당자용 설치·교체·복귀 절차](docs/self-hosting/stable/release.md)
