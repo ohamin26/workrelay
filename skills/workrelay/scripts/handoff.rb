@@ -68,23 +68,8 @@ module WorkRelayHandoff
     end
   end
 
-  def with_task_lock(intake)
-    WorkRelayVerify.owned_directory!(intake.records)
-    path = File.join(intake.records, "#{intake.task}.handoff.lock")
-    flags = File::RDWR | File::CREAT | File::NONBLOCK | File::NOFOLLOW
-    File.open(path, flags, 0o600) do |lock|
-      current = lock.stat
-      unless WorkRelayVerify.private_file?(current) && current.nlink == 1 && lock.flock(File::LOCK_EX | File::LOCK_NB)
-        raise RecordError, 'Cannot lock this handoff task; another attempt may be in progress.'
-      end
-
-      named = File.lstat(path)
-      unless [named.dev, named.ino] == [current.dev, current.ino]
-        raise RecordError, 'Handoff lock changed while opening.'
-      end
-
-      yield
-    end
+  def with_task_lock(intake, &block)
+    WorkRelayVerify.with_task_lock(intake, &block)
   end
 
   def publication_content(options, records)

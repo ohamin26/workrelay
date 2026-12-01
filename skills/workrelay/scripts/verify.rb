@@ -87,6 +87,27 @@ module WorkRelayVerify
     end
   end
 
+  # Keep the existing handoff lock name: verification, publication, and merge
+  # must serialize against the same persistent inode, including across upgrades.
+  def with_task_lock(intake)
+    owned_directory!(intake.records)
+    path = File.join(intake.records, "#{intake.task}.handoff.lock")
+    flags = File::RDWR | File::CREAT | File::NONBLOCK | File::NOFOLLOW
+    File.open(path, flags, 0o600) do |lock|
+      current = lock.stat
+      unless private_file?(current) && current.nlink == 1 && lock.flock(File::LOCK_EX | File::LOCK_NB)
+        raise RecordError, 'Cannot lock this task; another verification, handoff or merge may be in progress.'
+      end
+
+      named = File.lstat(path)
+      unless [named.dev, named.ino] == [current.dev, current.ino]
+        raise RecordError, 'Task lock changed while opening.'
+      end
+
+      yield
+    end
+  end
+
   def intake_snapshot(input)
     intake_path = File.expand_path(input)
     records = File.realpath(File.dirname(intake_path))
@@ -339,7 +360,11 @@ module WorkRelayVerify
     intake = intake_snapshot(options.fetch('--intake'))
     raw_version = WorkRelayIntake.read_regular(File.expand_path('../VERSION', __dir__), 128, 'Skill version')
     verifier_version = WorkRelayIntake.version(raw_version.strip, 'Verifier skill version')
-    payload = command == 'plan' ? freeze_plan(options, intake, verifier_version) : record_run(options, intake, verifier_version)
+    payload = if command == 'plan'
+                freeze_plan(options, intake, verifier_version)
+              else
+                with_task_lock(intake) { record_run(options, intake, verifier_version) }
+              end
     puts JSON.pretty_generate(payload)
     0
   rescue InvalidInput => e

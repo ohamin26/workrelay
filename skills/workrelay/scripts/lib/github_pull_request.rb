@@ -93,6 +93,12 @@ class ResumePullRequest
     result('blocked', 'Cannot read the worktree or publication inputs. Check local paths and permissions.', 1)
   end
 
+  # Validate the exact checkout independently of any GitHub lookup or mutation.
+  def verify_checkout!
+    verify_local
+    verify_origin
+  end
+
   private
 
   def result(state, next_action, code = 0)
@@ -111,7 +117,7 @@ class ResumePullRequest
     raise Blocked, 'Git is required to verify the worktree and origin.'
   end
 
-  def verify_repository
+  def verify_origin
     urls = [git('remote', 'get-url', '--all', 'origin'), git('remote', 'get-url', '--push', '--all', 'origin')]
     same_origin = urls.all? do |each|
       remotes = each.lines.map(&:chomp)
@@ -121,7 +127,10 @@ class ResumePullRequest
     unless same_origin
       raise Blocked, 'The origin fetch and push destinations must both be the requested github.com repository.'
     end
+  end
 
+  def verify_repository
+    verify_origin
     repo = github("repos/#{@target}")
     raise Blocked, 'The requested repository must be a canonical github.com target.' unless same_repo?(repo)
     if @portable && @options[:open_pr]

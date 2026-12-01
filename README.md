@@ -12,6 +12,8 @@
 
 [검증된 PR 인계](docs/pr-handoff/usage.md): 이슈 없이 시작한 작업도 접수·검증 기록을 사용해 같은 커밋의 열린 PR을 찾거나 제출할 수 있습니다. 푸시만으로 완료 처리하지 않으며, 일반 작업은 PR URL을 확인하면 머지 없이 끝납니다.
 
+[승인한 PR만 머지하기](docs/verified-merge/usage.md): 제출과 별개로 승인한 PR URL·커밋이 일치할 때만 squash merge하고, 원격 병합 결과를 다시 확인합니다.
+
 ## 기준선 검증
 
 저장소 루트에서 두 테스트 묶음을 실행합니다. 기존 패키지 이름(`worktree-orchestrator`)과 CLI 이름(`orchestrator`)은 호환성을 위해 유지합니다.
