@@ -1,0 +1,359 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { before, after, test } = require('node:test');
+
+const root = path.resolve(__dirname, '..');
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const hosts = ['codex', 'claude-code'];
+const configDir = { codex: '.codex', 'claude-code': '.claude' };
+const packagedVersion = '1.0.0';
+const canonicalSkill = path.join(root, 'skills', 'workrelay');
+let temporary;
+let bin;
+let packageRoot;
+
+function isolatedEnvironment(home, extras = {}) {
+  return {
+    PATH: [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter),
+    HOME: home,
+    USERPROFILE: home,
+    XDG_CONFIG_HOME: path.join(home, 'xdg-config'),
+    XDG_CACHE_HOME: path.join(home, 'xdg-cache'),
+    npm_config_userconfig: path.join(home, 'no-user-npmrc'),
+    npm_config_globalconfig: path.join(home, 'no-global-npmrc'),
+    npm_config_cache: path.join(home, 'npm-cache'),
+    npm_config_offline: 'true',
+    npm_config_ignore_scripts: 'true',
+    npm_config_audit: 'false',
+    npm_config_fund: 'false',
+    ...extras,
+  };
+}
+
+function run(command, args, { cwd, env, input } = {}) {
+  const result = spawnSync(command, args, { cwd, env, input, encoding: 'utf8', timeout: 30_000 });
+  if (result.error) throw result.error;
+  assert.equal(result.signal, null, `${command} ${args.join(' ')} was killed`);
+  return result;
+}
+
+function success(result) {
+  assert.equal(result.status, 0, `stdout: ${result.stdout}\nstderr: ${result.stderr}`);
+  return result.stdout;
+}
+
+function rejected(result) {
+  assert.notEqual(result.status, 0, `unexpected success: ${result.stdout}`);
+}
+
+function directory(parent, prefix) {
+  return fs.mkdtempSync(path.join(parent, prefix));
+}
+
+function fixture(parent = temporary) {
+  const cwd = directory(parent, 'workrelay-scenario-');
+  const home = path.join(cwd, 'home');
+  fs.mkdirSync(home);
+  const env = isolatedEnvironment(home);
+  return {
+    cwd,
+    home,
+    env,
+    destination: (host) => path.join(home, configDir[host], 'skills', 'workrelay'),
+    init: (args, input) => run(bin, ['init', ...args], { cwd, env, input }),
+  };
+}
+
+// Enumerate regular files without following symlinks. Include empty directories
+// when comparing a user's existing installation, but not in npm's file list.
+function inventory(base) {
+  const entries = new Map();
+  function visit(dir) {
+    for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullname = path.join(dir, item.name);
+      entries.set(path.relative(base, fullname).split(path.sep).join('/'), item);
+      if (item.isDirectory()) visit(fullname);
+    }
+  }
+  visit(base);
+  return entries;
+}
+
+function files(base) {
+  return [...inventory(base)]
+    .filter(([, item]) => !item.isDirectory())
+    .map(([name, item]) => {
+      assert.ok(item.isFile(), `not a regular file: ${name}`);
+      return name;
+    })
+    .sort();
+}
+
+function checkCanonicalSkill(installed) {
+  const expected = files(canonicalSkill);
+  assert.deepEqual(files(installed), expected);
+  for (const name of expected) {
+    assert.deepEqual(
+      fs.readFileSync(path.join(installed, name)),
+      fs.readFileSync(path.join(canonicalSkill, name)),
+      name,
+    );
+  }
+}
+
+function snapshot(base) {
+  return [...inventory(base)].sort(([a], [b]) => a.localeCompare(b)).map(([name, item]) => {
+    const fullname = path.join(base, name);
+    const { mode, ino, mtimeMs } = fs.lstatSync(fullname);
+    const content = item.isSymbolicLink() ? fs.readlinkSync(fullname) :
+      item.isDirectory() ? null : createHash('sha256').update(fs.readFileSync(fullname)).digest('hex');
+    return { name, mode, ino, mtimeMs, content };
+  });
+}
+
+before(() => {
+  temporary = directory(os.tmpdir(), 'workrelay-package-test-');
+  const home = directory(temporary, 'npm-home-');
+  const output = directory(temporary, 'packed-');
+  const prefix = directory(temporary, 'prefix-');
+  const env = isolatedEnvironment(home);
+
+  success(run(process.execPath, [path.join(root, 'scripts', 'pack-workrelay.cjs'), '--out-dir', output],
+    { cwd: temporary, env }));
+  const tarball = path.join(output, `workrelay-${packagedVersion}.tgz`);
+  assert.deepEqual(fs.readdirSync(output), [path.basename(tarball)]);
+  success(run(npm, ['install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
+    '--prefix', prefix, tarball], { cwd: temporary, env }));
+  packageRoot = path.join(prefix, 'node_modules', 'workrelay');
+  bin = path.join(prefix, 'node_modules', '.bin', 'workrelay');
+  assert.ok(fs.existsSync(bin), 'npm did not link the workrelay executable');
+  for (const dir of Object.values(configDir)) {
+    assert.ok(!fs.existsSync(path.join(home, dir)), 'npm install activated a host');
+  }
+});
+
+after(() => {
+  if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
+});
+
+test('tarball installs only the public npm package and unchanged shared skill', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json')));
+  assert.equal(manifest.name, 'workrelay');
+  assert.equal(manifest.version, packagedVersion);
+  assert.deepEqual(Object.keys(manifest.bin), ['workrelay']);
+  assert.equal(path.normalize(manifest.bin.workrelay), path.join('bin', 'workrelay.cjs'));
+  assert.deepEqual(manifest.dependencies ?? {}, {});
+  assert.deepEqual(manifest.optionalDependencies ?? {}, {});
+  assert.deepEqual(manifest.scripts ?? {}, {});
+  assert.deepEqual(files(packageRoot), [
+    'README.md',
+    'bin/workrelay.cjs',
+    'package.json',
+    ...files(canonicalSkill).map((name) => `skills/workrelay/${name}`),
+  ].sort());
+  checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
+});
+
+for (const selection of [...hosts, 'both']) {
+  const selected = selection === 'both' ? hosts : [selection];
+
+  test(`init --agent ${selection} installs the unchanged payload only for the selected hosts`, () => {
+    const f = fixture();
+    const stdout = success(f.init(['--agent', selection]));
+    for (const host of hosts) {
+      const invocation = host === 'codex' ? '$workrelay' : '/workrelay';
+      // A full installed path also contains '/workrelay', but is not a chat hint.
+      const chatHints = stdout.split(/\s+/);
+      if (selected.includes(host)) {
+        checkCanonicalSkill(f.destination(host));
+        assert.ok(chatHints.includes(invocation), `installation did not show ${invocation}`);
+      } else {
+        assert.ok(!fs.existsSync(path.join(f.home, configDir[host])), `touched unselected host ${host}`);
+        assert.ok(!chatHints.includes(invocation), `installation showed unselected ${invocation}`);
+      }
+    }
+  });
+
+  test(`reinstalling --agent ${selection} is a filesystem no-op`, () => {
+    const f = fixture();
+    success(f.init(['--agent', selection]));
+    const before = snapshot(f.home);
+    success(f.init(['--agent', selection]));
+    assert.deepEqual(snapshot(f.home), before);
+  });
+}
+
+for (const host of hosts) {
+  test(`the ${host} installation records a private first request without granting publication`, () => {
+    const f = fixture();
+    success(f.init(['--agent', host]));
+    const skill = f.destination(host);
+    const scenario = path.join(f.cwd, 'private-settings');
+    const records = path.join(scenario, 'records');
+    fs.mkdirSync(records, { recursive: true, mode: 0o700 });
+    const profile = path.join(scenario, 'profile.json');
+    fs.copyFileSync(path.join(skill, 'assets', 'document-review.example.json'), profile);
+    const original = 'Review this README but preserve the original.\n';
+    const receipt = JSON.parse(success(run('ruby', [
+      path.join(skill, 'scripts', 'intake.rb'), '--profile', profile,
+      '--task', 'first-request', '--chat', '--record',
+    ], { cwd: scenario, env: f.env, input: original })));
+    assert.equal(receipt.source.type, 'chat');
+    assert.equal(receipt.source.sha256, createHash('sha256').update(original).digest('hex'));
+    assert.equal(receipt.destination, null);
+    assert.equal(receipt.publicationAuthority, 'not_granted');
+    const stored = path.join(records, 'first-request.intake.json');
+    assert.deepEqual(JSON.parse(fs.readFileSync(stored)), receipt);
+    assert.equal(fs.statSync(stored).mode & 0o777, 0o600);
+  });
+}
+
+test('both preflights the Claude Code conflict before writing anything to Codex', () => {
+  const f = fixture();
+  const existing = f.destination('claude-code');
+  fs.mkdirSync(existing, { recursive: true });
+  const userFile = path.join(existing, 'SKILL.md');
+  fs.writeFileSync(userFile, 'my unrelated skill\n');
+  const before = snapshot(f.home);
+  rejected(f.init(['--agent', 'both']));
+  assert.deepEqual(snapshot(f.home), before);
+  assert.ok(!fs.existsSync(f.destination('codex')));
+});
+
+test('a modified file in a prior installation is not rewritten', () => {
+  const f = fixture();
+  success(f.init(['--agent', 'codex']));
+  fs.appendFileSync(path.join(f.destination('codex'), 'SKILL.md'), '\nLocal changes\n');
+  const before = snapshot(f.home);
+  rejected(f.init(['--agent', 'codex']));
+  assert.deepEqual(snapshot(f.home), before);
+});
+
+test('extra files in a prior installation are preserved', () => {
+  const f = fixture();
+  success(f.init(['--agent', 'codex']));
+  fs.writeFileSync(path.join(f.destination('codex'), 'my-notes.txt'), 'local private content\n');
+  const before = snapshot(f.home);
+  rejected(f.init(['--agent', 'codex']));
+  assert.deepEqual(snapshot(f.home), before);
+});
+
+test('GitHub CLI source metadata is not silently rewritten during migration', () => {
+  const f = fixture();
+  success(f.init(['--agent', 'claude-code']));
+  const skill = path.join(f.destination('claude-code'), 'SKILL.md');
+  const original = fs.readFileSync(skill, 'utf8');
+  assert.ok(original.startsWith('---\n'));
+  fs.writeFileSync(skill, original.replace('---\n', '---\nmetadata:\n  github-ref: refs/tags/v1.0.0-beta.1\n'));
+  const before = snapshot(f.home);
+  rejected(f.init(['--agent', 'claude-code']));
+  assert.deepEqual(snapshot(f.home), before);
+});
+
+test('an existing destination symlink is not traversed or replaced', () => {
+  const f = fixture();
+  const destination = f.destination('codex');
+  const outside = path.join(f.cwd, 'link-target');
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, 'SKILL.md'), 'do not follow the link\n');
+  fs.symlinkSync(outside, destination, 'dir');
+  const before = snapshot(f.cwd);
+  rejected(f.init(['--agent', 'codex']));
+  assert.deepEqual(snapshot(f.cwd), before);
+});
+
+test('both respects custom host config roots without changing the default locations', () => {
+  const f = fixture();
+  const codex = f.env.CODEX_HOME = path.join(f.cwd, 'custom config', 'codex');
+  const claude = f.env.CLAUDE_CONFIG_DIR = path.join(f.cwd, 'custom config', 'claude');
+  for (const dir of [codex, claude]) fs.mkdirSync(dir, { recursive: true });
+  const settings = [path.join(codex, 'config.toml'), path.join(claude, 'settings.json')];
+  settings.forEach((name) => fs.writeFileSync(name, 'sentinel\n'));
+  success(f.init(['--agent', 'both']));
+  checkCanonicalSkill(path.join(codex, 'skills', 'workrelay'));
+  checkCanonicalSkill(path.join(claude, 'skills', 'workrelay'));
+  for (const host of hosts) assert.ok(!fs.existsSync(f.destination(host)));
+  for (const name of settings) assert.equal(fs.readFileSync(name, 'utf8'), 'sentinel\n');
+});
+
+function assertSharedInstall(f) {
+  const hints = success(f.init(['--agent', 'both'])).split(/\s+/);
+  assert.ok(hints.includes('$workrelay') && hints.includes('/workrelay'));
+  const codex = path.join(f.env.CODEX_HOME, 'skills', 'workrelay');
+  const claude = path.join(f.env.CLAUDE_CONFIG_DIR, 'skills', 'workrelay');
+  assert.equal(fs.realpathSync(codex), fs.realpathSync(claude));
+  assert.deepEqual(fs.readdirSync(path.dirname(codex)), ['workrelay']);
+  checkCanonicalSkill(codex);
+}
+
+test('both shares one skill payload when the host config roots are the same', () => {
+  const f = fixture();
+  f.env.CODEX_HOME = f.env.CLAUDE_CONFIG_DIR = path.join(f.cwd, 'shared config');
+  assertSharedInstall(f);
+});
+
+test('both rejects nested destinations without writing either installation', () => {
+  const f = fixture();
+  f.env.CODEX_HOME = path.join(f.cwd, 'codex-config');
+  f.env.CLAUDE_CONFIG_DIR = path.join(f.env.CODEX_HOME, 'skills', 'workrelay', 'nested config');
+  const before = snapshot(f.cwd);
+  rejected(f.init(['--agent', 'both']));
+  assert.deepEqual(snapshot(f.cwd), before);
+});
+
+const macTempAlias = process.platform === 'darwin' && fs.realpathSync('/tmp') === '/private/tmp';
+
+function macAliasFixture(context) {
+  const f = fixture('/private/tmp');
+  context.after(() => fs.rmSync(f.cwd, { recursive: true, force: true }));
+  const alias = path.join('/tmp', path.basename(f.cwd));
+  assert.equal(fs.realpathSync(alias), fs.realpathSync(f.cwd));
+  return { f, alias };
+}
+
+test('both shares an installation reached via the macOS temporary directory alias',
+  { skip: !macTempAlias }, (context) => {
+    const { f, alias } = macAliasFixture(context);
+    f.env.CODEX_HOME = path.join(f.cwd, 'shared config');
+    f.env.CLAUDE_CONFIG_DIR = path.join(alias, 'shared config');
+    assertSharedInstall(f);
+  });
+
+test('both detects nested destinations across the macOS temporary directory alias',
+  { skip: !macTempAlias }, (context) => {
+    const { f, alias } = macAliasFixture(context);
+    f.env.CODEX_HOME = path.join(f.cwd, 'codex-config');
+    f.env.CLAUDE_CONFIG_DIR = path.join(alias, 'codex-config', 'skills', 'workrelay', 'nested config');
+    const before = snapshot(f.cwd);
+    rejected(f.init(['--agent', 'both']));
+    assert.deepEqual(snapshot(f.cwd), before);
+  });
+
+test('both rejects case-variant nesting before either macOS config root exists',
+  { skip: process.platform !== 'darwin' }, () => {
+    const f = fixture();
+    f.env.CODEX_HOME = path.join(f.cwd, 'casefixture');
+    f.env.CLAUDE_CONFIG_DIR = path.join(f.cwd, 'CASEFIXTURE', 'SKILLS', 'WORKRELAY', 'nested');
+    const before = snapshot(f.cwd);
+    rejected(f.init(['--agent', 'both']));
+    assert.deepEqual(snapshot(f.cwd), before);
+  });
+
+test('an invalid host is rejected without writing', () => {
+  const f = fixture();
+  rejected(f.init(['--agent', 'invalid-host']));
+  assert.deepEqual(fs.readdirSync(f.home), []);
+});
+
+test('piped input without --agent does not silently choose a host', () => {
+  const f = fixture();
+  rejected(f.init([], '3\n'));
+  assert.deepEqual(fs.readdirSync(f.home), []);
+});

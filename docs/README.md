@@ -8,7 +8,7 @@
 
 | 기능 폴더 | 문서 | 용도 |
 |---|---|---|
-| `installation/` | [설치 확인과 문제 해결](installation/quickstart.md) | Codex·Claude Code 사용자 설치, 호출, 환경별 제한 |
+| `installation/` | [설치 확인과 문제 해결](installation/quickstart.md) · [npm 설치기](installation/npm.md) | Codex·Claude Code 사용자 설치, 호출, 환경별 제한 |
 | `worktree-runner/` | [구조](worktree-runner/overview.md) · [사용법](worktree-runner/usage.md) | 현재 실행기가 제공하는 기능과 명령 |
 | `pr-workflow/` | [범용 PR 작업 스킬 설계](pr-workflow/design.md) | 프로필, 수행·검증 역할, PR 필수·머지 별도 승인 원칙 |
 | `portable-intake/` | [범용 스킬 설치·프로필·접수](portable-intake/usage.md) | 채팅·파일 입력, 로컬 기록, 제출 대상과 권한의 분리 |

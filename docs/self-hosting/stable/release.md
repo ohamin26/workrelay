@@ -6,7 +6,7 @@
 
 ## 무엇이 달라지는가
 
-베타 대비 이번 후보의 변경은 문서뿐이다. 실행기·공통 스킬과 기록 형식을 바꾸지 않는다. Git 배포 버전(`v1.0.0-beta.1` → 안정판), 스킬 내부 버전(`0.5.0`), npm 패키지 버전은 서로 다르다. 스킬의 `VERSION`만으로 설치본을 구분하지 않는다. 알파(`0.3.0`)에서 올리면 구현 담당자 연결과 조건부 머지 도우미도 사용할 수 있다.
+베타의 실행기·공통 스킬·기록 형식은 그대로 두고 [npm 설치기](../../installation/npm.md)를 추가한다. 배포 단위는 GitHub `v1.0.0` ↔ npm `workrelay@1.0.0`이다. 스킬 내부 버전(`0.5.0`)과 기존 실행기 패키지 버전은 이와 별개다. 스킬의 `VERSION`만으로 설치본을 구분하지 않는다. 알파(`0.3.0`)에서 올리면 구현 담당자 연결과 조건부 머지 도우미도 사용할 수 있다.
 
 | 확인한 경로 | 결과와 경계 |
 |---|---|
@@ -72,6 +72,8 @@ ruby "$DEST/scripts/intake.rb" --help
 
 ## 릴리스 담당자 확인
 
-- 검증 전용 clone에만 로컬 태그(예: `v1.0.0-rc.local`)를 후보 SHA에 붙인다. 설치 예제의 `SOURCE_URL`을 그 clone의 `file:///…` URL로, `TAG`와 `EXPECTED`를 후보 태그와 전체 SHA로 바꿔 설치·재개·교체·복귀를 시험한다. 이 태그는 푸시하지 않는다. 검증 커밋과 `npm run test:orchestrator`, `npm run test:orchestration-config` 결과를 #11에 연결한다. 문서 PR을 squash merge하면 새 SHA이므로 최종 병합 커밋에서 다시 확인한다.
-- **별도 게시 승인 전에는 원격 태그나 Release(초안 포함)를 만들지 않는다.** 승인 대상은 저장소·태그 `v1.0.0`·전체 SHA다. SHA가 달라졌거나 같은 이름의 태그/Release가 예상과 다르면 중단한다. 기존 태그를 이동하지 않는다.
-- 게시 후 새 clone에서 원격 태그를 가져와 `git rev-parse 'refs/tags/v1.0.0^{commit}'`이 승인 SHA인지 확인한다. GitHub Release의 `tag_name`이 같은 태그이고 draft/prerelease가 아닌지 확인한다. Release의 브랜치 이름만 SHA 증거로 쓰지 않는다. 릴리스 노트에는 두 호스트의 설치 명령에 검증한 안정판 태그를 명시한다. 게시가 확인된 뒤에만 README의 베타 핀을 안정판으로 바꾸고 두 명령을 빈 홈에서 시험한다. 릴리스 링크·확인 SHA를 #11에 남긴 뒤 종료한다.
+1. 깨끗한 최종 병합 SHA에서 기존 두 npm 테스트 묶음과 `npm run test:workrelay-package`를 실행한다. 로컬 전용 후보 태그에서 위 설치·재개·교체·복귀도 확인한다. 이 태그는 푸시하지 않는다.
+2. 같은 SHA에서 [로컬 패키지](../../installation/npm.md)를 만든다. tarball의 파일 목록·실제 manifest 버전·SHA-512(SRI)를 확인하고 #11에 전체 커밋 SHA와 함께 남긴다. npm 게시 대상은 **검증한 .tgz 자체**다. 루트의 기존 `worktree-orchestrator`나 소스 하위 디렉터리를 직접 게시하지 않는다.
+3. **별도 게시 승인 전에는 npm 게시, 원격 태그, GitHub Release(초안 포함)를 만들지 않는다.** 승인 대상은 GitHub 저장소·태그·전체 SHA와 공식 npm 레지스트리의 패키지명·버전·tarball SRI다. npm 게시 계정의 이름/권한, 태그·버전 미충돌, 배포 라이선스 방침(현재 후보는 별도 사용 허가를 선언하지 않음)을 확인한다. 이름·내용·SHA가 달라지면 중단하고 재승인받는다.
+4. 승인 후 같은 배포 단위로 게시한다. GitHub 새 clone의 태그가 승인 SHA로 해석되고 정식 Release의 태그가 일치하는지 확인한다. npm에서는 `npm view workrelay@1.0.0 version dist.integrity --registry=https://registry.npmjs.org`를 대조한다. 한쪽만 성공하면 완료로 보지 않으며 기존 버전·태그를 삭제하거나 덮지 말고 원격 상태부터 확인한다.
+5. 양쪽이 확인된 뒤에만 README의 기본 설치 안내를 검증한 npm 버전으로 바꾸고 빈 홈에서 새로 시험한다. #11에 두 배포 링크, 원격 SHA와 무결성 값을 남긴 뒤 종료한다.
