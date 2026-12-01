@@ -143,21 +143,51 @@ after(() => {
 });
 
 test('tarball installs only the public npm package and unchanged shared skill', () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).license, 'MIT');
   const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json')));
   assert.equal(manifest.name, 'workrelay');
   assert.equal(manifest.version, packagedVersion);
+  assert.equal(manifest.license, 'MIT');
   assert.deepEqual(Object.keys(manifest.bin), ['workrelay']);
   assert.equal(path.normalize(manifest.bin.workrelay), path.join('bin', 'workrelay.cjs'));
   assert.deepEqual(manifest.dependencies ?? {}, {});
   assert.deepEqual(manifest.optionalDependencies ?? {}, {});
   assert.deepEqual(manifest.scripts ?? {}, {});
   assert.deepEqual(files(packageRoot), [
+    'LICENSE',
     'README.md',
     'bin/workrelay.cjs',
     'package.json',
     ...files(canonicalSkill).map((name) => `skills/workrelay/${name}`),
   ].sort());
+  assert.deepEqual(fs.readFileSync(path.join(packageRoot, 'LICENSE')),
+    fs.readFileSync(path.join(root, 'LICENSE')));
   checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
+});
+
+test('packaging refuses a missing or mismatched MIT license before creating an artifact', () => {
+  for (const defect of ['missing-root', 'missing-skill', 'mismatched']) {
+    const checkout = directory(temporary, `license-${defect}-`);
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
+    for (const rel of ['scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
+      const copy = path.join(checkout, rel);
+      fs.mkdirSync(path.dirname(copy), { recursive: true });
+      fs.cpSync(path.join(root, rel), copy, { recursive: true });
+    }
+    fs.copyFileSync(path.join(root, 'LICENSE'), path.join(checkout, 'LICENSE'));
+    if (defect === 'missing-root') fs.unlinkSync(path.join(checkout, 'LICENSE'));
+    if (defect === 'missing-skill') fs.unlinkSync(path.join(checkout, 'skills/workrelay/LICENSE'));
+    if (defect === 'mismatched') fs.appendFileSync(path.join(checkout, 'skills/workrelay/LICENSE'), '\nchanged\n');
+
+    const output = path.join(checkout, 'output');
+    const result = run(process.execPath,
+      [path.join(checkout, 'scripts/pack-workrelay.cjs'), '--out-dir', output],
+      { cwd: checkout, env: isolatedEnvironment(path.join(checkout, 'home')) });
+    rejected(result);
+    assert.match(result.stderr, /Missing package input|license notices must match exactly/);
+    assert.ok(!fs.existsSync(output) || fs.readdirSync(output).length === 0,
+      `${defect} license created a package artifact`);
+  }
 });
 
 for (const selection of [...hosts, 'both']) {
@@ -363,7 +393,9 @@ test('tarball bytes do not depend on checkout read permissions', () => {
   const artifacts = [];
   for (const [label, mask] of [['shared', 0o022], ['private', 0o077]]) {
     const checkout = path.join(f.cwd, label);
-    for (const rel of ['scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
+    fs.mkdirSync(checkout);
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
+    for (const rel of ['LICENSE', 'scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
       const copy = path.join(checkout, rel);
       fs.mkdirSync(path.dirname(copy), { recursive: true });
       fs.cpSync(path.join(root, rel), copy, { recursive: true });

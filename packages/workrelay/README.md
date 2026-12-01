@@ -31,3 +31,7 @@ The installer leaves an identical existing installation unchanged. If the target
 The included skill records requests and verification locally. A GitHub PR handoff separately requires Git, authenticated `gh`, and access to the destination repository. The optional pstack route is Codex-specific; the normal native workflow is shared.
 
 This package is a candidate artifact until its version has been separately reviewed and published. Installing it is not permission to publish a release or create remote GitHub tags.
+
+## License
+
+WorkRelay is MIT licensed. The package includes the full notice in `LICENSE`, and each installed skill keeps a copy in its own directory. The optional external pstack tool is not bundled.

@@ -39,3 +39,9 @@ $workrelay 이 README의 설치 설명을 검토하고 싶어. 원본을 바꾸�
 ## 기여자용
 
 기존 CLI 이름은 `orchestrator`입니다. 저장소 루트에서 `npm run test:orchestrator`, `npm run test:orchestration-config`, `npm run test:workrelay-package`로 검증합니다. [실행기 사용법](docs/worktree-runner/usage.md) · [릴리스 담당자용 설치·교체·복귀 절차](docs/self-hosting/stable/release.md)
+
+외부 기여는 **포크 → 작업 브랜치 → 원본 `main` 대상 PR** 순서로 제출해 주세요. [머지 조건과 원본 쓰기 권한](docs/github-project/workflow.md#원본-저장소의-쓰기-권한)을 충족한 경우에만 소유자가 반영합니다.
+
+## 라이선스
+
+WorkRelay는 [MIT 라이선스](LICENSE)로 배포합니다. 설치기와 공통 스킬에도 같은 전문을 포함합니다. 선택형 외부 도구 pstack은 함께 배포하지 않으며 자체 라이선스를 따릅니다.
