@@ -7,12 +7,12 @@ Codex와 Claude Code에서 쓰는 **요청 → 검증 → PR** 스킬입니다. 
 Node.js 22 이상(npx 포함)과 Ruby가 필요합니다. **터미널**에서 실행하세요.
 
 ```sh
-npx workrelay@1.0.0 init
+npx workrelay@1.0.1 init
 ```
 
 메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 고르세요. 사용자 계정에 한 번 설치하면 프로젝트마다 반복할 필요가 없습니다. 설치에는 npm 로그인이나 GitHub CLI가 필요하지 않습니다.
 
-[설치 옵션·기존 베타에서 교체](docs/installation/npm.md) · [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.0) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0)
+[설치 옵션·기존 베타에서 교체](docs/installation/npm.md) · [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.1) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/tag/v1.0.1)
 
 ## 2. 첫 작업 요청
 
