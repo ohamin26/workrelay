@@ -2,6 +2,7 @@
   "name": "worktree-orchestrator",
   "version": "0.1.0",
   "description": "Standalone config-driven worktree/tmux orchestration CLI.",
+  "license": "MIT",
   "bin": {
     "orchestrator": "bin/orchestrator"
   },

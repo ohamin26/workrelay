@@ -9,9 +9,10 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const sourcePackage = path.join(root, 'packages', 'workrelay');
 const payload = path.join(root, 'skills', 'workrelay');
+const license = path.join(root, 'LICENSE');
 const packageFiles = ['package.json', 'README.md', 'bin/workrelay.cjs'];
 const payloadFiles = [
-  'SKILL.md', 'VERSION',
+  'LICENSE', 'SKILL.md', 'VERSION',
   'assets/development.example.json', 'assets/document-review.example.json', 'assets/verification-criteria.example.json',
   'references/execution.md', 'references/merge.md', 'references/verification.md',
   'scripts/handoff.rb', 'scripts/intake.rb', 'scripts/merge.rb', 'scripts/route.rb', 'scripts/verify.rb',
@@ -52,7 +53,7 @@ function run() {
   }
 
   for (const required of packageFiles.map((file) => path.join(sourcePackage, file)).concat([
-    path.join(payload, 'SKILL.md'), path.join(payload, 'VERSION')
+    license, path.join(payload, 'LICENSE'), path.join(payload, 'SKILL.md'), path.join(payload, 'VERSION')
   ])) {
     if (!fs.existsSync(required)) throw new Error(`Missing package input: ${path.relative(root, required)}`);
   }
@@ -63,11 +64,19 @@ function run() {
   ]);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(sourcePackage, 'package.json'), 'utf8'));
+  const repositoryManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  if (repositoryManifest.license !== 'MIT') {
+    throw new Error('The repository package must declare the approved MIT license.');
+  }
   if (manifest.name !== 'workrelay' || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(manifest.version)) {
     throw new Error('Package metadata must have the workrelay name and a valid version.');
   }
-  if (manifest.private !== true || manifest.license !== 'UNLICENSED') {
-    throw new Error('The source package must remain private and unlicensed until explicitly approved.');
+  if (manifest.private !== true || manifest.license !== 'MIT') {
+    throw new Error('The source package must remain private and declare the approved MIT license.');
+  }
+  const rootLicense = fs.readFileSync(license);
+  if (!rootLicense.length || !rootLicense.equals(fs.readFileSync(path.join(payload, 'LICENSE')))) {
+    throw new Error('The root and packaged skill MIT license notices must match exactly.');
   }
   if (manifest.scripts || manifest.dependencies || manifest.devDependencies || manifest.optionalDependencies || manifest.peerDependencies) {
     throw new Error('The installer package must not contain lifecycle scripts or dependencies.');
@@ -87,6 +96,7 @@ function run() {
     for (const file of packageFiles) {
       copyRegularFile(path.join(sourcePackage, file), path.join(stage, file));
     }
+    copyRegularFile(license, path.join(stage, 'LICENSE'));
     const stageManifestPath = path.join(stage, 'package.json');
     const stageManifest = JSON.parse(fs.readFileSync(stageManifestPath, 'utf8'));
     delete stageManifest.private;

@@ -2,7 +2,7 @@
   "name": "workrelay",
   "version": "1.0.0",
   "description": "Install the WorkRelay skill for Codex, Claude Code, or both.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "engines": { "node": ">=22" },
   "bin": { "workrelay": "bin/workrelay.cjs" },
