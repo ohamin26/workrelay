@@ -1,14 +1,14 @@
 # npm 설치기: 하나의 스킬, 세 가지 설치 선택
 
-[공식 npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.0)의 버전은 `1.0.0`입니다. Node.js 22 이상과 Ruby가 필요합니다. 설치기는 Codex나 Claude Code 자체를 설치하거나 대신 로그인하지 않습니다.
+[공식 npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.1)의 버전은 `1.0.1`입니다. Node.js 22 이상과 Ruby가 필요합니다. 설치기는 Codex나 Claude Code 자체를 설치하거나 대신 로그인하지 않습니다.
 
 ## 터미널에서 설치
 
 ```sh
-npx workrelay@1.0.0 init
+npx workrelay@1.0.1 init
 ```
 
-메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다**를 선택하세요. 메뉴 없이 두 환경에 설치하려면 `npx workrelay@1.0.0 init --agent both`를 사용하세요. 한 곳만 지정할 때는 `both` 대신 `codex` 또는 `claude-code`를 씁니다.
+메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다**를 선택하세요. 메뉴 없이 두 환경에 설치하려면 `npx workrelay@1.0.1 init --agent both`를 사용하세요. 한 곳만 지정할 때는 `both` 대신 `codex` 또는 `claude-code`를 씁니다.
 
 | 선택 | 스킬이 놓이는 기본 위치 | 새 대화에서 사용 |
 |---|---|---|
