@@ -4,6 +4,14 @@
 
 WorkRelay는 **Codex와 Claude Code**용 범용 스킬입니다. 채팅이나 파일 요청을 완료 기준으로 구체화하고, 검증 근거를 기록한 뒤 검증한 커밋을 PR로 인계합니다. GitHub 이슈나 Project 보드 없이 시작할 수 있습니다.
 
+## 실제 PR: 설치 안내대로 동작할까?
+
+- **요청:** WorkRelay 1.0.2에 맞게 영어·한국어 설치 안내를 갱신한다. 문서만 바꾸고 코드는 건드리지 않는다.
+- **검증:** 빈 홈 디렉터리에서 Codex만, Claude Code만, 둘 다를 각각 선택했다. 스킬은 선택한 곳에만 설치됐고, 같은 선택으로 다시 실행해도 파일이 바뀌지 않았다.
+- **결과:** [PR #38](https://github.com/ohamin26/workrelay/pull/38)에는 문서 네 개의 변경만 담겼다. [검증한 커밋 `f17e087`](https://github.com/ohamin26/workrelay/commit/f17e087d97ecf3e36de9ada129b4f28a9f340ad0)을 열면 리뷰에 넘긴 변경 내용을 그대로 볼 수 있다.
+
+기능을 구현한 예는 [모바일 브라우저 검증 기록](https://github.com/ohamin26/workrelay/issues/10#issuecomment-7298022587)에서 볼 수 있다. 터치와 키보드 포커스 이동을 확인한 뒤, 기능 PR이 검사를 통과한 커밋을 가리키는지 대조했다.
+
 <a id="1-내-환경에-설치"></a>
 
 ## 1. 설치
