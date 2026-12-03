@@ -19,12 +19,12 @@ WorkRelay는 **Codex와 Claude Code**용 범용 스킬입니다. 채팅이나 �
 Node.js 22 이상(npx 포함)과 Ruby를 준비하고 **터미널**에서 실행하세요.
 
 ```sh
-npx workrelay@1 init
+npx workrelay@1.0.3 init
 ```
 
 **1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 선택합니다. 설치는 사용자 환경에 이뤄지므로 프로젝트마다 반복할 필요가 없습니다. WorkRelay 설치만으로 npm 로그인이나 GitHub CLI가 필요하지 않습니다. 자동화 환경에서는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요.
 
-[설치·문제 해결](docs/installation/quickstart.ko.md) · [설치와 베타 교체](docs/installation/npm.ko.md) · [npm 패키지](https://www.npmjs.com/package/workrelay) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/latest)
+[설치·문제 해결](docs/installation/quickstart.ko.md) · [설치와 베타 교체](docs/installation/npm.ko.md) · [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.3) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/tag/v1.0.3)
 
 <a id="2-첫-작업-요청"></a>
 

@@ -4,14 +4,14 @@
 
 <a id="npm-설치기-하나의-스킬-세-가지-설치-선택"></a>
 
-The official [npm package](https://www.npmjs.com/package/workrelay) is published on the npm registry. Requirements: Node.js 22 or later (including `npx`) and Ruby. WorkRelay installs the same skill for Codex and Claude Code; it does not install or sign you in to either host.
+The official [npm package](https://www.npmjs.com/package/workrelay/v/1.0.3) is version `1.0.3`. Requirements: Node.js 22 or later (including `npx`) and Ruby. WorkRelay installs the same skill for Codex and Claude Code; it does not install or sign you in to either host.
 
 ## Install from a terminal
 
 <a id="터미널에서-설치"></a>
 
 ```sh
-npx workrelay@1 init
+npx workrelay@1.0.3 init
 ```
 
 Choose **1. Codex / 2. Claude Code / 3. Both** (shown as `둘 다` in the terminal). Skip the menu with `--agent codex`, `--agent claude-code`, or `--agent both`.
