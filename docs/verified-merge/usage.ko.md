@@ -2,7 +2,7 @@
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-WorkRelay의 PR 인계는 머지 승인이 아닙니다. 별도 승인은 대상 저장소·PR·승인 범위인 커밋을 구체적으로 지정해야 합니다. [배포 스킬의 머지 명령과 재개 절차](../../skills/workrelay/references/merge.md)는 조회와 실제 머지를 구분합니다.
+WorkRelay의 PR 인계는 머지 승인이 아닙니다. 별도 승인은 대상 저장소·PR·승인 범위인 커밋을 구체적으로 지정해야 합니다. [배포 스킬의 머지 명령과 재개 절차](../../skills/workrelay/references/merge.ko.md)는 조회와 실제 머지를 구분합니다.
 
 | 상황 | 처리 |
 |---|---|

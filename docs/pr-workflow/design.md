@@ -1,65 +1,78 @@
-# 범용 PR 오케스트레이션 스킬 설계
+# Portable PR workflow design
 
-**상태:** 설계안 · **대상:** 스킬을 배포하는 사람과 자신의 작업 환경에 적용하는 사용자
+[English](design.md) | [한국어](design.ko.md)
 
-이 스킬의 목적은 어떤 폴더에서 요청을 받더라도, 사용자가 정한 기준으로 결과를 검증하고 **실제로 열린 PR**을 인계하는 것이다. 이슈는 선택이고 PR은 필수다. **PR이 열리면 기본 작업은 끝난다. 머지는 별도로 승인받은 경우에만 한다.**
+<a id="범용-pr-오케스트레이션-스킬-설계"></a>
 
-위 종료 지점은 **범용 기본값**이다. 이 저장소의 자체 개발은 사용자가 [검증 후 자동 머지](../github-project/workflow.md)를 별도로 선택했다. 다른 프로젝트의 기본값은 바뀌지 않는다.
+**Status:** Design proposal · **Audience:** Skill maintainers and users adapting it to their own workflow
 
-## 1. 무엇을 공통으로 두고 무엇을 바꾸는가
+The goal is to accept a request from any folder, verify the result against criteria chosen by the user, and hand off an **actually open PR**. An issue is optional; a PR is required. **Opening the PR completes the default workflow. Merge requires separate authorization.**
 
-| 구성 | 책임 |
+That stopping point is the portable default. The owner separately chose [verified automatic merging](../github-project/workflow.md) for WorkRelay’s own repository. It does not change defaults for other projects.
+
+<a id="1-무엇을-공통으로-두고-무엇을-바꾸는가"></a>
+
+## 1. What is shared, and what is configurable
+
+| Component | Responsibility |
 |---|---|
-| 공통 스킬 | 요청 접수, 범위 확정, 실행, 검증, PR 인계, 중단·재개의 순서와 완료 기준을 정의한다. 특정 프로젝트 이름이나 명령은 넣지 않는다. |
-| 사용자 프로필 | 이 스킬의 용도, 요청 출처, PR 목적지, 작업 공간, 구현·검증 담당, 검증 원칙, 기록 위치를 정한다. 프로필은 기본값이지 외부 작업에 대한 포괄 승인이 아니다. |
-| 기본 에이전트 | 요구사항을 해석하고 변경을 수행한다. 필요하면 같은 작업 안에서 pstack을 사용한다. 모든 작업이 별도 계획자·구현자·검토자 세 명을 필요로 하지는 않는다. |
-| 기록·실행 도우미 | 작업 ID와 상태 저장, 기존 PR 조회, 검증한 커밋 비교처럼 결과가 명확한 일을 맡는다. 이를 위해 모델을 다시 호출하지 않는다. |
+| Shared skill | Defines intake, scope agreement, execution, verification, PR handoff, and interruption/resume order and completion criteria. It contains no project-specific names or commands. |
+| User profile | Defines the skill’s purpose, request sources, PR destination, workspace, implementer/verifier, verification principles, and record location. A profile is a default, not blanket authorization for external work. |
+| Default agent | Interprets requirements and makes changes. It may use pstack within the same task. Not every task needs separate planner, implementer, and reviewer agents. |
+| Record/execution helpers | Handle deterministic tasks such as task IDs and state, looking up an existing PR, and comparing the verified commit. They do not need another model call. |
 
-OMX는 기본 구성에 넣지 않는다. GitHub Project, 이슈, worktree, tmux, Playwright, pstack도 필수 의존성이 아니다. 단, PR을 제출하려면 **사용자가 지정한 대상 저장소·브랜치와 제출 권한**이 필요하다. 시작한 폴더와 결과를 제출할 저장소는 달라도 된다.
+OMX is not part of the default setup. GitHub Projects, issues, worktrees, tmux, Playwright, and pstack are not mandatory dependencies either. However, submitting a PR requires a **user-selected target repository and branch, plus permission to submit there**. The request may begin in a different folder from its submission destination.
 
-## 2. 프로필, 작업 요청, 검증 기록
+<a id="2-프로필-작업-요청-검증-기록"></a>
 
-프로필에는 **반복할 원칙**, 작업 요청에는 **이번에 관찰할 결과와 바뀌면 안 되는 것**, 검증 기록에는 **실제로 얻은 근거**를 남긴다.
+## 2. Profiles, requests, and verification records
 
-| 구분 | 프론트엔드 개발 | 문서 검토 |
+Keep **repeatable principles** in the profile, **the observable outcome and invariants** in each task request, and **evidence actually obtained** in verification records.
+
+| | Frontend development | Document review |
 |---|---|---|
-| 프로필 | UI 변경은 실제 브라우저와 키보드로 확인한다. 기존 worktree·기록 경로를 사용한다. | 원본은 수정하지 않는다. 지적은 원문 근거와 함께 별도 보고서로 제출한다. |
-| 이번 작업의 조건 | 추가한 세 링크가 각각 지정한 사례를 연다. 기존 목록 복귀 동작은 유지한다. | 지정한 원문을 검토해 보고서를 만든다. 각 지적에 원문 문단을 연결하고 원본 파일은 바꾸지 않는다. |
-| 남겨야 할 근거 | 확인한 화면 너비·조작·도착 위치, 기존 복귀 동작의 결과, 미확인 환경 | 원본 변경 없음에 대한 비교 결과, 각 지적의 문단 참조, 보고서 경로 |
-| PR 결과물 | 검증한 코드와 테스트 변경 | 지정한 문서 저장소의 검토 보고서 |
+| Profile | Verify UI changes in a real browser and with a keyboard. Reuse existing worktrees and record paths. | Do not modify the source. Submit a separate report with source evidence for each finding. |
+| Task-specific criteria | Each of three added links opens its intended example. Existing return-to-list behavior remains intact. | Review the specified source, link each finding to a source paragraph, and leave the original file unchanged. |
+| Evidence | Viewport, actions, and destinations checked; result of existing return behavior; unchecked environments. | Comparison showing no source changes, paragraph citations for findings, and report path. |
+| PR artifact | Verified code and test changes. | Review report submitted to the selected documentation repository. |
 
-검증 도구 이름만으로는 완료 조건이 되지 않는다. 예를 들어 “Playwright 실행”은 **방법**이고 “Tab으로 세 링크에 접근해 Enter로 각각의 사례가 열린다”는 **관찰할 결과**다.
+Naming a test tool is not an acceptance criterion. “Run Playwright” describes a **method**; “use Tab to reach each of the three links and Enter to open its corresponding example” describes the **observable outcome**.
 
-## 3. 이슈가 있든 없든 같은 실행 순서
+<a id="3-이슈가-있든-없든-같은-실행-순서"></a>
+## 3. Same execution order with or without an issue
 
-1. **접수·재개.** 채팅, 파일, 이슈 중 어디에서 요청이 왔든 작업 ID를 부여한다. 후속 요청이면 기존 작업 ID·브랜치·PR을 먼저 찾는다. “다음 이슈를 골라 달라”는 요청에만 이슈 선정을 수행한다.
-2. **범위·목적지 확정.** 원하는 결과, 확인 방법, 변경 금지 범위, 대상 저장소·브랜치를 기록한다. 새 저장소를 임의로 만들거나 공개 목적지를 추측하지 않는다. PR을 낼 위치나 권한이 없으면 이 시점에 알린다.
-3. **작업 공간 준비·수행.** 프로필에 따라 현재 폴더, 별도 폴더 또는 worktree에서 작업한다. 기본 에이전트와 pstack은 동일한 작업 요청을 읽는다. 서로 다른 프롬프트 사본을 만들어 요구사항을 중복 관리하지 않는다.
-4. **동작과 범위 검증.** 먼저 “원하는 결과가 나왔는가?”, 별도로 “요청하지 않은 변경이 섞였는가?”를 확인한다. 기존 빌드·테스트 결과는 재사용하고, 빠진 부분만 직접 검증한다. 다른 사람에게 영향을 주는 변경은 작성에 참여하지 않은 검증자가 실제 결과를 확인하도록 정할 수 있다.
-5. **PR 생성·인계.** 프로젝트의 필수 검증을 충족하면 검증한 변경을 커밋·푸시한다. 같은 대상의 열린 PR이 있으면 갱신하고, 없으면 만든다. 원격에서 대상 브랜치와 최신 커밋, 열린 상태를 확인한 후 PR URL을 기록한다. **로컬 파일, 푸시 성공, PR 본문 초안만으로는 완료가 아니다.**
-6. **승인된 머지.** 처음부터 명시적으로 머지를 요청했거나 이후 승인한 경우에만 진행한다. PR HEAD가 검증한 SHA와 같은지, 필수 검사와 리뷰가 충족됐는지 확인한다. 코드가 바뀌었으면 영향을 다시 검증한다. 머지 후에는 원격의 병합 상태·커밋을 확인한다. 이슈나 보드 갱신은 해당 프로필에 연결돼 있을 때만 한다.
+1. **Intake or resume.** Assign a task ID whether a request arrived in chat, a file, or an issue. For a follow-up, find the existing ID, branch, and PR first. Select an issue only when asked to choose the next issue.
+2. **Agree on scope and destination.** Record the desired result, how to check it, forbidden changes, and target repository/branch. Never invent a repository or infer a public destination. Report missing PR destination or permissions here.
+3. **Prepare workspace and implement.** Use the current folder, a separate folder, or a worktree according to the profile. The default agent and pstack use the same task request; do not create competing copies of the requirements in separate prompts.
+4. **Verify behavior and scope separately.** Ask “Did the desired result occur?” and “Did unrelated changes slip in?” Reuse existing build/test results and directly verify only gaps. For changes affecting others, the profile may specify an independent verifier to inspect actual outcomes.
+5. **Create and hand off a PR.** Once project-required checks pass, commit and push the verified change. Update an existing open PR for the same target or open one if absent. Confirm the remote target branch, current commit, and open state, then record the PR URL. **Local files, a successful push, or a drafted PR body alone do not complete the handoff.**
+6. **Merge only when authorized.** Merge only if explicitly requested initially or authorized later. Confirm PR HEAD is the verified SHA and required checks/reviews are satisfied. Reverify the impact if the code changed. After merge, check the remote merge state and commit. Update issues/boards only when connected through the profile.
 
-## 4. 실패·대기·재개를 구분하는 기록
+<a id="4-실패대기재개를-구분하는-기록"></a>
 
-기존에 쓰던 `prompts/`와 `logs/`가 있으면 그대로 연결한다. 없으면 프로필에서 정한 사용자 로컬 경로를 쓴다. 경로는 달라도 다음 세 기록을 작업 ID 하나로 찾을 수 있어야 한다.
+## 4. Records for failure, waiting, and resumption
 
-- **요청:** 원래 목표, 범위 안팎, 완료 조건, PR 목적지, 머지 승인 여부.
-- **현재 상태:** 마지막으로 확인한 단계와 시각, 다음 행동, 사용자 응답 필요 여부. 세션이 살아 있다는 이유만으로 에이전트가 실행 중이라고 표시하지 않는다.
-- **결과·근거:** 각 완료 조건의 결과(통과·실패·미확인), 재현 방법이나 증거 위치, 남은 한계, 검증한 버전, PR URL. 로컬 원본 로그와 비밀·개인 경로는 PR에 복사하지 않는다.
+Reuse existing `prompts/` and `logs/` when present. Otherwise use the user-local paths chosen in the profile. Paths may differ, but all three records must be findable by one task ID:
 
-| 상황 | 남길 상태와 다음 행동 |
+- **Request:** original goal, in/out of scope, acceptance criteria, PR destination, and merge authorization.
+- **Current state:** last confirmed step and time, next action, and whether a user response is required. Do not label an agent as running merely because a session exists.
+- **Result and evidence:** pass/fail/unverified per criterion, reproduction method or evidence location, remaining limitations, verified revision, and PR URL. Do not copy raw local logs, secrets, or personal paths into a PR.
+
+| Situation | State and next action |
 |---|---|
-| 필수 검사가 실패했고 원인을 모름 | **검증 차단.** 실패를 기록하고 조사한다. 단순 재시도로 통과 처리하지 않는다. 기존에도 발생한 문제라면 비교 근거와 남는 위험을 구분한다. |
-| 권한 또는 사용자 결정이 필요함 | **사용자 응답 필요.** 부족한 권한이나 결정 사항을 명시한다. 로컬 결과만 남기고 완료 처리하지 않는다. |
-| 실행이 끊김 | **중단·재개 가능.** 마지막 확인 지점부터 이어간다. 기록 저장은 백그라운드 실행을 보장하지 않는다. |
-| 검증된 PR이 원격에 열림 | **PR 인계 완료.** 머지 요청이 없으면 정상 종료다. 승인 대기 중인 척하거나 자동 머지를 예약하지 않는다. |
+| A required check fails and the cause is unknown | **Verification blocked.** Record the failure and investigate. A retry is not a pass. If the problem was already present, distinguish comparison evidence from remaining risk. |
+| Permission or a user decision is required | **Needs user input.** State what permission or decision is missing. Save local results, but do not mark complete. |
+| Execution is interrupted | **Interrupted/resumable.** Continue from the last confirmed point. A saved record does not prove a background process is running. |
+| A verified PR is open remotely | **PR handoff complete.** Normal termination is appropriate if merge was not requested. Do not imply a person’s approval is pending or schedule an automatic merge. |
 
-같은 실수가 반복되면 프롬프트 경고를 늘리기보다 구조·타입·테스트·스크립트로 막는다. 예를 들어 “코드가 바뀐 뒤 예전 검증 결과로 머지하지 말 것”은 긴 지시문보다 **검증한 SHA와 원격 HEAD를 비교하는 검사**로 집행하는 편이 확실하다.
+When the same mistakes recur, use structure, types, tests, or scripts instead of adding more prompt warnings. For example, enforce “do not merge an old verification after code changed” by comparing the verified SHA with the remote HEAD.
 
-## 5. 구현 기준선과 릴리스 검증
+<a id="5-구현-기준선과-릴리스-검증"></a>
 
-[기존 공유 실행기](../worktree-runner/overview.md)는 worktree·세션·프롬프트·로그·공통 검증을 관리한다. [현행 사용 절차](../worktree-runner/usage.ko.md)와 이 문서의 목표 동작은 다르다. 기존 구현 세션에 붙은 통합 금지 규칙은 풀지 않는다. 구현 결과를 인계해 PR을 제출하고 확인하는 단계는 별도로 둔다.
+## 5. Runner baseline and release verification
 
-범위는 축소하지 않는다. **기능별 PR은 변경 단위이고, GitHub Release는 어느 기능까지 실제로 검증됐는지 알리는 단위**다. 먼저 현재 실행기를 같은 저장소에 올려 기준선을 보존하고, 그 저장소의 개선 작업에 직접 사용한다. 변경 중인 실행기만으로 자기 PR을 승인하지 않는다.
+The [existing shared runner](../worktree-runner/overview.md) manages worktrees, sessions, prompts, logs, and shared validation. Its [current usage](../worktree-runner/usage.md) is not the same as the target behavior described here. Do not relax integration restrictions attached to existing implementation sessions. PR handoff and remote verification are separate steps.
 
-이후 같은 릴리스를 외부 프로젝트에 적용해 프로필만으로 동작하는지 확인한다. Git이 없는 입력 폴더에서 시작한 문서 작업도 지정한 저장소에 보고서 PR을 제출해야 한다. 구체적인 순서와 릴리스 조건은 [자체 적용 진행 순서](../self-hosting/rollout.md)와 [실행 체크리스트](../self-hosting/checklist.md)를 따른다.
+Do not reduce scope. **Feature PRs are units of change; GitHub Releases communicate which features were actually verified.** First bring the current runner into the same repository to preserve a baseline, then use it directly for improvements in that repository. Do not use an in-progress runner to approve its own PR.
+
+Then apply the same release to an external project and check that behavior can be configured using only its profile. A document task started from a folder without Git must still submit a report PR to the selected repository. Follow the [rollout order](../self-hosting/rollout.md) and [release checklist](../self-hosting/checklist.md) for the detailed sequence and gates.

@@ -10,6 +10,7 @@
     "test:orchestrator": "bash orchestration/test-cli-facade.sh && bash orchestration/test-codex-adapter.sh && bash orchestration/test-resume-session.sh && ruby orchestration/test-portable-intake.rb && ruby orchestration/test-verification-evidence.rb && ruby orchestration/test-pr-handoff.rb && ruby orchestration/test-execution-routing.rb && ruby orchestration/test-verified-merge.rb",
     "test:orchestration-config": "bash orchestration/test-config-loader.sh && bash orchestration/test-config-shell.sh && bash orchestration/test-cleanup-guard.sh",
     "pack:workrelay": "node scripts/pack-workrelay.cjs",
-    "test:workrelay-package": "node --test tests/test-workrelay-package.cjs"
+    "test:workrelay-package": "node --test tests/test-workrelay-package.cjs",
+    "test:docs": "node --test tests/test-docs.cjs"
   }
 }

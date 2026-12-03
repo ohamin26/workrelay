@@ -2,7 +2,7 @@
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-The default agent is enough for many tasks; you do not need OMX, pstack, or Git just to begin. If a project already uses worktrees, prompts, or logs, keep that setup. First create one [intake record](../portable-intake/usage.md), then use the [shipped execution-route commands and examples (Korean)](../../skills/workrelay/references/execution.md) to decide **who works, where, and how**.
+The default agent is enough for many tasks; you do not need OMX, pstack, or Git just to begin. If a project already uses worktrees, prompts, or logs, keep that setup. First create one [intake record](../portable-intake/usage.md), then use the [shipped execution-route commands and examples](../../skills/workrelay/references/execution.md) to decide **who works, where, and how**.
 
 | Situation | Implementer | What stays in use |
 |---|---|---|

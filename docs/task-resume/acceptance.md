@@ -1,17 +1,21 @@
-# 작업 재개: 첫 개선 PR의 인수 기준
+# Resume work: acceptance criteria for the first improvement PR
 
-[실제 명령과 상태별 다음 행동](usage.ko.md)
+[English](acceptance.md) | [한국어](acceptance.ko.md)
 
-**대상:** 이미 작업 브랜치나 PR이 있는 상태에서 동일 요청을 다시 받거나 세션을 재시작한 경우. **목표:** 새 작업을 중복 생성하지 않고, 요청 범위와 실제 원격 상태를 확인한 뒤 이어간다.
+<a id="작업-재개-첫-개선-pr의-인수-기준"></a>
 
-| 시나리오 | 합격 기준 |
+[Commands and next actions by status](usage.md)
+
+**Scope:** A task is received again or a session restarts when a working branch or PR may already exist. **Goal:** Continue only after checking the request scope and actual remote state, without duplicating the task.
+
+| Scenario | Acceptance criteria |
 |---|---|
-| PR 생성 전 중단 | 같은 작업 ID에서 기존 브랜치·작업 공간을 찾는다. 권한과 대상을 확인한 뒤 PR은 한 번만 연다. |
-| PR은 열렸지만 로컬 기록 저장 전에 중단 | 저장된 URL이 없어도 원격의 대상 저장소·base·head로 기존 열린 PR을 식별하고 같은 URL을 기록한다. 두 번째 PR을 만들지 않는다. |
-| 재개 전에 다른 커밋이 올라옴 | 예전 검증 SHA가 현재 HEAD와 다름을 표시하고 영향을 재검증한다. 기존 근거만으로 머지하지 않는다. |
-| PR이 이미 병합·종료됐거나 후보가 둘 이상임 | 병합됨·미병합 종료·대상 불명확을 구분한다. 새 PR을 열거나 완료라고 추측하지 않는다. |
-| 권한 부족 또는 실행 중단 | 마지막으로 확인한 단계와 필요한 조치를 남긴다. 멈춘 프로세스를 ‘실행 중’으로 표시하지 않는다. |
+| Interrupted before PR creation | Find the existing branch and workspace under the same task ID. Confirm permission and destination before opening at most one PR. |
+| PR opened, but interrupted before its URL was saved locally | Even if no URL was recorded, identify the existing open PR by target repository, base, and head; save that same URL. Do not create a second PR. |
+| Another commit was pushed before resuming | Detect and report that the current HEAD differs from the previously verified SHA. Reverify its impact; do not merge using the old evidence. |
+| PR already merged or closed, or multiple candidates found | Distinguish merged, closed-unmerged, and ambiguous destinations. Do not guess completion or open a replacement PR. |
+| Permission is missing or execution stops | Record the last confirmed step and required action. Do not report a stopped process as running. |
 
-**PR에 남길 근거:** 사용한 기준 버전과 후보 SHA, 중단 전후 작업 ID·브랜치·PR URL, 다시 실행한 횟수와 생성된 PR 수, 검증하지 못한 항목. 임시 환경으로 확인한 시나리오와 실제 원격 PR로 확인한 시나리오를 구분한다. 작업 재개는 자동 머지 승인이 아니다.
+**Evidence for the PR:** baseline version and candidate SHA; task ID, branch, and PR URL before/after interruption; retry count and number of PRs created; and unchecked criteria. Distinguish scenarios tested in a temporary environment from those verified against a real remote PR. Resuming work does not authorize automatic merging.
 
-[전체 진행 순서](../self-hosting/rollout.md) · [진행 체크리스트](../self-hosting/checklist.md)
+[Overall rollout order](../self-hosting/rollout.md) · [Progress checklist](../self-hosting/checklist.md)

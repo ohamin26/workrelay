@@ -1,3 +1,5 @@
 # Worktree Orchestrator
 
-실행기 구조 문서는 [docs/worktree-runner/overview.md](../docs/worktree-runner/overview.md)로 이동했습니다. [전체 문서 목차](../docs/README.md)
+[English](README.md) | [한국어](README.ko.md)
+
+The runner architecture guide has moved to [docs/worktree-runner/overview.md](../docs/worktree-runner/overview.md). See the [documentation index](../docs/README.md).

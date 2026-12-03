@@ -38,4 +38,4 @@ orchestrator resume-session --target OWNER/REPO \
 
 An existing matching PR is reused. If another PR for the same repository and task branch targets a different base, the command will not create a new one. If a creation response is lost, do not issue a second create request; read GitHub again. GitHub's PR creation API cannot atomically prevent an external push between checks. The command rechecks before and after creation; if a change is detected in that interval, do not report the new code as verified. **This command never merges.** For WorkRelay's own development PRs, see the separate [repository merge policy](../github-project/workflow.md).
 
-[Issue #2 acceptance criteria (Korean)](acceptance.md) · [Orchestrator usage](../worktree-runner/usage.md)
+[Issue #2 acceptance criteria](acceptance.md) · [Orchestrator usage](../worktree-runner/usage.md)

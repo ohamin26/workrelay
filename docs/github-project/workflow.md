@@ -1,47 +1,57 @@
-# GitHub Project로 자체 개발 관리하기
+# Managing WorkRelay development with GitHub Projects
 
-**적용 범위:** 이 실행기 자체를 개발할 때는 전용 Project에서 **저장소 이슈와 구현 PR**을 함께 추적한다. 이것은 이 저장소의 운영 정책이다. 배포된 범용 스킬의 사용자는 GitHub Issue나 Project 없이도 요청을 시작할 수 있다.
+[English](workflow.md) | [한국어](workflow.ko.md)
 
-**언어:** 이 저장소의 이슈·PR 제목과 본문, 내부 운영 문서, 진행 보고는 한국어로 작성한다. 사용자가 읽는 README·설치·사용 가이드만 영어를 기본으로 하고 별도의 한국어판을 함께 제공한다.
+<a id="github-project로-자체-개발-관리하기"></a>
 
-## 처음 한 번
+**Scope:** WorkRelay itself is developed by tracking repository issues and implementation PRs in its dedicated GitHub Project. This is a policy for this repository, not a requirement of the portable skill. Users of the released skill can start without a GitHub Issue or Project board.
 
-1. 소유자, 전용 저장소·Project 이름과 각각의 공개 범위를 확인한다. 기존 업무 보드에 자동으로 섞지 않는다.
-2. 저장소를 준비하고 Issues가 활성화됐는지 확인한다. Project를 저장소와 연결하고 보드에 `Todo`, `In Progress`, `In Review`, `Done` 상태를 준비한다. 상태 전환은 자동화가 실제로 설정됐는지 확인하기 전까지 수동으로 한다.
-3. **첫 이슈: ‘현재 실행기 기준선 검증 및 최초 반입’.** 게시할 파일 목록과 제외 범위, 기존 테스트 두 묶음, 최초 반입 PR을 완료 조건으로 적고 Project의 Todo에 추가한다. 실행기를 올리기 위해 기본 브랜치를 만드는 초기 커밋은 예외로 두되, 실행기 코드와 문서는 연결된 첫 PR로 반입한다.
-4. **다음 이슈: ‘중단 후 동일 작업·브랜치·PR 재개’.** [인수 기준](../task-resume/acceptance.md)을 연결하고 기준선 이슈에 의존한다고 표시한다. 체크리스트의 모든 줄을 이슈로 복제하지 않는다. 독립적으로 검증할 작업 하나를 이슈 하나로 관리한다.
+**Language:** Issues and PRs in this repository, internal operating documents, and progress reports are written in Korean. User-facing README, installation, and usage guides default to English and have a separate Korean edition.
 
-## 원본 저장소의 쓰기 권한
+<a id="처음-한-번"></a>
 
-- 외부 기여자는 자기 포크에서 커밋하고 원본의 `main`을 대상으로 PR을 연다. MIT는 복사본을 수정·재배포할 권리이지 이 저장소의 쓰기 권한이 아니다.
-- 원본의 모든 브랜치와 태그는 소유자 계정(`ohamin26`)만 생성·수정·삭제할 수 있다. 이 제한은 브랜치·태그 규칙으로 설정하며 다른 사람의 포크에는 적용하지 않는다. 협업자 쓰기 권한, 쓰기 가능한 배포 키, 별도 앱 예외를 부여하지 않는다.
-- `main`에는 별도로 **우회 예외 없는** 규칙을 둔다. 소유자도 직접 푸시·강제 푸시·삭제할 수 없다. 아래 조건을 충족한 PR만 소유자 계정으로 squash merge한다.
-- 범용 스킬의 선택형 `merge.rb`는 대상 브랜치의 규칙 중 하나라도 예외 계정이 있으면 중단하도록 설계되어 있다. 이 저장소의 소유자 전용 규칙도 이에 해당한다. 자체 개발에서는 아래의 검증된 HEAD를 고정하는 GitHub CLI 절차를 사용하며 규칙을 끄거나 관리자 우회를 쓰지 않는다.
+## One-time setup
 
-## 매 작업
+1. Confirm the owner and the visibility of the dedicated repository and Project. Do not automatically mix this work into an existing business board.
+2. Prepare the repository and enable Issues. Connect the Project to the repository and configure the `Todo`, `In Progress`, `In Review`, and `Done` statuses. Move items manually until you confirm that status automation is actually configured.
+3. **First issue: “Validate and initially import the current runner baseline.”** Record the publishable file list, exclusions, the two existing test suites, and the initial PR as acceptance criteria; add the issue to Project Todo. The bootstrap commit that creates the default branch is an exception; import the runner code and documentation in its linked first PR.
+4. **Next issue: “Resume the same task, branch, and PR after interruption.”** Link the [acceptance criteria](../task-resume/acceptance.md) and mark it as dependent on the baseline issue. Do not create an issue for every checklist line. Use one issue for each independently verifiable body of work.
 
-| 시점 | 보드와 GitHub에서 할 일 |
+<a id="원본-저장소의-쓰기-권한"></a>
+## Write access to the upstream repository
+
+- External contributors commit on their own forks and open PRs against the upstream `main`. MIT permits modifying and redistributing a copy; it does not grant write access to this repository.
+- Only the owner account (`ohamin26`) may create, modify, or delete branches and tags in the upstream repository. Enforce this with branch and tag rules; it does not apply to contributors’ forks. Do not grant collaborator write access, writable deploy keys, or exceptions for separate apps.
+- Protect `main` separately with rules that have **no bypass exceptions**. Even the owner cannot push directly, force-push, or delete it. Squash-merge only PRs meeting the conditions below, using the owner account.
+- The portable skill’s optional `merge.rb` is designed to stop when a target-branch rule lists any bypass actor. This repository’s owner-only rule is such a case. For this repository’s own development, use the GitHub CLI procedure below to pin the verified HEAD; do not disable rules or use an administrator bypass.
+
+<a id="매-작업"></a>
+
+## For each task
+
+| Status | GitHub and board action |
 |---|---|
-| Todo | 이슈에 목표·완료 조건·변경 금지 범위·검증 방법을 적고 보드에 한 번만 추가한다. 기본 보드 카드는 이슈다. |
-| In Progress | 작업을 시작하면 이슈 카드를 이동하고 담당 브랜치를 연결한다. 중단 시 이유와 다음 행동을 이슈에 남긴다. |
-| In Review | 검증 결과가 담긴 PR을 열고 기본 브랜치 대상 PR 본문에 `Closes #이슈번호`를 적는다. 원격 PR과 연결을 확인한 뒤 이슈 카드를 이동한다. PR은 이슈를 통해 추적하며 전용 PR 보기가 필요한 경우에만 보드의 별도 항목으로 추가한다. |
-| Done | 자체 개발 머지 조건을 충족하면 별도 재승인 없이 squash merge하고, 원격 병합·이슈 종료를 확인해 이동한다. 미머지 종료나 검증 실패는 Done이 아니다. |
+| Todo | Write the goal, acceptance criteria, forbidden changes, and validation method in the issue. Add it to the Project once; the issue is the default board card. |
+| In Progress | Move the issue when work starts and associate the working branch. If interrupted, record why and the next action. |
+| In Review | Open a PR containing verification results and include `Closes #ISSUE_NUMBER` in its body, targeting the default branch. Verify the remote PR and issue link before moving the issue card. Track the PR through its issue; add a separate PR item only when a dedicated PR view is needed. |
+| Done | Once the repository’s merge conditions are met, squash-merge without a second approval request. Confirm the remote merge and issue closure before moving the card. Closing an unmerged PR or a failed verification is not Done. |
 
-## 자체 개발 PR 머지 조건
+<a id="자체-개발-pr-머지-조건"></a>
+## Merge conditions for WorkRelay's own PRs
 
-이 저장소 관리자가 맡긴 **WorkRelay 자체 개발 PR**에만 검증 후 자동 머지를 적용한다. 외부 기여자가 PR을 열었다는 사실은 자동 머지 권한이 아니다. CI는 읽기 전용으로 검사만 수행한다. `main` 규칙에서 GitHub Actions의 아래 검사를 필수로 지정하고 최신 base 반영과 리뷰 대화 해결을 요구한다. GitHub의 auto-merge 허용은 저장소 설정이며 모든 PR을 자동 승인한다는 뜻은 아니다.
+Apply verified automatic merging **only** to WorkRelay development PRs commissioned by this repository’s owner. An external contributor opening a PR does not grant merge authority. CI is read-only and checks code; it does not approve changes. Require the GitHub Actions check below in the `main` rules, require the PR to be up to date with the base branch, and require review conversations to be resolved. Allowing auto-merge in GitHub is a repository setting; it does not approve every PR.
 
-1. [브랜치 규칙](branch-naming.md)에 맞는 작업 브랜치로 `main` 대상 PR을 연다. 검증·변경 범위를 확인하고 이슈 카드를 In Review로 옮긴다.
-2. 최신 base와 HEAD 조합에서 필수 검사 `WorkRelay PR verification`(브랜치 이름, 기존 실행기·설정과 npm 패키지 테스트)이 통과해야 한다. Draft, 충돌, 미해결 리뷰 스레드·변경 요청, 정책상 필수 승인 대기 상태에서는 머지하지 않는다.
-3. 담당 에이전트가 방금 확인한 HEAD를 고정해 `gh pr merge <번호> --squash --match-head-commit <검증한-SHA>`로 진행한다. CI를 기다리는 것은 사람의 재승인을 기다리는 것이 아니다. HEAD나 base가 바뀌면 새 조합을 재검증한다. 관리자 우회나 강제 푸시는 하지 않는다.
-   - 소유자 전용 변경 규칙 때문에 모든 검사가 성공해도 CLI가 `BLOCKED`로 중단할 수 있다. 소유자 계정인지, 유효한 규칙이 이 문서의 두 브랜치 규칙뿐인지, PR·필수 CI 규칙의 예외 목록이 비어 있는지와 위의 모든 조건을 다시 확인한다. 하나라도 확인할 수 없다면 중단한다.
-   - 이 경우에만 GitHub의 [일반 PR 병합 API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)에 동일한 HEAD를 지정한다: `gh api --method PUT repos/ohamin26/workrelay/pulls/<번호>/merge -f merge_method=squash -f sha=<검증한-SHA>`. 응답의 `merged: true`와 원격 결과를 확인한다. 서버가 거부하면 중단한다. 보호 설정을 바꾸거나 관리자 권한으로 재시도하지 않는다.
-4. 실제 원격 merge SHA, 연결 이슈 종료, 보드 Done을 확인한다. 에이전트가 중단되면 재개 시 원격 상태부터 확인한다. 머지와 별개인 태그·Release·배포는 이 정책으로 시작하지 않는다.
+1. Open a PR targeting `main` from a branch that follows the [branch naming rules](branch-naming.md). Review its changes and validation; move the issue to In Review.
+2. The required check `WorkRelay PR verification` (branch name, existing runner/configuration tests, and npm package tests) must pass for the latest base and HEAD pair. Do not merge a draft, conflicted PR, a PR with unresolved review threads or change requests, or one awaiting a policy-required approval.
+3. Pin the HEAD just inspected and run `gh pr merge NUMBER --squash --match-head-commit VERIFIED_SHA`. Waiting for CI is not waiting for a person to re-approve. If HEAD or base changes, revalidate the new pair. Never use an administrator bypass or force push.
+   - The owner-only branch rule can make the CLI stop with `BLOCKED`, even when checks pass. Reconfirm the authenticated account, that the only active rules are the two branch rules described here, and that the PR and required-check rules have no bypass actors; also recheck every condition above. Stop if any fact cannot be confirmed.
+   - Only in that case, pin the same HEAD using GitHub’s [standard pull request merge API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request): `gh api --method PUT repos/ohamin26/workrelay/pulls/NUMBER/merge -f merge_method=squash -f sha=VERIFIED_SHA`. Confirm the response reports `merged: true` and verify the remote result. If the server refuses, stop. Do not change protections or retry with administrator privileges.
+4. Confirm the actual remote merge SHA, linked issue closure, and Project Done status. If the agent is interrupted, inspect remote state before resuming. This policy does not initiate a tag, GitHub Release, or deployment.
 
-범용 스킬의 [선택형 머지](../verified-merge/usage.ko.md)를 쓸 때도 위의 기여자·이슈·필수 CI·SHA 조건을 먼저 확인한다. 스킬 자체에는 이 저장소에 대한 자동 승인이 들어 있지 않다.
+When using the portable skill’s [optional merge](../verified-merge/usage.md), first satisfy the repository’s contributor, issue, required-CI, and SHA conditions above. The skill itself does not contain automatic approval for this repository.
 
-한 이슈를 여러 PR로 나누면 중간 PR에는 `Refs #이슈번호`, 마지막 PR에만 `Closes #이슈번호`를 쓴다. 최초 반입 PR처럼 아직 자동화가 없는 작업은 수동 단계를 명시한다. 버전별로 묶을 때는 저장소 마일스톤을 사용하고 실제 배포 여부는 태그·Release로 확인한다.
+If one issue is split across multiple PRs, use `Refs #ISSUE_NUMBER` in intermediate PRs and `Closes #ISSUE_NUMBER` only in the final PR. For bootstrap work without automation, state manual steps explicitly. Use repository milestones to group versions; verify releases by their actual tags and GitHub Releases.
 
-**기록의 기준:** 실시간 진행 상태는 Project, 작업 범위와 수용 조건은 이슈, 변경과 검증 근거는 PR, 전체 단계의 통과 근거는 [체크리스트](../self-hosting/checklist.md)에 둔다. 같은 보고서를 네 곳에 복사하지 말고 링크로 연결한다.
+**Source of truth:** Project for live status; issue for task scope and acceptance criteria; PR for changes and verification evidence; [checklist](../self-hosting/checklist.md) for evidence that the overall stages passed. Link to a report rather than copying the same report into all four places.
 
-[GitHub 공식: 이슈와 PR 연결](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
+[GitHub Docs: linking a pull request to an issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
