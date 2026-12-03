@@ -1,44 +1,53 @@
-# WorkRelay 자체 적용: 베타 후보 검증과 재개
+# WorkRelay self-hosting: beta candidate verification and resume rehearsal
 
-이 절차는 **WorkRelay 저장소 자체**의 베타 검증용이다. 배포된 스킬 사용자에게 GitHub 이슈·보드나 릴리스까지 요구하지 않는다. 이번 [이슈 #8](https://github.com/ohamin26/workrelay/issues/8)의 기준본은 [#7 병합 커밋 `93c6043`](https://github.com/ohamin26/workrelay/commit/93c6043193733a23db9e1b1b15c0cf988c62993c)(스킬 `0.5.0`)이다. 이 기준본은 직전 **검증본**이며, 직전 **배포 태그** `v1.0.0-alpha.1`과 다르다.
+[English](rehearsal.md) | [한국어](rehearsal.ko.md)
 
-## 준비
+<a id="workrelay-자체-적용-베타-후보-검증과-재개"></a>
 
-서로 다른 역할을 세 경로에 둔다.
 
-| 경로 | 용도 |
+For beta verification of the **WorkRelay repository itself**. Users of the portable skill do not need GitHub issues, a board, or a release. For historical [issue #8](https://github.com/ohamin26/workrelay/issues/8), baseline was [merge `93c6043` from #7](https://github.com/ohamin26/workrelay/commit/93c6043193733a23db9e1b1b15c0cf988c62993c), skill `0.5.0`. This was the preceding **verified build**, not published tag `v1.0.0-alpha.1`.
+
+<a id="준비"></a>
+
+## Prepare
+
+| Path | Purpose |
 |---|---|
-| `baseline/` | 기준 커밋을 고정한 깨끗한 체크아웃. 접수·검증 기록·PR 인계·승인 머지 도우미는 여기서만 실행한다. |
-| `candidate/` | 기준 커밋에서 분기한 별도 worktree. 문서와 예제를 수정하고, 후보 테스트는 여기서 실행한다. |
-| `private/` | `profile.json`, `criteria.json`, 요청 원문, `records/`. 두 체크아웃 밖에 두고 디렉터리 권한은 `0700`으로 제한한다. |
+| `baseline/` | Clean checkout pinned to baseline. Run intake, verification, PR handoff, and approved merge helpers only here. |
+| `candidate/` | Separate baseline worktree; edit docs/examples and run candidate tests here. |
+| `private/` | `profile.json`, `criteria.json`, original request, `records/`. Keep outside both checkouts; directory mode `0700`. |
 
-[프로필](profile.json)과 [작업별 기준](criteria.json)을 검토한 뒤 복사해 쓴다. 프로필의 `../candidate`와 `records`는 셸의 현재 디렉터리가 아니라 **복사한 프로필 파일의 위치**를 기준으로 해석된다. 공개 예제에는 목적지·승인·비공개 영수증이 없다.
+Review/copy the [profile](profile.json) and [task criteria](criteria.json). Profile paths `../candidate` and `records` resolve relative to the **copied profile**, not shell cwd. Public examples contain no destination, approval, or private receipt.
 
-## 실행과 관찰
+<a id="실행과-관찰"></a>
 
-1. 접수 시 이 작업의 제출처 `ohamin26/workrelay:main`을 별도로 선택한다. [접수·검증·실행 경로 절차](../../../skills/workrelay/SKILL.md)에 따라 작업 ID 하나에 원본 지문, 스킬·프로필 버전, 조건, 담당자를 고정한다. 통합 담당자는 구현 담당자와 별개 권한으로 원격 작업을 한다.
-2. 후보를 커밋한 뒤 깨끗한 상태에서 다음 두 검사를 실행한다. 결과가 가리키는 **40자리 후보 HEAD**를 알아낸 후 `verify.rb record`에 기록한다. 이 시점에는 아직 생성하지 않은 PR을 검증했다고 쓰지 않는다.
+## Execute and observe
 
-   ```sh
+1. At intake explicitly select destination `ohamin26/workrelay:main`. Follow the [intake, verification, and routing procedure](../../../skills/workrelay/SKILL.md); freeze one task ID with source fingerprint, skill/profile versions, criteria, and owner. Integrator authority is separate from implementer.
+2. Commit the candidate. From a clean state run both checks below. Identify the **40-character HEAD** tested before `verify.rb record`. Do not claim to verify a PR that does not exist yet.
+
+   ~~~sh
    (cd "$CANDIDATE" && npm run test:orchestrator && npm run test:orchestration-config)
    git -C "$CANDIDATE" status --porcelain
    git -C "$CANDIDATE" rev-parse HEAD
-   ```
+   ~~~
 
-3. 게시를 위임받은 담당자가 해당 SHA를 작업 브랜치에 일반 푸시하고 [PR 인계](../../../skills/workrelay/SKILL.md)를 실행한다. 실제 반환된 PR URL·브랜치·HEAD를 GitHub와 대조하고 첫 프로세스를 끝낸다. **재개할 때는 새 작업이나 검증 기록을 만들지 않는다.** 새 셸에서 원래 로컬 경로·작업 ID·검증 실행 ID만 지정한다. PR 번호는 입력하지 않는다.
+3. Authorized publisher ordinarily pushes that SHA and performs [PR handoff](../../../skills/workrelay/SKILL.md). Compare returned URL/branch/HEAD with GitHub; end first process. **Resume without creating a task or verification record.** In a new shell specify original paths, task ID, and run ID only; no PR number.
 
-   ```sh
+   ~~~sh
    ruby "$BASELINE/skills/workrelay/scripts/route.rb" --intake "$INTAKE"
    ruby "$BASELINE/skills/workrelay/scripts/handoff.rb" --intake "$INTAKE" \
-     --run "$RUN" --checkout "$CANDIDATE" --branch "$BRANCH"
-   ```
+  --run "$RUN" --checkout "$CANDIDATE" --branch "$BRANCH"
+   ~~~
 
-   같은 담당자·작업 폴더·PR URL·HEAD가 나오고, 기존 작업 브랜치의 전체 상태 PR 개수가 1개인지 확인한다. 로컬 기록만으로 성공을 선언하지 않는다. 커밋이 추가됐다면 예전 통과 결과를 재사용하지 말고 **새 실행 ID로 검증한 후 같은 PR에** 다시 인계한다.
-4. [자체 개발 머지 조건](../../github-project/workflow.md)과 [별도 승인 절차](../../../skills/workrelay/references/merge.md)를 적용한다. GitHub의 실제 squash 커밋은 작업 HEAD와 다를 수 있다. 둘의 **Git 트리**를 비교하고 실제 병합 SHA를 기록한다.
-5. 별도 발행 요청이 있을 때만 검증한 병합 SHA에 새 태그와 GitHub **Pre-release**를 만든다. 깨끗한 clone에서 원격 태그가 가리키는 커밋과 테스트 결과를 다시 확인한다. 이전 태그를 이동하거나 안정판·패키지를 발행하지 않는다.
+   Confirm same owner/workspace/PR URL/HEAD and exactly one total PR (open or closed) for that branch. Local records alone are insufficient. A new commit requires a new verification run and re-handoff to the same PR.
+4. Apply [self-development merge conditions](../../github-project/workflow.md) and [separate merge approval](../../../skills/workrelay/references/merge.md). Squash merge SHA may differ from task HEAD; compare **Git trees** and record actual merge SHA.
+5. Only after separate release authorization create a tag and GitHub **Pre-release** at verified merge SHA. In clean clone verify tag commit and rerun tests. Do not move an old tag or publish stable release/package.
 
-## 결과와 한계
+<a id="결과와-한계"></a>
 
-검증 후보 SHA·최종 병합 SHA·PR URL은 커밋 안에 자기 자신의 SHA를 넣는 대신 [이슈 #8](https://github.com/ohamin26/workrelay/issues/8)의 원격 검증 근거와 [GitHub Releases](https://github.com/ohamin26/workrelay/releases)에 남긴다. 자세한 로컬 기록과 원본 요청은 공개하지 않는다.
+## Result and limitations
 
-이 검증의 재개는 **프로세스 종료 후 기존 비공개 기록으로 복귀**하는 경우다. 기록 유실·다른 장비로의 복구를 증명하지 않는다. 머지 도우미는 같은 GitHub.com 저장소의 지원되는 보호 규칙과 squash만 처리한다. GitHub가 머지 시 원자적으로 비교하는 것은 HEAD이므로, 대상 브랜치·보호 정책의 동시 변경을 조율할 수 없으면 조회까지만 한다. 베타는 외부 적용을 시작하기 위한 버전이며, Git 없는 문서 작업과 기존 개발 프로젝트의 검증은 각각 [#9](https://github.com/ohamin26/workrelay/issues/9)·[#10](https://github.com/ohamin26/workrelay/issues/10)에 남긴다.
+Record candidate SHA, final merge SHA, and PR URL in remote evidence on [issue #8](https://github.com/ohamin26/workrelay/issues/8) and [GitHub Releases](https://github.com/ohamin26/workrelay/releases), not inside its own commit. Keep detailed local records and original requests private.
+
+This tests **resumption from existing private records after process exit**, not recovery after record loss/on another device. Merge helper handles supported protection rules and squash on the same GitHub.com repository only. GitHub atomically compares HEAD at merge time; if concurrent target-branch/policy changes cannot be coordinated, stop at read-only inspection. Beta begins external adoption; it does not complete the Git-free document-review and existing-development-project validations tracked at [#9](https://github.com/ohamin26/workrelay/issues/9) and [#10](https://github.com/ohamin26/workrelay/issues/10).

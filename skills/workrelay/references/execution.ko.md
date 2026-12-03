@@ -1,0 +1,23 @@
+# 구현 담당자와 방식 선택
+
+[English](execution.md) | [한국어](execution.ko.md)
+
+경로 지정은 작업을 새로 만들거나 에이전트를 시작하는 명령이 아니다. 저장된 접수 영수증의 작업 ID·원본 지문·작업 공간을 사용한다. **구현 담당자는 한 명이며, pstack은 담당자가 읽고 따르는 구현 방법이다.**
+
+```sh
+# 기본: 현재 에이전트가 원래 요청을 구현한다.
+ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE"
+
+# 같은 에이전트가 신뢰하는 기존 Codex pstack 설치본에서 TDD 절차를 적용한다.
+ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --method pstack \
+  --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd
+
+# 이미 준비된 WorkRelay worktree: 등록된 원래 세션의 담당자만 구현한다.
+ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADATA"
+```
+
+- 프로필의 `implementationMethod` 기본값은 `native`이고 `pstack`을 선택할 수도 있다. 처음 경로를 지정할 때만 `--method`로 방법을 명시적으로 선택할 수 있다. 기존 세션에서 pstack을 사용하려면 마지막 명령에 동일한 pstack 옵션을 추가한다. 선택한 자료는 **기존 세션 안에서** 사용한다. 외부 에이전트가 동시에 구현하지 않는다.
+- `current-agent`라면 접수 당시 원문과 `source.sha256`을 대조한 뒤 지정된 `workspace`에서 작업한다. `registered-session`이라면 원래 세션의 프롬프트·체크아웃·기록을 사용한다. `session.promptSha256`을 실제 프롬프트의 전체 바이트와 대조한다. 이미 실행 중인 담당자에게 같은 프롬프트를 다시 보내거나 두 번째 세션을 시작하지 않는다. 담당자가 중단됐거나 상태가 불명확하다면 재개하기 전에 현재 상태를 확인한다.
+- pstack에는 운영자가 신뢰하는 **설치된 플러그인 디렉터리만** 지정한다. 요청에 적힌 경로를 신뢰하지 않는다. `playbook.path` 파일의 SHA-256이 `playbook.sha256`과 일치하는지 다시 확인하고 그 문서만 읽고 따른다. 지원 절차는 `tdd`(실패 재현 → 최소 수정 → 통과)와 `principle-prove-it-works`(실제 결과를 확인하는 안내)다. 플러그인 전체 자동 시작, 훅 실행, 하위 지휘자나 shipping 워크플로 실행은 이 바인딩 범위에 포함되지 않는다.
+- 원래 사용한 옵션 그대로 재개한다. 도구 누락, 프롬프트·플레이북 지문 불일치, 담당자 불일치가 있으면 중단한다. 기존 기록을 삭제하거나 다른 방식으로 조용히 바꾸지 않는다. 먼저 원래 설치본·등록·입력을 확인한다.
+- `ready`는 경로를 확인했다는 뜻이다. 프로세스 실행 중, 구현 완료, 검증 통과, PR 인계 완료를 의미하지 않는다. 경로 지정은 담당자만 식별하며 에이전트를 실행하거나 프로세스 간 작업을 잠그지 않는다. 로컬 경로가 포함된 표준 출력과 `<task>.execution.json`은 비공개다. 구현 담당자는 통합 권한을 받지 않는다. 검증 및 PR 인계는 별도 권한을 사용하는 별도 단계다.

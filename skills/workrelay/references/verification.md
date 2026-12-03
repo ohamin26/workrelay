@@ -1,13 +1,17 @@
-# 검증 관찰 입력
+# Verification observations
 
-`plan`의 비공개 출력에서 `planSha256`와 전체 기준 ID를 확인한다. 접수 프로필의 검증 항목은 `profile-1`부터 필수 동작 기준으로 포함된다. 작업별 `kind`는 `behavior`(원하는 동작) 또는 `scope`(변경 금지 범위)다. 범위 기준은 하나 이상이어야 하며 모두 필수다.
+[English](verification.md) | [한국어](verification.ko.md)
 
-`record --results`에 넘기는 로컬 JSON 객체:
+<a id="검증-관찰-입력"></a>
 
-- `planSha256`: 이번 접수에 고정한 계획의 해시.
-- `revision`: 검증한 커밋 SHA 또는 산출물의 콘텐츠 SHA-256. 40/64자리 소문자 hex. 새 버전에는 관찰을 다시 수행한다.
-- `state`: 실행 중 `running`, 중단 `interrupted`, 사용자 결정 대기 `needs_input`, 검증 차단 `blocked`, 검증 완료 `completed`. 관찰 시점의 상태일 뿐 실시간 실행 표시가 아니다.
-- `nextAction`: 완료가 아니라면 이어서 할 구체적인 행동. 완료라면 빈 문자열 가능.
-- `checks`: 각 기준 ID를 한 번씩 넣는다. 통과·실패는 `{"id":"…","status":"pass 또는 fail","evidence":"재현 방법과 실제 관찰"}`, 미확인은 `{"id":"…","status":"unverified","reason":"확인하지 못한 이유"}` 형식이다.
+Read `planSha256` and every criterion ID from the private output of `plan`. Profile verification items become required behavior criteria beginning with `profile-1`. For task-specific criteria, `kind` is `behavior` (the required outcome) or `scope` (what must remain unchanged). At least one scope criterion is required; every scope criterion is required.
 
-새 관찰은 **같은 작업 ID, 새로운 실행 ID**로 기록한다. 계획·상세 결과는 접수 옆의 로컬 파일에 생성되며 기존 파일을 교체하지 않는다. 원본 로그·개인정보·자격 증명을 PR에 복사하지 않는다. `record` 표준 출력은 고정된 상태와 동작/범위별 건수만 담으며, `completed`도 PR 인계·게시 권한·머지 승인이 아니다.
+The local JSON object passed to `record --results` contains:
+
+- `planSha256`: hash of the plan frozen for this intake.
+- `revision`: SHA of the verified Git commit or artifact content, as 40 or 64 lowercase hexadecimal characters. Observe again for a new revision.
+- `state`: `running`, `interrupted`, `needs_input` (waiting for a user decision), `blocked`, or `completed`. This records the observed state, not live process status.
+- `nextAction`: the specific next step unless complete; an empty string is permitted when complete.
+- `checks`: exactly one entry per criterion ID. A pass or failure uses `{"id":"…","status":"pass or fail","evidence":"reproduction steps and observed result"}`. An unchecked criterion uses `{"id":"…","status":"unverified","reason":"why it was not checked"}`.
+
+Record a new observation with the **same task ID and a new run ID**. The plan and detailed results are private local files alongside the intake receipt; existing files are never replaced. Do not copy raw logs, personal data, or credentials into a PR. Standard output from `record` contains only the fixed state and counts by behavior/scope and status. Even `completed` is not PR handoff, publication authority, or merge approval.

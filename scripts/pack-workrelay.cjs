@@ -12,9 +12,10 @@ const payload = path.join(root, 'skills', 'workrelay');
 const license = path.join(root, 'LICENSE');
 const packageFiles = ['package.json', 'README.md', 'bin/workrelay.cjs'];
 const payloadFiles = [
-  'LICENSE', 'SKILL.md', 'VERSION',
+  'LICENSE', 'SKILL.md', 'SKILL.ko.md', 'VERSION',
   'assets/development.example.json', 'assets/document-review.example.json', 'assets/verification-criteria.example.json',
-  'references/execution.md', 'references/merge.md', 'references/verification.md',
+  'references/execution.md', 'references/execution.ko.md', 'references/merge.md', 'references/merge.ko.md',
+  'references/verification.md', 'references/verification.ko.md',
   'scripts/handoff.rb', 'scripts/intake.rb', 'scripts/merge.rb', 'scripts/route.rb', 'scripts/verify.rb',
   'scripts/lib/github_merge.rb', 'scripts/lib/github_pull_request.rb', 'scripts/lib/registered_session.rb'
 ];

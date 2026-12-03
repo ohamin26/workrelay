@@ -16,13 +16,13 @@ New to WorkRelay? Start with the [installation command and first request](../REA
 | Merge a specific PR when separately authorized | [Verified merge](verified-merge/usage.md) |
 | Operate the optional runner or resume an interrupted session | [Worktree runner](worktree-runner/usage.md) · [Resume a session](task-resume/usage.md) |
 
-## Project and contributor references (Korean)
+## Project and contributor references
 
-These documents describe how this repository is maintained. You do not need a GitHub Project, a worktree runner, or these project-specific policies to start using the portable skill.
+These guides describe the optional worktree runner, design, contribution, and release workflow. You do not need a GitHub Project or the runner to use the portable skill. English guides are the default; select the linked Korean edition at the top of each guide.
 
-- **Design and acceptance:** [PR workflow design](pr-workflow/design.md), [runner architecture](worktree-runner/overview.md), [session-resume acceptance criteria](task-resume/acceptance.md).
-- **Contributions:** [issue and PR workflow](github-project/workflow.md), [branch naming](github-project/branch-naming.md).
-- **Release operations:** [rollout sequence](self-hosting/rollout.md), [evidence checklist](self-hosting/checklist.md), [beta rehearsal](self-hosting/beta/rehearsal.md), [stable install and rollback](self-hosting/stable/release.md).
+- **Design and acceptance:** [PR workflow design](pr-workflow/design.md) · [runner architecture](worktree-runner/overview.md) · [session-resume acceptance criteria](task-resume/acceptance.md).
+- **Contributions:** [issue and PR workflow](github-project/workflow.md) · [branch naming](github-project/branch-naming.md).
+- **Release operations:** [rollout sequence](self-hosting/rollout.md) · [evidence checklist](self-hosting/checklist.md) · [beta rehearsal](self-hosting/beta/rehearsal.md) · [stable install and rollback](self-hosting/stable/release.md).
 
 ## Adding documentation
 

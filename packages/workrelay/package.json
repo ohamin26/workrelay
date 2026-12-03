@@ -1,6 +1,6 @@
 {
   "name": "workrelay",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Install the WorkRelay skill for Codex, Claude Code, or both.",
   "license": "MIT",
   "repository": {

@@ -4,6 +4,14 @@
 
 WorkRelay helps you turn a chat or file request into a clear task, verify the result against observable criteria, and hand off a pull request. You can start without a GitHub issue or project board.
 
+## A real PR: do the install instructions work?
+
+- **Request:** Update the English and Korean install guides for WorkRelay 1.0.2. The change should touch documentation only.
+- **Check:** The installer was tested with an empty home directory for each choice: Codex, Claude Code, and both. Each installed the skill only where requested. Running the installer again left the files unchanged.
+- **Result:** [PR #38](https://github.com/ohamin26/workrelay/pull/38) changed four documentation files and no code. Open [the verified commit, `f17e087`](https://github.com/ohamin26/workrelay/commit/f17e087d97ecf3e36de9ada129b4f28a9f340ad0), to see exactly what was submitted for review.
+
+For a feature rather than a docs change, see the [mobile browser case (in Korean)](https://github.com/ohamin26/workrelay/issues/10#issuecomment-7298022587): the checks covered touch and keyboard focus, and the feature PR pointed to the commit that passed.
+
 ## Install
 
 You need Node.js 22 or later (including `npx`) and Ruby. Have Codex or Claude Code installed before selecting it. In a terminal, run:

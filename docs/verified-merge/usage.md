@@ -2,13 +2,13 @@
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-A WorkRelay PR handoff is **not** permission to merge. A separate merge authorization must identify the repository, PR, and commit it covers. The [shipped merge commands and resume procedure (Korean)](../../skills/workrelay/references/merge.md) distinguish read-only status checks from the actual merge.
+A WorkRelay PR handoff is **not** permission to merge. A separate merge authorization must identify the repository, PR, and commit it covers. The [shipped merge commands and resume procedure](../../skills/workrelay/references/merge.md) distinguish read-only status checks from the actual merge.
 
 | Situation | Expected result |
 |---|---|
 | The user asked only for a PR | Hand off the open PR and stop. Do not attempt a merge. |
 | A commit is added while the PR is under review | The earlier authorization no longer covers the new HEAD. Reverify that version and hand it off again. |
-| WorkRelay's own development PR | If [this repository's preauthorized conditions (Korean)](../github-project/workflow.md) are satisfied, squash-merge only the verified HEAD without asking again. This authority does not apply to external PRs or other repositories. |
+| WorkRelay's own development PR | If [this repository's preauthorized conditions](../github-project/workflow.md) are satisfied, squash-merge only the verified HEAD without asking again. This authority does not apply to external PRs or other repositories. |
 | A response was lost or the task resumed | Re-read the PR and target branch. Finish only after confirming the actual remote merge SHA. |
 
 ## Read-only preflight and authorized merge

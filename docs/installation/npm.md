@@ -4,14 +4,14 @@
 
 <a id="npm-설치기-하나의-스킬-세-가지-설치-선택"></a>
 
-The official [npm package](https://www.npmjs.com/package/workrelay/v/1.0.2) is version `1.0.2`. Requirements: Node.js 22 or later (including `npx`) and Ruby. WorkRelay installs the same skill for Codex and Claude Code; it does not install or sign you in to either host.
+The official [npm package](https://www.npmjs.com/package/workrelay) is published on the npm registry. Requirements: Node.js 22 or later (including `npx`) and Ruby. WorkRelay installs the same skill for Codex and Claude Code; it does not install or sign you in to either host.
 
 ## Install from a terminal
 
 <a id="터미널에서-설치"></a>
 
 ```sh
-npx workrelay@1.0.2 init
+npx workrelay@1 init
 ```
 
 Choose **1. Codex / 2. Claude Code / 3. Both** (shown as `둘 다` in the terminal). Skip the menu with `--agent codex`, `--agent claude-code`, or `--agent both`.
@@ -29,6 +29,65 @@ The installer honors custom `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The skill is b
 <a id="재설치와-베타에서-교체"></a>
 
 Reinstalling the same version leaves identical files unchanged. If the target contains edits, extra files, or a different or partial installation, WorkRelay stops without overwriting it. A GitHub CLI beta can differ because its `SKILL.md` includes source metadata. Do not force-replace a working beta. To migrate, pause ongoing work, back up the skill directory outside the host's search path, and then install. Keep profiles, task records, worktrees, and logs in place.
+
+## Upgrade a prior npm installation
+
+Installing a newer package does **not** overwrite a different installed skill. For example, the package command includes its version, but the initializer safely stops when a 1.0.2 skill is already in the target directory. Do not delete that directory or retry with force.
+
+Upgrade one host at a time and keep a private backup outside its skill search path. The following Bash example upgrades Codex's default path; for Claude Code, replace `~/.codex/skills/workrelay` with `~/.claude/skills/workrelay` and `codex` with `claude-code`. Custom `CODEX_HOME` or `CLAUDE_CONFIG_DIR` installations require their corresponding configured path instead. Stop the host's active WorkRelay work first.
+
+```bash
+set -eu
+TARGET="$HOME/.codex/skills/workrelay"
+BACKUP_ROOT="$HOME/.workrelay-backups"
+STAMP=$(date +%Y%m%d-%H%M%S)
+BACKUP="$BACKUP_ROOT/workrelay-$STAMP"
+
+# Refuse links, missing installs, or a reused backup location.
+test -d "$TARGET"
+test ! -L "$TARGET"
+test -f "$TARGET/SKILL.md"
+test ! -L "$TARGET/SKILL.md"
+test ! -e "$BACKUP"
+test ! -L "$BACKUP"
+if test -L "$BACKUP_ROOT" || { test -e "$BACKUP_ROOT" && ! test -d "$BACKUP_ROOT"; }; then
+  echo "Backup path is not a real directory: $BACKUP_ROOT" >&2
+  exit 1
+fi
+mkdir -m 700 -p "$BACKUP_ROOT"
+test -d "$BACKUP_ROOT"
+test ! -L "$BACKUP_ROOT"
+chmod 700 "$BACKUP_ROOT"
+mv "$TARGET" "$BACKUP"
+
+# Restore the exact prior directory if installation fails.
+restore_previous() {
+  if test -e "$TARGET" || test -L "$TARGET"; then
+    FAILED="$BACKUP_ROOT/workrelay-failed-$STAMP"
+    if test -e "$FAILED" || test -L "$FAILED"; then
+      echo "Original remains at $BACKUP; partial installation remains at $TARGET. Resolve these paths manually." >&2
+      return 1
+    fi
+    mv "$TARGET" "$FAILED" || return 1
+  fi
+  mv "$BACKUP" "$TARGET" || return 1
+  echo "Upgrade failed; original installation restored at $TARGET. The backup path $BACKUP is no longer present." >&2
+  if test -n "${FAILED:-}"; then
+    echo "Partial new installation preserved at $FAILED" >&2
+  fi
+}
+if ! npx --yes workrelay@1.0.3 init --agent codex; then
+  restore_previous || echo "Inspect the preserved original at $BACKUP." >&2
+  exit 1
+fi
+if ! test -d "$TARGET" || test -L "$TARGET" || ! test -f "$TARGET/SKILL.md" || test -L "$TARGET/SKILL.md"; then
+  restore_previous || echo "Inspect the preserved original at $BACKUP." >&2
+  exit 1
+fi
+printf 'New skill: %s\nBackup: %s\n' "$TARGET" "$BACKUP"
+```
+
+Replace `1.0.3` with the release you intend to install. This move-and-install procedure is reversible on the same filesystem: to roll back after checking the new version, move the new target aside and restore the saved directory. Do not remove the backup until the new installation is confirmed in a fresh conversation and no prior task depends on its version. The installer refuses collisions by design.
 
 ## Maintainers: local package test
 
@@ -48,7 +107,7 @@ npm run pack:workrelay -- --out-dir "$LAB"
 )
 ```
 
-Run `npm run test:workrelay-package` to test host selection, reinstall, conflict handling, and initial use. Packing is not publishing. The maintainer [release guide](../self-hosting/stable/release.md) is Korean-only.
+Run `npm run test:workrelay-package` to test host selection, reinstall, conflict handling, and initial use. Packing is not publishing. Maintainers: follow the [release guide](../self-hosting/stable/release.md) ([한국어](../self-hosting/stable/release.ko.md)).
 
 ## Compatibility
 

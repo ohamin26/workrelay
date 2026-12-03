@@ -12,7 +12,9 @@ const root = path.resolve(__dirname, '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const hosts = ['codex', 'claude-code'];
 const configDir = { codex: '.codex', 'claude-code': '.claude' };
-const packagedVersion = '1.0.2';
+const packageSource = path.join(root, 'packages', 'workrelay');
+const sourceManifest = JSON.parse(fs.readFileSync(path.join(packageSource, 'package.json'), 'utf8'));
+const packagedVersion = sourceManifest.version;
 const canonicalSkill = path.join(root, 'skills', 'workrelay');
 let temporary;
 let bin;
@@ -142,10 +144,12 @@ after(() => {
   if (temporary) fs.rmSync(temporary, { recursive: true, force: true });
 });
 
-test('tarball installs only the public npm package and unchanged shared skill', () => {
+test('tarball installs only the public npm package and canonical skill files', () => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).license, 'MIT');
   const manifest = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json')));
   assert.equal(manifest.name, 'workrelay');
+  assert.equal(sourceManifest.private, true);
+  assert.equal(manifest.private, undefined);
   assert.equal(manifest.version, packagedVersion);
   assert.equal(manifest.license, 'MIT');
   assert.deepEqual(manifest.repository, {
@@ -169,8 +173,22 @@ test('tarball installs only the public npm package and unchanged shared skill', 
   ].sort());
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, 'LICENSE')),
     fs.readFileSync(path.join(root, 'LICENSE')));
-  const english = fs.readFileSync(path.join(packageRoot, 'README.md'), 'utf8');
-  const korean = fs.readFileSync(path.join(packageRoot, 'docs', 'README.ko.md'), 'utf8');
+  checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
+});
+
+function readPackageFile(relative) {
+  return fs.readFileSync(path.join(packageRoot, relative), 'utf8');
+}
+
+test('packed npm README editions match their canonical source files', () => {
+  for (const [packed, source] of [['README.md', 'README.md'], ['docs/README.ko.md', 'README.ko.md']]) {
+    assert.equal(readPackageFile(packed), fs.readFileSync(path.join(packageSource, source), 'utf8'), packed);
+  }
+});
+
+test('packed npm READMEs expose localized installation and task examples', () => {
+  const english = readPackageFile('README.md');
+  const korean = readPackageFile('docs/README.ko.md');
   assert.match(english, /^# WorkRelay\n\n\*\*English\*\*/);
   assert.match(english, /npx workrelay@1 init/);
   assert.match(english, /\$workrelay Review this README/);
@@ -180,12 +198,40 @@ test('tarball installs only the public npm package and unchanged shared skill', 
   assert.match(korean, /npx workrelay@1 init/);
   assert.match(korean, /blob\/main\/packages\/workrelay\/README\.md/);
   assert.match(korean, /OWNER\/REPO/);
-  checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
 });
 
-test('packaging refuses a missing or mismatched MIT license before creating an artifact', () => {
-  for (const defect of ['missing-root', 'missing-skill', 'mismatched', 'missing-package-readme-ko']) {
-    const checkout = directory(temporary, `license-${defect}-`);
+test('both packed npm README editions link to the same public PR example', () => {
+  for (const name of ['README.md', 'docs/README.ko.md']) {
+    assert.match(readPackageFile(name), /\]\(https:\/\/github\.com\/ohamin26\/workrelay\/pull\/38\)/, name);
+  }
+});
+
+function assertNearTopLink(markdown, label, target, document) {
+  const top = markdown.split('\n').slice(0, 12).join('\n');
+  assert.ok(top.includes(`[${label}](${target})`) || top.includes(`[${label}](./${target})`),
+    `${document} is missing its near-top ${label} link to ${target}`);
+}
+
+for (const base of ['SKILL', 'references/execution', 'references/merge', 'references/verification']) {
+  test(`the packed ${base} documentation has both editions and reciprocal local links`, () => {
+    const english = readPackageFile(`skills/workrelay/${base}.md`);
+    const korean = readPackageFile(`skills/workrelay/${base}.ko.md`);
+    const basename = path.basename(base);
+    assertNearTopLink(english, '한국어', `${basename}.ko.md`, `${base}.md`);
+    assertNearTopLink(korean, 'English', `${basename}.md`, `${base}.ko.md`);
+  });
+}
+
+test('only the English packaged SKILL file has skill registration metadata', () => {
+  const frontMatter = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(readPackageFile('skills/workrelay/SKILL.md'));
+  assert.ok(frontMatter, 'SKILL.md is missing YAML front matter');
+  assert.match(frontMatter[1], /^name: workrelay$/m);
+  assert.doesNotMatch(readPackageFile('skills/workrelay/SKILL.ko.md'), /^---(?:\r?\n|$)/);
+});
+
+test('packaging refuses missing or mismatched publish inputs without creating an artifact', () => {
+  for (const defect of ['missing-root', 'missing-skill', 'mismatched', 'missing-package-readme-ko', 'missing-skill-doc-ko']) {
+    const checkout = directory(temporary, `pack-defect-${defect}-`);
     fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
     for (const rel of ['scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
       const copy = path.join(checkout, rel);
@@ -197,15 +243,20 @@ test('packaging refuses a missing or mismatched MIT license before creating an a
     if (defect === 'missing-skill') fs.unlinkSync(path.join(checkout, 'skills/workrelay/LICENSE'));
     if (defect === 'mismatched') fs.appendFileSync(path.join(checkout, 'skills/workrelay/LICENSE'), '\nchanged\n');
     if (defect === 'missing-package-readme-ko') fs.unlinkSync(path.join(checkout, 'packages/workrelay/README.ko.md'));
+    if (defect === 'missing-skill-doc-ko') fs.unlinkSync(path.join(checkout, 'skills/workrelay/references/merge.ko.md'));
 
     const output = path.join(checkout, 'output');
     const result = run(process.execPath,
       [path.join(checkout, 'scripts/pack-workrelay.cjs'), '--out-dir', output],
       { cwd: checkout, env: isolatedEnvironment(path.join(checkout, 'home')) });
     rejected(result);
-    assert.match(result.stderr, /Missing package input|license notices must match exactly/);
+    if (defect === 'missing-skill-doc-ko') {
+      assert.match(result.stderr, /Canonical skill file set mismatch.*missing: references\/merge\.ko\.md/);
+    } else {
+      assert.match(result.stderr, /Missing package input|license notices must match exactly/);
+    }
     assert.ok(!fs.existsSync(output) || fs.readdirSync(output).length === 0,
-      `${defect} license created a package artifact`);
+      `${defect} created a package artifact`);
   }
 });
 

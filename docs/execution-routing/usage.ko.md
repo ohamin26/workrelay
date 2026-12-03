@@ -2,7 +2,7 @@
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-기본 에이전트로 충분한 작업이라면 OMX·pstack·Git 없이 시작할 수 있습니다. 프로젝트에서 이미 쓰는 worktree·프롬프트·로그가 있다면 그 구성을 그대로 둡니다. 먼저 [접수 기록](../portable-intake/usage.ko.md)을 한 번 만들고, [배포 스킬의 실행 경로 명령과 예시](../../skills/workrelay/references/execution.md)에 따라 **누가, 어디서, 어떤 방식으로** 작업할지 정합니다.
+기본 에이전트로 충분한 작업이라면 OMX·pstack·Git 없이 시작할 수 있습니다. 프로젝트에서 이미 쓰는 worktree·프롬프트·로그가 있다면 그 구성을 그대로 둡니다. 먼저 [접수 기록](../portable-intake/usage.ko.md)을 한 번 만들고, [배포 스킬의 실행 경로 명령과 예시](../../skills/workrelay/references/execution.ko.md)에 따라 **누가, 어디서, 어떤 방식으로** 작업할지 정합니다.
 
 | 상황 | 구현 담당자 | 그대로 사용하는 것 |
 |---|---|---|

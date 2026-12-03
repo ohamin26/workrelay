@@ -1,19 +1,28 @@
-# 실행 순서: 현재 실행기를 올리고 같은 저장소에서 검증하기
+# Rollout sequence: publish the current runner and validate in the same repository
 
-**목표:** 구동 중인 실행기를 보존하면서, 합의한 전체 설계를 기능별 PR로 구현하고 검증된 버전부터 다음 작업에 사용한다. 별도 축소판 제품이나 프로젝트별 포크를 만들지 않는다. 자체 개발에서는 [GitHub Project](../github-project/workflow.md)로 이슈·PR의 현재 상태를 관리하고, [체크리스트](checklist.md)에는 단계별 근거를 연결한다.
+[English](rollout.md) | [한국어](rollout.ko.md)
 
-| 순서 | 실행할 일 | 다음 단계로 넘어가는 기준 |
+<a id="실행-순서-현재-실행기를-올리고-같은-저장소에서-검증하기"></a>
+
+
+**Goal:** Preserve the running runner while implementing and validating the agreed full design through feature PRs, then use each verified version for the next task. Do not create a reduced product or project fork. For this repository's own development, use the [GitHub Project](../github-project/workflow.md) for issue/PR status and link evidence from the [checklist](checklist.md).
+
+| Stage | Work | Gate |
 |---|---|---|
-| 0. 기준선 준비 | 전용 원격 저장소·Project의 목적지와 공개 범위를 확정한다. 기준선 이슈를 보드에 등록한 뒤 [기존 명령](../worktree-runner/usage.ko.md)과 반입 대상을 확인하고 테스트 두 묶음을 실행한다. | 반입 목록과 테스트 결과가 있고, 외부에 공개해도 되는 파일만 남았다. |
-| 1. 최초 등록 | 원격에 기본 브랜치가 없으면 초기 커밋으로 만든다. 그 브랜치를 대상으로 현재 실행기와 문서를 반입하는 첫 PR을 연다. 이 단계는 자동 PR 제출 기능이 없으므로 사람이 또는 승인된 도구가 진행한다. | 첫 PR의 내용과 검사가 확인되고, 승인된 머지 후 그 SHA에 기준 태그(예: `baseline-worktree`)가 붙었다. |
-| 2. 첫 자체 개선 | [작업 재개](../task-resume/acceptance.md)를 실제 첫 개선 작업으로 진행한다. 직전 검증본으로 전용 작업 공간을 준비하고 후보 버전은 격리된 공간에서 시험한다. 아직 수동인 커밋·푸시·PR 확인은 자동 동작과 구분해 기록한다. | 중단 후 같은 작업·브랜치·PR로 돌아온 근거가 첫 개선 PR에 있다. |
-| 3. 자기 저장소에서 반복 | 프로필·권한, 요청과 상태 기록, 검증 근거, PR 제출·확인, 머지 승인을 각각 검토 가능한 PR로 완성한다. 기능이 승인·검증되면 다음 개선 작업부터 사용한다. | 자기 저장소의 실제 변경이 스킬을 통해 열린 PR로 인계되고, 재실행해도 작업이나 PR이 늘지 않는다. |
-| 4. 외부에서 같은 버전 검증 | 태그를 고정한다. 기존 개발 프로젝트에서는 worktree와 기록 방식을 유지해 기능 PR을 연다. 별도로 Git 없는 폴더에서 문서 검토를 시작해 지정 저장소에 보고서 PR을 연다. | 두 경우 모두 공통 코드를 바꾸지 않고 프로필만 달리해 완료한다. |
-| 5. 안정판 배포 | 전체 범위의 증거, 알려진 제한, 설치·업그레이드·이전 버전 사용법을 정리해 릴리스를 작성한다. | 깨끗한 환경에서 해당 태그로 설치·재개가 재현되고 안정판 태그와 릴리스가 같은 커밋을 가리킨다. |
+| 0. Baseline | Decide dedicated remote repository/Project, destination and visibility. Register a baseline issue; inspect the [existing commands](../worktree-runner/usage.md) and import; run both test suites. | Import and results recorded; only public-safe files remain. |
+| 1. Initial contribution | If needed, initialize remote default branch. Open the first PR importing current runner/docs. PR submission is not automated yet; a person or expressly approved tool does it. | Review contents/checks; after approved merge tag that SHA (e.g. `baseline-worktree`). |
+| 2. First self-improvement | Make [session resume](../task-resume/acceptance.md) the first real change. Prepare workspace from prior verified version and test candidate in isolation. Record manual commit/push/PR checks separately. | Improvement PR proves return after interruption to the same task, branch, and PR. |
+| 3. Iterate in product repository | Complete reviewable PRs for profiles/permissions, request/status records, verification evidence, PR handoff/checks, and merge authorization. Use each approved/verified feature for the next change. | Skill hands off a real product change as PR; rerunning creates no duplicate task/PR. |
+| 4. Validate externally | Pin one version. Preserve an existing development project's worktrees/records while opening a feature PR. Separately review a document in a Git-free folder and open a report PR to the selected repository. | Both work by changing profiles only, without common-code changes. |
+| 5. Stable release | Assemble full-scope evidence, known limitations, install/upgrade/previous-version guidance; prepare release. | Clean environment reproduces install/resume from tag; stable tag and release resolve to same commit. |
 
-## 버전과 책임 경계
+<a id="버전과-책임-경계"></a>
 
-- 제품은 한 저장소에서 관리한다. 작업은 기능 브랜치와 PR로 나누고, 배포 단위는 **Git 태그와 GitHub Release**로 구분한다. 기존 패키지의 버전 필드만 보고 배포됐다고 간주하지 않는다.
-- 버전 예시: `baseline-worktree`는 기존 동작의 스냅샷, `v1.0.0-alpha.1`은 자기 저장소에서 요청→PR 흐름이 처음 연결된 시점, `v1.0.0-beta.1`은 전체 기능이 갖춰져 외부 검증에 들어갈 시점, `v1.0.0`은 외부 검증과 업그레이드 확인까지 끝난 시점이다. 예시 태그들은 아직 발행됐다는 뜻이 아니다.
-- 실행기를 수정하는 PR의 진행은 **직전 검증본**이 맡는다. 후보 버전은 임시 저장소·작업 공간에서 시험하고, 테스트·원격 상태로 교차 확인한다. 결함이 발견되면 확산을 멈추고 직전 태그를 사용한다. 과거 태그를 새 코드로 덮어쓰지 않는다.
-- 범용 스킬은 **이슈 선택, 검증된 PR 제출 필수, 머지 별도 승인**이다. 이 저장소 자체 개발은 전용 Project에서 이슈를 먼저 등록하고, [자체 개발 PR 머지 조건](../github-project/workflow.md)을 충족하면 재승인 없이 머지한다. 승인받지 않은 머지·원격 게시·릴리스와 문서 작성은 서로 다른 작업이다. 개인 경로와 원본 로그 대신 공유 가능한 근거만 남긴다.
+## Versions and responsibility boundaries
+
+- Maintain one product repository. Split work into feature branches/PRs; published units are identified by **Git tag and GitHub Release**, not package version alone.
+- Historical examples: `baseline-worktree` snapshots existing behavior; `v1.0.0-alpha.1` marks first connected request-to-PR flow; `v1.0.0-beta.1` marks feature completion and start of external validation; `v1.0.0` marks completion of external and upgrade checks. Examples do not imply publication.
+- A **previously verified version** owns work changing the runner. Test candidate in temporary repo/workspace and cross-check tests/remote state. Stop propagation on defects and use prior tag. Never move an old tag to new code.
+- Portable skill requires **user-selected issue, verified PR handoff, and separate merge authorization**. For self-development here, first register an issue in the dedicated Project, then merge without another approval only when [repository PR rules](../github-project/workflow.md) pass. Unauthorized merge, publication, release, and writing docs are separate actions. Share evidence, not private paths/raw logs.
+
+**Maintenance boundary:** This sequence/checklist document the historical rollout; neither authorizes a future release. Recheck current issue/branch protections, rerun gates on current code, and get explicit approval for the exact artifact. See [checklist](checklist.md) and historical [v1.0.0 release rehearsal](stable/release.md).
