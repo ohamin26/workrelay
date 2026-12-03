@@ -2,12 +2,12 @@
 
 [English](npm.md) | [한국어](npm.ko.md)
 
-공식 [npm 패키지](https://www.npmjs.com/package/workrelay)는 npm 레지스트리에 배포합니다. 준비물은 Node.js 22 이상(npx 포함)과 Ruby입니다. WorkRelay는 Codex와 Claude Code에 같은 스킬을 설치하며 호스트 앱을 설치하거나 대신 로그인하지 않습니다.
+공식 [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.3)의 현재 버전은 `1.0.3`입니다. 준비물은 Node.js 22 이상(npx 포함)과 Ruby입니다. WorkRelay는 Codex와 Claude Code에 같은 스킬을 설치하며 호스트 앱을 설치하거나 대신 로그인하지 않습니다.
 
 ## 터미널에서 설치
 
 ```sh
-npx workrelay@1 init
+npx workrelay@1.0.3 init
 ```
 
 메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다**를 선택하세요. 메뉴를 건너뛸 때는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 사용합니다.
