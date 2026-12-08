@@ -311,6 +311,15 @@ for (const host of hosts) {
     const stored = path.join(records, 'first-request.intake.json');
     assert.deepEqual(JSON.parse(fs.readFileSync(stored)), receipt);
     assert.equal(fs.statSync(stored).mode & 0o777, 0o600);
+    const inspect = () => JSON.parse(success(run('ruby', [
+      path.join(skill, 'scripts', 'status.rb'), '--intake', stored,
+    ], { cwd: scenario, env: f.env })));
+    const before = snapshot(records);
+    assert.equal(inspect().actions.handoff.status, 'blocked');
+    assert.deepEqual(snapshot(records), before);
+    success(run('ruby', [path.join(skill, 'scripts', 'route.rb'), '--intake', stored],
+      { cwd: scenario, env: f.env }));
+    assert.equal(inspect().state.route, 'valid');
   });
 }
 

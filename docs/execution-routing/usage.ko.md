@@ -33,6 +33,8 @@ ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADA
 
 `--skill`은 `principle-prove-it-works`도 허용합니다. pstack을 기존 세션에서 쓰려면 `--session "$SESSION_METADATA"`와 같은 `--method pstack --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd` 옵션을 함께 전달합니다. 접수 본문에 적힌 경로를 신뢰하지 마세요. 연결만 확인하며 담당자를 시작하거나 지휘하지 않습니다.
 
+바인딩 및 레거시 복구(기존 미봉인 경로와 경로 기록이 없는 경우의 차이)는 [실행 참조](../../skills/workrelay/references/execution.ko.md)를 참고하세요. 독립 실행형 레거시 세션 러너는 WorkRelay 인계가 아닙니다.
+
 ## pstack 선택
 
 현재 어댑터는 Codex용 pstack 포트의 [플러그인 명세](https://github.com/michael-denyer/pstack-claude/blob/main/.codex-plugin/plugin.json)와 선택한 `skills/<name>/SKILL.md`를 확인합니다. 같은 이름의 Unix 실행 파일을 찾거나 패키지를 설치하지 않습니다. 플러그인 버전과 선택 문서의 해시를 기록하지만, 이는 설치본 출처에 대한 **서명 검증이 아닙니다**. 지정한 설치 경로나 스킬이 없으면 다른 방식으로 대체하지 않고 실패합니다.

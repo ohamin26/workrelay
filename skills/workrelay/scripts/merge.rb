@@ -65,18 +65,10 @@ module WorkRelayMerge
   end
 
   def binding(options, intake)
-    completed = WorkRelayVerify.completed_run(intake, options.fetch('--run'))
+    completed, checkout, pin = WorkRelayHandoff.local_requirements(options, intake)
     ensure_latest(intake, completed)
     head = completed.fetch('revision')
-    raise InvalidInput, 'An explicitly selected destination and verified Git commit are required.' unless intake.destination && SHA.match?(head)
-
-    target, base = intake.destination.values_at('target', 'base')
-    branch = options.fetch('--branch')
-    WorkRelayIntake.destination(target, branch, 'Working branch')
-    raise InvalidInput, 'The PR base and working branch must differ.' if base == branch
-
-    pin = { 'schemaVersion' => 1, 'task' => intake.task, 'intakeSha256' => intake.sha256,
-            'target' => target, 'base' => base, 'branch' => branch }
+    target, base, branch = pin.values_at('target', 'base', 'branch')
     identity = stored(intake, "#{intake.task}.handoff-pr.json", 'PR identity')
     url = identity['prUrl']
     unless stored(intake, "#{intake.task}.handoff-pin.json", 'Handoff pin') == pin &&
@@ -92,7 +84,6 @@ module WorkRelayMerge
       raise InvalidInput, 'Separate approval must match the exact handed-off PR URL and verified commit.'
     end
 
-    checkout = File.realpath(options.fetch('--checkout'))
     ResumePullRequest.new(target: target, base: base, head: branch, local_head: head, verified_head: head,
                           worktree: checkout, portable_handoff: true).verify_checkout!
     result

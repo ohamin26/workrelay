@@ -14,6 +14,8 @@
 2. Select the **currently valid run ID** from [verification results](../verification-evidence/usage.md). All required criteria must pass and its state must be `completed`. The handoff helper checks the original intake, plan, and private detailed result—not an exit code or public summary counts. `RUN` below is the run ID you verified. The helper does not decide which of multiple runs is newest. If later observations invalidate an earlier pass, do not submit using the old run; verify again.
 3. Provide the root of a clean Git checkout for the result and the work branch. The input directory itself does not have to be a Git repository. The current GitHub adapter supports PRs in the same repository on github.com and a full 40-character Git commit SHA. If only a file hash was verified, first confirm that the exact file is in the submission commit, then record a new verification run for that commit. Do not relabel a file hash as a commit SHA.
 
+The intake's source workspace and submission checkout are separate; do not assume they are the same. For a registered-session route, the checkout must be the original registered linked worktree for the configured repository and branch. Before GitHub handoff, the helper rechecks the pinned execution SHA and route binding. For legacy recovery, see the [execution reference](../../skills/workrelay/references/execution.md).
+
 <a id="조회--필요할-때만-생성"></a>
 
 ## Query first; create only if needed

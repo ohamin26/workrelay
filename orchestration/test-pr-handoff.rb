@@ -5,6 +5,7 @@ require 'json'
 require 'open3'
 require 'rbconfig'
 require 'tmpdir'
+require 'yaml'
 
 # Run the distributed skill from an issue-less non-Git inbox, using real local
 # Git and the intake/verification CLIs. Only the GitHub API is simulated.
@@ -44,6 +45,17 @@ class PullRequestHandoffTest
     abort 'Unexpected gh command' unless args.shift == 'api' && args.each_cons(2).include?(%w[--hostname github.com])
     deny('gh: Not authorized (HTTP 403)') if config['apiDenied']
     repo = "repos/#{config.fetch('target')}"
+    drift = config['localDrift']
+    if method == 'GET' && drift && endpoint == "#{repo}/#{drift.fetch('endpoint')}"
+      path = drift.fetch('path')
+      if drift.key?('runChange')
+        run = JSON.parse(File.binread(path))
+        run['nextAction'] = drift.fetch('runChange')
+        File.binwrite(path, JSON.generate(run) + "\n")
+      else
+        File.open(path, 'ab') { |file| file.write("\n") }
+      end
+    end
     if method == 'GET'
       case endpoint
       when repo
@@ -161,6 +173,7 @@ class PullRequestHandoffTest
 
   def prepare_verified_task
     intake(TASK)
+    prepare('route.rb', '--intake', @intake)
     json_write(@criteria, [{
       'id' => 'input-unchanged', 'kind' => 'scope', 'required' => true,
       'method' => 'Compare file bytes', 'outcome' => 'Source file stays unchanged'
@@ -172,10 +185,10 @@ class PullRequestHandoffTest
     verify('content-sha', revision: 'a' * 64)
   end
 
-  def intake(task, selected: true)
+  def intake(task, selected: true, workspace: { 'mode' => 'directory', 'path' => @inbox })
     json_write(@profile, {
       'schemaVersion' => 1, 'id' => 'test-profile', 'version' => '1.0.0', 'sources' => ['file'],
-      'workspace' => { 'mode' => 'directory', 'path' => @inbox }, 'recordsDir' => @records,
+      'workspace' => workspace, 'recordsDir' => @records,
       'roles' => { 'implementer' => 'author', 'verifier' => 'reviewer' },
       'defaults' => { 'target' => TARGET, 'base' => BASE },
       'verification' => [{ 'method' => 'Read report', 'outcome' => 'Report discusses observed results' }]
@@ -238,8 +251,8 @@ class PullRequestHandoffTest
     requests.count { |request| request.start_with?('POST ') }
   end
 
-  def cli_handoff(*args, run: RUN, branch: BRANCH, intake: @intake)
-    stdout, stderr, status = cli('handoff.rb', '--intake', intake, '--run', run, '--checkout', @repo,
+  def cli_handoff(*args, run: RUN, branch: BRANCH, intake: @intake, checkout: @repo)
+    stdout, stderr, status = cli('handoff.rb', '--intake', intake, '--run', run, '--checkout', checkout,
                                  '--branch', branch, *args)
     [stdout, stderr].each do |channel|
       [PRIVATE, @root, @records, @inbox].each do |private_value|
@@ -286,6 +299,54 @@ class PullRequestHandoffTest
     assert(posts.zero? && !File.exist?(handoff_path), 'incomplete handoff performed a mutation or left a success receipt')
   end
 
+  def registered_handoff
+    task = 'registered-review'
+    branch = 'feature/registered-report'
+    checkout = File.join(@root, 'worktrees', task)
+    git('worktree', 'add', '-qb', branch, checkout, @sha)
+    config = File.join(@root, 'orchestration.yml')
+    File.write(config, {
+      'version' => 1, 'workspace' => {
+        'root' => @root, 'worktreesDir' => 'worktrees', 'promptsDir' => File.basename(@inbox),
+        'logsDir' => 'logs', 'sessionsDir' => 'logs/sessions'
+      }, 'repos' => { 'review' => { 'path' => File.basename(@repo) } }
+    }.to_yaml)
+    log_dir = File.join(@root, 'logs', task)
+    session = File.join(@root, 'logs', 'sessions', 'review', "codex-#{task}.json")
+    FileUtils.mkdir_p([log_dir, File.dirname(session)])
+    summary = File.join(log_dir, 'summary.md')
+    File.write(summary, "Reviewed.\n")
+    json_write(session, {
+      'version' => 1, 'taskSlug' => task, 'repo' => 'review', 'agent' => 'codex',
+      'branch' => branch, 'tmuxSession' => "review-#{task}", 'configPath' => config,
+      'repoPath' => @repo, 'worktreePath' => checkout, 'promptPath' => File.join(@inbox, 'report.md'),
+      'logDir' => log_dir, 'summaryPath' => summary
+    })
+    receipt = intake(task, workspace: { 'mode' => 'worktree', 'path' => checkout })
+    prepare('route.rb', '--intake', receipt, '--session', session)
+    plan = prepare('verify.rb', 'plan', '--intake', receipt, '--criteria', @criteria).fetch('planSha256')
+    verify(RUN, intake: receipt, plan: plan)
+
+    test('registered handoff refuses a substituted checkout or branch before GitHub') do
+      diagnostic = /worktree and branch from the selected registered execution session/
+      reject(*publish, intake: receipt, advice: diagnostic)
+      reject(*publish, intake: receipt, checkout: checkout, advice: diagnostic)
+      reject(*publish, intake: receipt, branch: branch, advice: diagnostic)
+      assert(requests.empty?, 'registered session mismatch reached GitHub')
+      assert(Dir.glob(File.join(@records, "#{task}*.handoff*.json")).empty?, 'registered session mismatch left a handoff record')
+    end
+
+    test('registered handoff still confirms an open PR from the selected checkout and branch') do
+      pull = pr
+      pull['head']['ref'] = branch
+      fake_remote(pulls: [pull], refs: { BASE => @base_sha, branch => @sha })
+      stdout, stderr, status = cli_handoff(intake: receipt, checkout: checkout, branch: branch)
+      assert(status.success? && JSON.parse(stdout).values_at('status', 'branch') == ['handed_off', branch],
+             "expected the selected registered handoff to succeed: #{stderr}")
+      assert(!requests.empty? && posts.zero?, 'registered handoff did not inspect the open PR read-only')
+    end
+  end
+
   def run
     test('a pushed branch without an open PR is incomplete by default') do
       reject(expected: 'no_pr', advice: /--publish/)
@@ -297,6 +358,51 @@ class PullRequestHandoffTest
       fake_remote(refs: { BASE => @base_sha })
       reject(*publish)
       assert_incomplete
+    end
+
+    test('execution binding drift during remote inspection prevents publishing or pinning') do
+      binding = File.join(@records, "#{TASK}.execution.json")
+      original = File.binread(binding)
+      fake_remote(localDrift: { 'endpoint' => 'pulls', 'path' => binding })
+      begin
+        reject(*publish)
+        assert(File.binread(binding) != original, 'remote inspection did not trigger binding drift')
+        assert(requests.include?("GET repos/#{TARGET}/pulls"), 'handoff did not reach remote inspection')
+        assert(!File.exist?(pin_path), 'changed execution binding wrote a handoff pin')
+        assert_incomplete
+      ensure
+        File.binwrite(binding, original)
+      end
+    end
+
+    test('a changed but still valid run cannot record success after the final PR read') do
+      path = verify_path(RUN)
+      original = File.binread(path)
+      changed_note = 'Different local verification observation'
+      fake_remote(pulls: [pr], localDrift: { 'endpoint' => 'pulls/42', 'path' => path, 'runChange' => changed_note })
+      begin
+        reject
+        assert(json_read(path)['nextAction'] == changed_note, 'final PR read did not change the selected run')
+        assert(requests.include?("GET repos/#{TARGET}/pulls/42"), 'handoff did not reach final remote validation')
+        assert(!File.exist?(pin_path), 'changed verification run wrote a handoff pin')
+        assert_incomplete
+      ensure
+        File.binwrite(path, original)
+      end
+    end
+
+    test('intake drift after PR creation suppresses success without retrying publication') do
+      original = File.binread(@intake)
+      fake_remote(localDrift: { 'endpoint' => 'pulls/42', 'path' => @intake })
+      begin
+        reject(*publish)
+        assert(File.binread(@intake) != original, 'post-creation inspection did not trigger intake drift')
+        assert(posts == 1, 'post-creation drift did not leave a single remote attempt')
+        assert(File.exist?(pin_path) && !File.exist?(handoff_path) &&
+               !File.exist?(File.join(@records, "#{TASK}.handoff-pr.json")), 'post-creation drift stored a success record')
+      ensure
+        File.binwrite(@intake, original)
+      end
     end
 
     test('issue-less input creates one remotely confirmed PR and a private receipt') do
@@ -477,6 +583,43 @@ class PullRequestHandoffTest
       assert_incomplete
     end
 
+    test('missing or changed execution bindings never reach GitHub, even with publication requested') do
+      path = File.join(@records, "#{TASK}.execution.json")
+      original = File.binread(path)
+      saved = "#{path}.saved"
+      File.rename(path, saved)
+      begin
+        reject
+        reject(*publish)
+        File.open(path, 'wb', 0o600) { |file| file.write(original + "\n") }
+        reject
+        reject(*publish)
+        assert(requests.empty?, 'missing or changed binding reached GitHub')
+        assert(!File.exist?(pin_path), 'missing or changed binding wrote a handoff pin')
+        assert_incomplete
+      ensure
+        File.rename(saved, path)
+      end
+    end
+
+    test('legacy and mismatched run execution pins never reach GitHub') do
+      path = verify_path(RUN)
+      raw = File.binread(path)
+      original = JSON.parse(raw)
+      begin
+        [original.reject { |key, _| key == 'executionSha256' },
+         original.merge('executionSha256' => 'f' * 64)].each do |candidate|
+          json_write(path, candidate)
+          reject(*publish)
+        end
+        assert(requests.empty?, 'unbound verification reached GitHub')
+        assert(!File.exist?(pin_path), 'unbound verification wrote a handoff pin')
+        assert_incomplete
+      ensure
+        File.binwrite(path, raw)
+      end
+    end
+
     test('changing or removing checks from saved observations blocks handoff') do
       original = json_read(verify_path(RUN))
       changed = Marshal.load(Marshal.dump(original))
@@ -498,6 +641,7 @@ class PullRequestHandoffTest
     test('profile destination suggestions cannot grant selection or publish') do
       draft = intake('suggested-only', selected: false)
       plan = prepare('verify.rb', 'plan', '--intake', draft, '--criteria', @criteria).fetch('planSha256')
+      prepare('route.rb', '--intake', draft)
       verify(RUN, intake: draft, plan: plan)
       reject(*publish, intake: draft)
       assert(requests.empty?, 'a destination suggestion triggered remote access')
@@ -528,6 +672,7 @@ class PullRequestHandoffTest
         git('switch', '-q', BRANCH)
       end
     end
+    registered_handoff
     puts 'Portable PR handoff tests passed'
   end
 end

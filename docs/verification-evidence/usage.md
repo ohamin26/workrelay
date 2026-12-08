@@ -6,6 +6,14 @@
 
 `skills/workrelay/scripts/verify.rb` links a verification plan and the operator's observations to an intake receipt. `plan` freezes the criteria; `record` adds a run state and observations. The tool **does not run checks or independently judge whether a claim is true**. A recorded `completed` state describes the report; it does not mean that a PR was created, approved, or merged. The workflow also works without Git.
 
+Before accepting completion, confirm the bound route; see the [execution reference](../../skills/workrelay/references/execution.md) for legacy recovery. To inspect local status for a specific run:
+
+```sh
+ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
+```
+
+Status is read-only: it launches no subprocesses and does not change records or publish. It does not check the submission checkout, GitHub, or publication authority. `state.run=not_verified` means this selected record cannot support handoff, not that this was the run's recorded verification state. `allowed` means local prerequisites only, never authority.
+
 <a id="준비"></a>
 
 ## Prepare

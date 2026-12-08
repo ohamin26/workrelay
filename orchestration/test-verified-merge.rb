@@ -249,6 +249,7 @@ class VerifiedMergeTest
     }])
     prepare('intake.rb', '--profile', profile, '--task', TASK, '--file', 'input.md', '--record',
             '--target', TARGET, '--base', BASE)
+    prepare('route.rb', '--intake', @intake)
     @plan = prepare('verify.rb', 'plan', '--intake', @intake, '--criteria', criteria).fetch('planSha256')
     verification(RUN)
     replace_state
@@ -400,6 +401,19 @@ class VerifiedMergeTest
         no_mutation
       ensure
         File.rename(saved, @handoff)
+      end
+    end
+
+    test('previous handoff and exact approval cannot bypass the execution binding') do
+      path = File.join(@records, "#{TASK}.execution.json")
+      original = File.binread(path)
+      begin
+        File.binwrite(path, original + "\n")
+        refuse(*approval)
+        assert(requests.empty?, 'Changed execution binding reached the remote')
+        no_mutation
+      ensure
+        File.binwrite(path, original)
       end
     end
 

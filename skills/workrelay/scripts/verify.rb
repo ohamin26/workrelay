@@ -352,7 +352,7 @@ module WorkRelayVerify
     criteria, plan_sha = load_plan(intake)
     raw = read_private(File.join(intake.records, "#{intake.task}.#{run}.verification.json"), 'Verification run',
                        limit: RECORDED_RUN_LIMIT)
-    result = WorkRelayIntake.object(json(raw, 'Verification run'), RUN_KEYS, 'Verification run')
+    result = WorkRelayIntake.object(json(raw, 'Verification run'), RUN_KEYS, 'Verification run', ['executionSha256'])
     unless result.values_at('schemaVersion', 'task', 'run', 'intakeSha256', 'intakeSkillVersion', 'planSha256') ==
            [1, intake.task, run, intake.sha256, intake.skill_version, plan_sha] && result['schemaVersion'].is_a?(Integer)
       raise InvalidInput, 'Verification run does not match the intake and frozen plan.'
@@ -362,6 +362,12 @@ module WorkRelayVerify
     unless result['state'] == 'completed' && result['revision'].is_a?(String) && REVISION.match?(result['revision'])
       raise InvalidInput, 'Choose a completed verification run for the exact revision.'
     end
+    require_relative 'lib/execution_binding'
+    execution, execution_sha = WorkRelayBinding.validated(intake)
+    unless result['executionSha256'] == execution_sha
+      raise InvalidInput, 'The completed verification run does not pin the selected execution binding. Re-verify in a new run.'
+    end
+
     private_text(result['nextAction'], 'Next action', allow_blank: true)
     observations = result['checks']
     unless observations.is_a?(Array) && observations.all? { |row| row.is_a?(Hash) }
@@ -373,6 +379,7 @@ module WorkRelayVerify
       raise InvalidInput, 'Completed verification run does not match the original criteria or a required check did not pass.'
     end
 
+    yield execution if block_given?
     result
   end
 
@@ -403,6 +410,10 @@ module WorkRelayVerify
                                   'intakeSha256' => intake.sha256, 'intakeSkillVersion' => intake.skill_version,
                                   'verifierSkillVersion' => verifier_version, 'observedAt' => Time.now.utc.iso8601,
                                   'checks' => checks)
+    if state == 'completed'
+      require_relative 'lib/execution_binding'
+      private_record['executionSha256'] = WorkRelayBinding.validated_sha(intake)
+    end
     content = JSON.pretty_generate(private_record) + "\n"
     raise InvalidInput, 'Verification record is too large.' if content.bytesize > RECORDED_RUN_LIMIT
 
