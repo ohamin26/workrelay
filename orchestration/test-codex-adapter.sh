@@ -127,6 +127,7 @@ run_task "$typed" --request 'Typed branch check' >/dev/null
 [[ "$(git -C "$typed_worktree" branch --show-current)" == "feature/user-profile" ]]
 [[ -f "$typed_metadata" ]]
 "$root/bin/orchestrator" validate-session example-web "$typed" >/dev/null
+ruby "$root/orchestration/test-runner-evidence.rb" "$typed_worktree" "$typed" "$tmp"
 "$root/bin/orchestrator" cleanup-session --keep-session example-web "$typed" >/dev/null
 [[ ! -e "$typed_worktree" && ! -e "$typed_metadata" ]]
 if git -C "$repo" show-ref --verify --quiet refs/heads/feature/user-profile; then

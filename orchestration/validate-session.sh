@@ -6,6 +6,9 @@ source "$SCRIPT_DIR/lib/config-shell.sh"
 
 DRY_RUN=0
 AGENT=""
+INTAKE=""
+CRITERION=""
+EVIDENCE_RUN=""
 
 usage() {
   cat <<'USAGE'
@@ -15,6 +18,9 @@ Usage:
 Options:
   --agent <agent>  Agent adapter name. Defaults to opencode.
   --dry-run     Print and record planned validation commands without running them.
+  --intake <receipt> --criterion <id> --evidence-run <id>
+                Save private evidence for one frozen, configured command.
+                All three options and a clean worktree are required; no dry-run.
   -h, --help    Show this help.
 
 Examples:
@@ -42,6 +48,23 @@ while [[ $# -gt 0 ]]; do
       AGENT="$2"
       shift 2
       ;;
+    --intake|--criterion|--evidence-run)
+      if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
+        printf 'Error: %s requires a value.\n' "$1" >&2
+        exit 64
+      fi
+      case "$1" in
+        --intake) VAR=INTAKE ;;
+        --criterion) VAR=CRITERION ;;
+        --evidence-run) VAR=EVIDENCE_RUN ;;
+      esac
+      if [[ -n "${!VAR}" ]]; then
+        printf 'Error: repeated option: %s\n' "$1" >&2
+        exit 64
+      fi
+      printf -v "$VAR" '%s' "$2"
+      shift 2
+      ;;
     -h|--help)
       usage
       exit 0
@@ -64,6 +87,12 @@ fi
 
 REPO="${ARGS[0]}"
 TASK_SLUG="${ARGS[1]}"
+if [[ -n "$INTAKE$CRITERION$EVIDENCE_RUN" ]]; then
+  if [[ -z "$INTAKE" || -z "$CRITERION" || -z "$EVIDENCE_RUN" || $DRY_RUN -eq 1 ]]; then
+    printf 'Error: runner evidence requires --intake, --criterion and --evidence-run without --dry-run.\n' >&2
+    exit 64
+  fi
+fi
 
 load_orchestration_config
 ROOT="$ORCHESTRATION_ROOT"
@@ -125,7 +154,21 @@ orchestration_validate_session_metadata \
   --context-path "$(orchestration_context_path "$REPO" "$TASK_SLUG")" \
   --tmux-session "$(orchestration_session_name "$REPO" "$AGENT" "$TASK_SLUG")"
 
-if ! VALIDATION_COMMANDS="$(orchestration_repo_validation_commands "$REPO")"; then
+EVIDENCE_INDEX=0
+if [[ -n "$INTAKE" ]]; then
+  # Preserve configured command boundaries until the helper verifies the match.
+  CONFIGURED_COMMANDS="$(orchestration_config_json_query 'JSON.generate(config.fetch("repos").fetch(ARGV.fetch(0)).fetch("validate").map { |item| item.fetch("command") })' "$REPO")"
+  EVIDENCE_HELPER="$SCRIPT_DIR/lib/runner-evidence.rb"
+  EVIDENCE_ARGS=("$INTAKE" "$TASK_SLUG" "$WORKTREE_DIR" "$BRANCH" "$CRITERION" "$EVIDENCE_RUN")
+  EVIDENCE_PLAN="$(ruby "$EVIDENCE_HELPER" prepare "${EVIDENCE_ARGS[@]}" <<< "$CONFIGURED_COMMANDS")"
+  IFS=' ' read -r EVIDENCE_HEAD EVIDENCE_PLAN_SHA EVIDENCE_INTAKE_SHA EVIDENCE_INDEX <<< "${EVIDENCE_PLAN%%$'\n'*}"
+  VALIDATION_COMMANDS="${EVIDENCE_PLAN#*$'\n'}"
+  EVIDENCE_LOG="$(umask 077; mktemp "${TMPDIR:-/tmp}/workrelay-runner.XXXXXXXX")"
+  trap 'rm -f -- "$EVIDENCE_LOG"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+elif ! VALIDATION_COMMANDS="$(orchestration_repo_validation_commands "$REPO")"; then
   printf 'Error: failed to load validation commands for repo: %s\n' "$REPO" >&2
   exit 78
 fi
@@ -139,6 +182,8 @@ safe_name() {
 }
 
 STATUS=0
+COMMAND_INDEX=0
+EVIDENCE_EXIT=""
 
 {
   printf '# Validation summary / 검증 요약\n\n'
@@ -153,6 +198,7 @@ STATUS=0
 } > "$SUMMARY_FILE"
 
 while IFS= read -r CMD; do
+  COMMAND_INDEX=$((COMMAND_INDEX + 1))
   [[ -n "$CMD" ]] || continue
   printf -- '- `%s`\n' "$CMD" >> "$SUMMARY_FILE"
 
@@ -160,13 +206,37 @@ while IFS= read -r CMD; do
     continue
   fi
 
-  OUT_FILE="$OUTPUT_DIR/$(safe_name "$CMD").log"
-  orchestration_prepare_file_parent "$OUT_FILE" "$LOG_ROOT"
+  if [[ $COMMAND_INDEX -eq $EVIDENCE_INDEX ]]; then
+    ruby "$EVIDENCE_HELPER" check "$WORKTREE_DIR" "$BRANCH" "$EVIDENCE_HEAD"
+    OUT_FILE="$EVIDENCE_LOG"
+  else
+    OUT_FILE="$OUTPUT_DIR/$(safe_name "$CMD").log"
+    orchestration_prepare_file_parent "$OUT_FILE" "$LOG_ROOT"
+  fi
   STARTED_AT="$(date '+%F %T')"
   set +e
-  (cd "$WORKTREE_DIR" && bash -lc "$CMD") >"$OUT_FILE" 2>&1
-  EXIT_CODE=$?
+  if [[ -n "$INTAKE" ]]; then
+    # A login profile can change directory; select the worktree again after startup.
+    # CMD comes from the existing operator config, not the intake or frozen plan.
+    (cd "$WORKTREE_DIR" && bash -lc '
+      builtin cd -- "$1" || exit
+      _workrelay_validation_command="$2"
+      shift 2
+      builtin eval "$_workrelay_validation_command"
+    ' bash "$WORKTREE_DIR" "$CMD") </dev/null >"$OUT_FILE" 2>&1
+    EXIT_CODE=$?
+  else
+    (cd "$WORKTREE_DIR" && bash -lc "$CMD") >"$OUT_FILE" 2>&1
+    EXIT_CODE=$?
+  fi
   set -e
+
+  if [[ $COMMAND_INDEX -eq $EVIDENCE_INDEX ]]; then
+    ruby "$EVIDENCE_HELPER" check "$WORKTREE_DIR" "$BRANCH" "$EVIDENCE_HEAD"
+    EVIDENCE_COMMAND="$CMD"
+    EVIDENCE_EXIT="$EXIT_CODE"
+    OUT_FILE='Private runner evidence (if recorded)'
+  fi
 
   {
     printf '\n### `%s`\n\n' "$CMD"
@@ -187,6 +257,21 @@ done <<< "$VALIDATION_COMMANDS"
   printf 'Review diff, validation output, and handoff notes before choosing patch, cherry-pick, squash, merge, or discard.\n'
   printf 'diff, 검증 출력, handoff를 확인한 뒤 patch/cherry-pick/squash/merge/discard 중 하나를 선택한다.\n'
 } >> "$SUMMARY_FILE"
+
+if [[ -n "$INTAKE" ]]; then
+  if [[ -z "$EVIDENCE_EXIT" ]]; then
+    printf 'Error: configured evidence command did not run.\n' >&2
+    exit 76
+  fi
+  if [[ $STATUS -ne 0 && $EVIDENCE_EXIT -eq 0 ]]; then
+    printf 'Runner evidence not recorded: another configured validation command failed.\n' >&2
+  else
+    ruby "$EVIDENCE_HELPER" record "${EVIDENCE_ARGS[@]}" "$EVIDENCE_HEAD" "$EVIDENCE_PLAN_SHA" \
+      "$EVIDENCE_INTAKE_SHA" "$EVIDENCE_COMMAND" "$EVIDENCE_EXIT" "$EVIDENCE_LOG"
+  fi
+  printf 'Validation status: %s\n' "$STATUS"
+  exit "$STATUS"
+fi
 
 cat <<DONE
 Validation summary written.
