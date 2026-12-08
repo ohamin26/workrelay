@@ -6,6 +6,7 @@ require 'open3'
 require 'rbconfig'
 require 'tmpdir'
 require 'yaml'
+require_relative 'test-support/verification-clock'
 
 # Run the distributed skill from an issue-less non-Git inbox, using real local
 # Git and the intake/verification CLIs. Only the GitHub API is simulated.
@@ -20,6 +21,9 @@ class PullRequestHandoffTest
   PRIVATE = '/private/report logs/reviewer@example.invalid.txt'
   BODY = "Reviewed public PR body.\n"
   TITLE = 'Deliver reviewed report'
+  FIRST_OBSERVATION = '2026-12-08T00:00:00Z'
+  SECOND_OBSERVATION = '2026-12-08T00:00:01Z'
+  THIRD_OBSERVATION = '2026-12-08T00:00:02Z'
 
   GH = <<~'MOCK'
     require 'json'
@@ -161,12 +165,14 @@ class PullRequestHandoffTest
     JSON.parse(File.read(path))
   end
 
-  def cli(script, *args)
-    Open3.capture3(@env, RbConfig.ruby, File.join(@skill, 'scripts', script), *args, chdir: @inbox)
+  def cli(script, *args, observed_at: nil)
+    clock_env, clock_args = VerificationTestClock.parameters(observed_at)
+    Open3.capture3(@env.merge(clock_env), RbConfig.ruby, *clock_args,
+                   File.join(@skill, 'scripts', script), *args, chdir: @inbox)
   end
 
-  def prepare(*args)
-    stdout, stderr, status = cli(*args)
+  def prepare(*args, **kwargs)
+    stdout, stderr, status = cli(*args, **kwargs)
     assert(status.success?, "Cannot prepare fixture (#{args.first}): #{stderr}")
     JSON.parse(stdout)
   end
@@ -180,9 +186,6 @@ class PullRequestHandoffTest
     }])
     @plan = prepare('verify.rb', 'plan', '--intake', @intake, '--criteria', @criteria).fetch('planSha256')
     verify(RUN)
-    verify('blocked', state: 'blocked')
-    verify('wrong-revision', revision: @base_sha)
-    verify('content-sha', revision: 'a' * 64)
   end
 
   def intake(task, selected: true, workspace: { 'mode' => 'directory', 'path' => @inbox })
@@ -199,17 +202,39 @@ class PullRequestHandoffTest
     File.join(@records, "#{task}.intake.json")
   end
 
-  def verify(run, revision: @sha, state: 'completed', intake: @intake, plan: @plan)
+  def verify(run, revision: @sha, state: 'completed', intake: @intake, plan: @plan,
+             observed_at: FIRST_OBSERVATION, check_status: state == 'completed' ? 'pass' : 'unverified')
     checks = %w[profile-1 input-unchanged].map { |id| { 'id' => id, 'status' => 'pass', 'evidence' => PRIVATE } }
-    if state != 'completed'
+    checks.first['status'] = check_status
+    if check_status == 'unverified'
       checks.first.delete('evidence')
-      checks.first.merge!('status' => 'unverified', 'reason' => PRIVATE)
+      checks.first['reason'] = PRIVATE
     end
     json_write(@submission, {
       'planSha256' => plan, 'revision' => revision, 'state' => state,
       'nextAction' => state == 'completed' ? '' : PRIVATE, 'checks' => checks
     })
-    prepare('verify.rb', 'record', '--intake', intake, '--run', run, '--results', @submission)
+    prepare('verify.rb', 'record', '--intake', intake, '--run', run, '--results', @submission, observed_at: observed_at)
+  end
+
+  def with_verification(run, **kwargs)
+    verify(run, **kwargs)
+    begin
+      yield
+    ensure
+      File.unlink(verify_path(run))
+    end
+  end
+
+  def with_legacy_verification(run)
+    path = verify_path(run)
+    original = File.binread(path)
+    begin
+      json_write(path, JSON.parse(original).reject { |field, _| field == 'priorRunCount' })
+      yield
+    ensure
+      File.binwrite(path, original)
+    end
   end
 
   def verify_path(run)
@@ -285,7 +310,7 @@ class PullRequestHandoffTest
   end
 
   def test(name)
-    [handoff_path, pin_path, File.join(@records, "#{TASK}.handoff-pr.json"), File.join(@root, 'requests.log')].each { |path| FileUtils.rm_f(path) }
+    FileUtils.rm_f(Dir.glob(File.join(@records, "#{TASK}.*handoff*.json")) + [File.join(@root, 'requests.log')])
     fake_remote
     refs = git('for-each-ref')
     yield
@@ -297,6 +322,12 @@ class PullRequestHandoffTest
 
   def assert_incomplete
     assert(posts.zero? && !File.exist?(handoff_path), 'incomplete handoff performed a mutation or left a success receipt')
+  end
+
+  def assert_locally_rejected
+    assert(requests.empty?, 'locally rejected handoff reached GitHub')
+    assert(Dir.glob(File.join(@records, "#{TASK}.*handoff*.json")).empty?,
+           'locally rejected handoff left a success receipt, PR identity, or pin')
   end
 
   def registered_handoff
@@ -438,26 +469,30 @@ class PullRequestHandoffTest
     end
 
     test('a later verification run does not replace a saved PR that disappears') do
-      verify('another-run')
       success(*publish)
-      fake_remote
-      reject(*publish, run: 'another-run')
-      assert(posts == 1 && !File.exist?(handoff_path('another-run')), 'later run replaced missing PR')
+      with_verification('another-run', observed_at: SECOND_OBSERVATION) do
+        fake_remote
+        before = requests.length
+        reject(*publish, run: 'another-run')
+        assert(requests.drop(before).include?("GET repos/#{TARGET}/pulls"), 'later run did not look for the missing PR')
+        assert(posts == 1 && !File.exist?(handoff_path('another-run')), 'later run replaced missing PR')
+      end
     end
 
     test('a later verified commit can reuse the same remote PR') do
       next_sha = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'newly verified').strip
-      verify('reverified', revision: next_sha)
       success(*publish)
-      updated = pr
-      updated['head']['sha'] = next_sha
-      fake_remote(pulls: [updated], refs: { BASE => @base_sha, BRANCH => next_sha })
-      git('update-ref', "refs/heads/#{BRANCH}", next_sha, @sha)
-      begin
-        success(run: 'reverified', expected_sha: next_sha)
-        assert(posts == 1, 'verified update did not reuse the existing PR')
-      ensure
-        git('update-ref', "refs/heads/#{BRANCH}", @sha, next_sha)
+      with_verification('reverified', revision: next_sha, observed_at: SECOND_OBSERVATION) do
+        updated = pr
+        updated['head']['sha'] = next_sha
+        fake_remote(pulls: [updated], refs: { BASE => @base_sha, BRANCH => next_sha })
+        git('update-ref', "refs/heads/#{BRANCH}", next_sha, @sha)
+        begin
+          success(run: 'reverified', expected_sha: next_sha)
+          assert(posts == 1, 'verified update did not reuse the existing PR')
+        ensure
+          git('update-ref', "refs/heads/#{BRANCH}", @sha, next_sha)
+        end
       end
     end
 
@@ -579,8 +614,139 @@ class PullRequestHandoffTest
     end
 
     test('blocked, stale, and non-commit verification cannot hand off') do
-      %w[blocked wrong-revision content-sha].each { |run| reject(*publish, run: run) }
+      with_verification('blocked', state: 'blocked', observed_at: SECOND_OBSERVATION) do
+        reject(*publish, run: 'blocked', advice: /completed verification run/)
+      end
+      with_verification('wrong-revision', revision: @base_sha, observed_at: SECOND_OBSERVATION) do
+        reject(*publish, run: 'wrong-revision', expected: 'head_changed')
+      end
+      with_verification('content-sha', revision: 'a' * 64, observed_at: SECOND_OBSERVATION) do
+        reject(*publish, run: 'content-sha', advice: /GitHub commit/)
+      end
       assert_incomplete
+    end
+
+    test('a held task lock prevents handoff from contacting GitHub') do
+      File.open(File.join(@records, "#{TASK}.handoff.lock"), File::RDWR) do |lock|
+        assert(lock.flock(File::LOCK_EX | File::LOCK_NB), 'fixture could not acquire the task lock')
+        reject(*publish, advice: /lock|in progress/i)
+        assert_locally_rejected
+      end
+    end
+
+    test('a later failed check at the same commit prevents publication with the old passing run') do
+      with_verification('new-failure', state: 'blocked', check_status: 'fail', observed_at: SECOND_OBSERVATION) do
+        reject(*publish, advice: /verif|run/i)
+        assert_locally_rejected
+      end
+    end
+
+    test('a later failed check at the same commit prevents confirming an open PR with the old passing run') do
+      fake_remote(pulls: [pr])
+      with_verification('new-failure', state: 'blocked', check_status: 'fail', observed_at: SECOND_OBSERVATION) do
+        reject(advice: /verif|run/i)
+        assert_locally_rejected
+      end
+    end
+
+    test('verification runs recorded at the same instant cannot authorize handoff') do
+      with_verification('tied-pass', observed_at: FIRST_OBSERVATION) do
+        [RUN, 'tied-pass'].each { |run| reject(*publish, run: run, advice: /verif|run/i) }
+        assert_locally_rejected
+      end
+    end
+
+    test('an unorderable verification record for the task prevents handoff') do
+      with_verification('unknown-order', observed_at: SECOND_OBSERVATION) do
+        path = verify_path('unknown-order')
+        json_write(path, json_read(path).merge('observedAt' => 'unknown'))
+        with_verification('latest', observed_at: THIRD_OBSERVATION) do
+          reject(*publish, run: 'latest', advice: /verif|run/i)
+          assert_locally_rejected
+        end
+      end
+    end
+
+    test('an impossible calendar date on an older record prevents handoff') do
+      with_verification('impossible-date', observed_at: SECOND_OBSERVATION) do
+        path = verify_path('impossible-date')
+        # Ruby's ISO 8601 parser normalizes this to March 2, 2025.
+        json_write(path, json_read(path).merge('observedAt' => '2025-02-30T00:00:00Z'))
+        with_verification('latest', observed_at: THIRD_OBSERVATION) do
+          reject(*publish, run: 'latest', advice: /verif|run/i)
+          assert_locally_rejected
+        end
+      end
+    end
+
+    test('an impossible calendar date on the selected record prevents handoff') do
+      with_verification('invalid-selection', observed_at: SECOND_OBSERVATION) do
+        path = verify_path('invalid-selection')
+        json_write(path, json_read(path).merge('observedAt' => '2027-02-30T00:00:00Z'))
+        reject(*publish, run: 'invalid-selection', advice: /verif|run/i)
+        assert_locally_rejected
+      end
+    end
+
+    test('a new passing run at the same commit restores handoff after a failed check') do
+      with_verification('new-failure', state: 'blocked', check_status: 'fail', observed_at: SECOND_OBSERVATION) do
+        with_verification('new-pass', observed_at: THIRD_OBSERVATION) do
+          success(*publish, run: 'new-pass')
+          assert(posts == 1 && File.exist?(handoff_path('new-pass')) && !File.exist?(handoff_path),
+                 'recovery failed to publish and record only the new verification')
+        end
+      end
+    end
+
+    test('a failed check recorded after the clock rolls back prevents handoff until a fresh pass') do
+      rollback_time = '2026-12-07T23:59:59Z'
+      with_verification('rollback-failure', state: 'blocked', check_status: 'fail', observed_at: rollback_time) do
+        assert(json_read(verify_path('rollback-failure'))['observedAt'] == rollback_time,
+               'the recorder changed the actual time of the failed verification')
+        reject(*publish, advice: /verif|run/i)
+        assert_locally_rejected
+
+        with_verification('post-rollback-pass', observed_at: SECOND_OBSERVATION) do
+          success(*publish, run: 'post-rollback-pass')
+        end
+      end
+    end
+
+    test('all-legacy verification records are ordered by their valid timestamps') do
+      fake_remote(pulls: [pr])
+      with_legacy_verification(RUN) do
+        with_verification('legacy-latest', observed_at: SECOND_OBSERVATION) do
+          with_legacy_verification('legacy-latest') do
+            reject(run: RUN, advice: /verif|run/i)
+            assert_locally_rejected
+            success(run: 'legacy-latest')
+          end
+        end
+      end
+    end
+
+    test('a counted failure supersedes a legacy pass even after clock rollback; a fresh pass recovers') do
+      fake_remote(pulls: [pr])
+      with_legacy_verification(RUN) do
+        with_verification('rollback-legacy', state: 'blocked', check_status: 'fail', observed_at: '2025-01-01T00:00:00Z') do
+          reject(run: RUN, advice: /verif|run/i)
+          assert_locally_rejected
+          with_verification('reverified-legacy', observed_at: SECOND_OBSERVATION) do
+            success(run: 'reverified-legacy')
+          end
+        end
+      end
+    end
+
+    test('a later failed verification for another task cannot invalidate handoff') do
+      # Linux permits arbitrary bytes in unrelated filenames; they are not task evidence.
+      File.write(File.join(@records.b, "unrelated-\xff.verification.json".b), 'not a run') if RUBY_PLATFORM.include?('linux')
+      other = intake("#{TASK}-other")
+      prepare('route.rb', '--intake', other)
+      plan = prepare('verify.rb', 'plan', '--intake', other, '--criteria', @criteria).fetch('planSha256')
+      verify(RUN, intake: other, plan: plan, state: 'blocked', check_status: 'fail', observed_at: SECOND_OBSERVATION)
+      fake_remote(pulls: [pr])
+      success
     end
 
     test('missing or changed execution bindings never reach GitHub, even with publication requested') do

@@ -43,30 +43,8 @@ module WorkRelayMerge
     data
   end
 
-  # Only the newest verification for the task can authorize a write. The recorder
-  # has one-second precision; do not guess an order using names, mtimes or directory order.
-  def ensure_latest(intake, completed)
-    since = Time.iso8601(completed.fetch('observedAt'))
-    Dir.children(intake.records).each do |name|
-      match = /\A#{Regexp.escape(intake.task)}\.([^.]+)\.verification\.json\z/.match(name)
-      next unless match && match[1] != completed.fetch('run')
-
-      WorkRelayIntake.slug(match[1], 'Run id')
-      raw = WorkRelayVerify.read_private(File.join(intake.records, name), 'Verification run', limit: WorkRelayVerify::RECORDED_RUN_LIMIT)
-      other = WorkRelayVerify.json(raw, 'Verification run')
-      unless other.is_a?(Hash) && other['schemaVersion'].eql?(1) &&
-             other.values_at('task', 'run', 'intakeSha256') == [intake.task, match[1], intake.sha256] &&
-             other['observedAt'].is_a?(String) && Time.iso8601(other['observedAt']) < since
-        raise InvalidInput, 'A later, tied or invalid verification exists. Re-verify and hand off a new, unambiguous run.'
-      end
-    end
-  rescue ArgumentError
-    raise InvalidInput, 'Cannot establish the order of verification runs.'
-  end
-
   def binding(options, intake)
     completed, checkout, pin = WorkRelayHandoff.local_requirements(options, intake)
-    ensure_latest(intake, completed)
     head = completed.fetch('revision')
     target, base, branch = pin.values_at('target', 'base', 'branch')
     identity = stored(intake, "#{intake.task}.handoff-pr.json", 'PR identity')

@@ -6,6 +6,7 @@ require 'json'
 require 'open3'
 require 'rbconfig'
 require 'tmpdir'
+require_relative 'test-support/verification-clock'
 
 class WorkflowStatusTest
   ROOT = File.expand_path('..', __dir__)
@@ -53,13 +54,14 @@ class WorkflowStatusTest
     File.open(path, 'w', 0o600) { |file| file.puts JSON.generate(data) }
   end
 
-  def cli(name, *args)
+  def cli(name, *args, observed_at: nil)
     guard = name == 'status' ? ['-r', @guard] : []
-    Open3.capture3(RbConfig.ruby, *guard, File.join(@skill, 'scripts', "#{name}.rb"), *args, chdir: @workspace)
+    env, clock = VerificationTestClock.parameters(observed_at)
+    Open3.capture3(env, RbConfig.ruby, *guard, *clock, File.join(@skill, 'scripts', "#{name}.rb"), *args, chdir: @workspace)
   end
 
-  def fixture(name, *args)
-    stdout, stderr, exit_status = cli(name, *args)
+  def fixture(name, *args, observed_at: nil)
+    stdout, stderr, exit_status = cli(name, *args, observed_at: observed_at)
     assert(exit_status.success?, "#{name} fixture failed: #{stderr}")
     JSON.parse(stdout)
   end
@@ -78,21 +80,22 @@ class WorkflowStatusTest
     File.join(@records, "#{task}.#{kind}.json")
   end
 
-  def plan(receipt)
+  def plan(receipt, observed_at: nil)
     criteria = File.join(@root, 'criteria.json')
     write_json(criteria, [{ 'id' => 'scope', 'kind' => 'scope', 'required' => true,
                            'method' => 'Compare bytes', 'outcome' => 'No changes' }])
-    fixture('verify', 'plan', '--intake', receipt, '--criteria', criteria)
+    fixture('verify', 'plan', '--intake', receipt, '--criteria', criteria, observed_at: observed_at)
   end
 
-  def record(receipt, frozen_plan, run: 'observed', revision: 'a' * 40, state: 'completed')
+  def record(receipt, frozen_plan, run: 'observed', revision: 'a' * 40, state: 'completed', fail_id: nil, observed_at: nil)
     results = File.join(@root, 'results.json')
     next_action = state == 'completed' ? '' : 'Private next action text'
     write_json(results, 'planSha256' => frozen_plan.fetch('planSha256'), 'revision' => revision, 'state' => state,
                         'nextAction' => next_action, 'checks' => frozen_plan.fetch('criteria').map do |row|
-                          { 'id' => row.fetch('id'), 'status' => 'pass', 'evidence' => OBSERVATION }
+                          id = row.fetch('id')
+                          { 'id' => id, 'status' => id == fail_id ? 'fail' : 'pass', 'evidence' => OBSERVATION }
                         end)
-    fixture('verify', 'record', '--intake', receipt, '--run', run, '--results', results)
+    fixture('verify', 'record', '--intake', receipt, '--run', run, '--results', results, observed_at: observed_at)
   end
 
   def snapshot
@@ -129,9 +132,9 @@ class WorkflowStatusTest
     assert(actual == allowed.sort, "Expected allowed #{allowed.inspect}, got #{actual.inspect}: #{payload.fetch('actions')}")
   end
 
-  def prepare(task, destination: true)
+  def prepare(task, destination: true, observed_at: nil)
     receipt = intake(task, destination: destination)
-    frozen = plan(receipt)
+    frozen = plan(receipt, observed_at: observed_at)
     fixture('route', '--intake', receipt)
     [receipt, frozen]
   end
@@ -141,6 +144,20 @@ class WorkflowStatusTest
                                              'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_ALLOW_PROTOCOL' => '' },
                                            'git', '-C', @workspace, *args)
     assert(exit_status.success?, "Git fixture failed: #{stderr}")
+  end
+
+  def check_superseded_run
+    initial = Time.utc(2026, 1, 1)
+    receipt, frozen = prepare('superseded', observed_at: initial)
+    record(receipt, frozen, observed_at: initial)
+    record(receipt, frozen, run: 'failed', state: 'blocked', fail_id: 'scope', observed_at: initial + 1)
+
+    result = status(receipt, '--run', 'observed')
+    expect(result, states: %w[valid valid verified selected], allowed: %w[route])
+    unselected = status(receipt)
+    expect(unselected, states: %w[valid valid not_selected selected], allowed: %w[route])
+    assert(unselected['run'].nil?, 'Status inferred an unrequested run')
+    puts 'PASS: a superseded run stays verified as history but is blocked for handoff; status never picks the newer run'
   end
 
   def check_registered_route
@@ -253,6 +270,7 @@ class WorkflowStatusTest
     puts 'PASS: invalid invocation is rejected without side effects'
 
     check_registered_route
+    check_superseded_run
   end
 end
 

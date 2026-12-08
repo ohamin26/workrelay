@@ -329,6 +329,7 @@ class VerificationEvidenceTest
       assert(receipt.fetch('executionSha256') == pin, 'the run did not pin the exact route bytes')
       assert(completed_status('accepted').success?, 'valid binding did not revalidate')
       reject_run('injected-pin', results.merge('executionSha256' => pin))
+      reject_run('injected-order', results.merge('priorRunCount' => 0))
       invalid = [receipt.reject { |key, _| key == 'executionSha256' },
                  receipt.merge('executionSha256' => 'f' * 64)]
       begin

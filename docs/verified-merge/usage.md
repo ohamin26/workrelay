@@ -15,6 +15,8 @@ A WorkRelay PR handoff is **not** permission to merge. A separate merge authoriz
 
 Set paths to the private records and the **same clean checkout and branch used for handoff**. The first command reads remote status without writing. An open eligible PR that has not received an explicit merge grant returns `approval_required`.
 
+`RUN` is explicit: the helper does not choose a run. Under the shared per-task lock, merge requires the selected run to be the unique most recent verification record and to match the current plan/revision with every required criterion passed. A newer or same-second valid peer record blocks an older pass even at the same revision; a strictly later passing run can restore eligibility. A malformed or unorderable peer is not resolved by another run: preserve and inspect records rather than editing/deleting them. Eligibility is not merge approval. See the [detailed merge rules](../../skills/workrelay/references/merge.md).
+
 ```sh
 SKILL_DIR="/path/to/skills/workrelay"
 INTAKE="/path/to/private/records/TASK.intake.json"

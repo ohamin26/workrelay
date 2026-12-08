@@ -352,7 +352,7 @@ module WorkRelayVerify
     criteria, plan_sha = load_plan(intake)
     raw = read_private(File.join(intake.records, "#{intake.task}.#{run}.verification.json"), 'Verification run',
                        limit: RECORDED_RUN_LIMIT)
-    result = WorkRelayIntake.object(json(raw, 'Verification run'), RUN_KEYS, 'Verification run', ['executionSha256'])
+    result = WorkRelayIntake.object(json(raw, 'Verification run'), RUN_KEYS, 'Verification run', %w[executionSha256 priorRunCount])
     unless result.values_at('schemaVersion', 'task', 'run', 'intakeSha256', 'intakeSkillVersion', 'planSha256') ==
            [1, intake.task, run, intake.sha256, intake.skill_version, plan_sha] && result['schemaVersion'].is_a?(Integer)
       raise InvalidInput, 'Verification run does not match the intake and frozen plan.'
@@ -383,6 +383,60 @@ module WorkRelayVerify
     result
   end
 
+  def task_run_ids(intake)
+    filename = /\A#{Regexp.escape(intake.task)}\.(.*)\.verification\.json\z/m
+    Dir.each_child(intake.records).each_with_object([]) do |name, ids|
+      match = filename.match(name.b)
+      ids << match[1] if match
+    end
+  end
+
+  def recorded_time(value)
+    time = Time.iso8601(value) if value.is_a?(String) && value.bytesize == 20
+    return time if time && time.utc.iso8601 == value
+  rescue ArgumentError
+    nil
+  end
+
+  # A completed run remains historical evidence. Submission additionally needs
+  # unique latest recorder time AND no subsequent append under the task lock.
+  def ensure_latest!(intake, completed)
+    ids = task_run_ids(intake)
+    run = completed.fetch('run')
+    since = recorded_time(completed.fetch('observedAt'))
+    invalid = 'Cannot establish verification order. Preserve and inspect the private records.'
+    stale = 'A later or tied verification exists. Re-verify in a new, unambiguous run.'
+    raise InvalidInput, invalid unless since && ids.include?(run)
+
+    count = completed['priorRunCount']
+    if completed.key?('priorRunCount')
+      raise InvalidInput, invalid unless count.is_a?(Integer) && count >= 0 && count < ids.size
+      raise InvalidInput, stale unless count == ids.size - 1
+    end
+
+    ids.each do |peer|
+      next if peer == run
+
+      WorkRelayIntake.slug(peer, 'Run id')
+      raw = read_private(File.join(intake.records, "#{intake.task}.#{peer}.verification.json"),
+                         'Verification run', limit: RECORDED_RUN_LIMIT)
+      other = json(raw, 'Verification run')
+      unless other.is_a?(Hash) && other['schemaVersion'].eql?(1) &&
+             other.values_at('task', 'run', 'intakeSha256') == [intake.task, peer, intake.sha256]
+        raise InvalidInput, invalid
+      end
+      at = recorded_time(other['observedAt'])
+      raise InvalidInput, invalid unless at
+      if other.key?('priorRunCount')
+        n = other['priorRunCount']
+        raise InvalidInput, invalid unless n.is_a?(Integer) && n >= 0 && n < ids.size
+        # No append evidence for an old-format selection in mixed history.
+        raise InvalidInput, stale unless count && n < count
+      end
+      raise InvalidInput, stale unless at < since
+    end
+  end
+
   def record_run(options, intake, verifier_version)
     run = WorkRelayIntake.slug(options.fetch('--run'), 'Run id')
     criteria, plan_sha = load_plan(intake)
@@ -406,10 +460,12 @@ module WorkRelayVerify
       raise InvalidInput, 'Verification cannot be completed while a required check failed or is unverified.'
     end
 
+    # Count create-only records under the task lock; keep the actual wall clock
+    # even when it goes back, so a failed observation can always be recorded.
     private_record = result.merge('schemaVersion' => 1, 'task' => intake.task, 'run' => run,
                                   'intakeSha256' => intake.sha256, 'intakeSkillVersion' => intake.skill_version,
                                   'verifierSkillVersion' => verifier_version, 'observedAt' => Time.now.utc.iso8601,
-                                  'checks' => checks)
+                                  'priorRunCount' => task_run_ids(intake).size, 'checks' => checks)
     if state == 'completed'
       require_relative 'lib/execution_binding'
       private_record['executionSha256'] = WorkRelayBinding.validated_sha(intake)

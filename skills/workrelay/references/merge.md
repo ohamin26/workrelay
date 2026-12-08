@@ -17,6 +17,8 @@ ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
 
 Keep the private handoff records and clean checkout unchanged (work branch, commit, and origin must match). This form **does not write to the remote**. An open PR awaiting approval stops at `approval_required`. For an already-merged PR, the command does not merely print the old receipt: it checks the remote PR's HEAD and merge state, the actual merge SHA, and the target-branch history, then records the result locally. `verifiedHead` is the verified work commit; `mergeSha` is the resulting commit GitHub merged. With squash merges, they usually differ.
 
+The explicitly supplied `RUN` must still be the unique most recent verification record for the task. Under the shared per-task lock, merge checks that it matches the current plan and revision and that all required criteria passed. A newer or tied, valid peer record (including a failed or incomplete run) blocks an older pass even at the same revision; a strictly later passing run can restore eligibility. Same-second timestamps are ties. An unreadable, malformed, or unorderable peer record is not resolved by another run: preserve and inspect records; do not edit or delete them. A new passing run and handoff restore eligibility only, not merge approval. The helper never selects a run for you.
+
 <a id="승인한-경우만"></a>
 
 ### Only with approval
@@ -41,7 +43,7 @@ These arguments specify an independently confirmed approval; they do not authent
 |---|---|
 | HEAD changed | Do not reuse approval arguments. Verify the new commit and hand it off again as a new run for the same PR before confirming approval. |
 | Check failed, pending, or skipped; unresolved review; protection rules cannot be inspected | Investigate. Do not relax checks or branch protection to make them pass. |
-| Latest verification record is unclear | If a newer record (including failure) or record with the same timestamp exists, do not select an older passing run. Verify and hand off with a new run ID. |
+| Latest verification record is unclear | A newer or tied valid peer record blocks the selected run; a strictly later passing run can supersede it. A malformed or unorderable peer is not fixed by a new run: preserve and inspect records instead of editing/deleting them. |
 | `unconfirmed` or interrupted during transmission | **Inspect without approval options.** The task is not complete until GitHub confirms the merge. If a per-task transmission-attempt record exists, do not send another request. If the PR is still open, the owner must inspect GitHub history and the failure before deciding how to recover. Do not delete records to enable an automatic retry. |
 
 Before transmission is scheduled, a changed HEAD can be handled by restarting with new verification and handoff. **After** scheduling, this workflow does not automatically issue a new write—even if a final check blocked transmission or the server clearly rejected it. First inspect the open PR and current HEAD remotely. If a merge is still required, an operator must decide on a fresh verification, handoff, and separately approved protected GitHub operation, then inspect the result.
