@@ -103,6 +103,8 @@ module WorkRelayHandoff
   end
 
   def local_prerequisites!(intake, completed, execution = nil)
+    # Advisory in status; authoritative in handoff and merge under the shared task lock.
+    WorkRelayVerify.ensure_latest!(intake, completed)
     revision = completed.fetch('revision')
     unless SHA.match?(revision)
       raise InvalidInput, 'The completed verification run must name a GitHub commit (40 lowercase hex characters).'

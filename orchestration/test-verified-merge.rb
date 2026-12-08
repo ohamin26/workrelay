@@ -5,6 +5,7 @@ require 'json'
 require 'open3'
 require 'rbconfig'
 require 'tmpdir'
+require_relative 'test-support/verification-clock'
 
 # Use the packaged skill, ordinary Git, and real intake/verification/handoff
 # records; fake only GitHub. All requests, including GraphQL, are allowlisted.
@@ -19,6 +20,7 @@ class VerifiedMergeTest
   PRIVATE = 'THIS EVIDENCE IS PRIVATE (reviewer@example.invalid)'
   CHECK = 'Validate reviewed report'
   MERGE = 'a' * 40
+  FIRST_OBSERVATION = Time.utc(2026, 1, 1)
 
   GH = <<~'MOCK'
     require 'json'
@@ -226,12 +228,13 @@ class VerifiedMergeTest
     path
   end
 
-  def script(name, *args)
-    Open3.capture3(@env, RbConfig.ruby, File.join(@skill, 'scripts', name), *args, chdir: @inbox)
+  def script(name, *args, observed_at: nil)
+    env, clock = VerificationTestClock.parameters(observed_at)
+    Open3.capture3(@env.merge(env), RbConfig.ruby, *clock, File.join(@skill, 'scripts', name), *args, chdir: @inbox)
   end
 
-  def prepare(*args)
-    stdout, stderr, status = script(*args)
+  def prepare(*args, observed_at: nil)
+    stdout, stderr, status = script(*args, observed_at: observed_at)
     assert(status.success?, "Fixture #{args.first} failed: #{stderr}")
     JSON.parse(stdout)
   end
@@ -250,7 +253,8 @@ class VerifiedMergeTest
     prepare('intake.rb', '--profile', profile, '--task', TASK, '--file', 'input.md', '--record',
             '--target', TARGET, '--base', BASE)
     prepare('route.rb', '--intake', @intake)
-    @plan = prepare('verify.rb', 'plan', '--intake', @intake, '--criteria', criteria).fetch('planSha256')
+    @plan = prepare('verify.rb', 'plan', '--intake', @intake, '--criteria', criteria,
+                    observed_at: FIRST_OBSERVATION).fetch('planSha256')
     verification(RUN)
     replace_state
     result = prepare('handoff.rb', *parameters)
@@ -258,11 +262,12 @@ class VerifiedMergeTest
            'Fixture handoff did not bind the intended PR')
   end
 
-  def verification_input(sha: @head, state: 'completed')
+  def verification_input(sha: @head, state: 'completed', check_status: state == 'completed' ? 'pass' : 'unverified')
     checks = %w[profile-1 input-unchanged].map { |id| { 'id' => id, 'status' => 'pass', 'evidence' => PRIVATE } }
-    if state == 'blocked'
+    checks.first['status'] = check_status
+    if check_status == 'unverified'
       checks.first.delete('evidence')
-      checks.first.merge!('status' => 'unverified', 'reason' => PRIVATE)
+      checks.first['reason'] = PRIVATE
     end
     write_json(File.join(@root, 'observations.json'), {
       'checks' => checks, 'planSha256' => @plan, 'revision' => sha, 'state' => state,
@@ -270,9 +275,9 @@ class VerifiedMergeTest
     })
   end
 
-  def verification(run, sha: @head, state: 'completed')
-    results = verification_input(sha: sha, state: state)
-    prepare('verify.rb', 'record', '--intake', @intake, '--run', run, '--results', results)
+  def verification(run, observed_at: FIRST_OBSERVATION, **kwargs)
+    results = verification_input(**kwargs)
+    prepare('verify.rb', 'record', '--intake', @intake, '--run', run, '--results', results, observed_at: observed_at)
   end
 
   def replace_state
@@ -331,12 +336,13 @@ class VerifiedMergeTest
     end
   end
 
-  def confirmed(*args)
-    result, error, status = merge(*args)
+  def confirmed(*args, run: RUN)
+    result, error, status = merge(*args, run: run)
     assert(status.success?, "Expected independently confirmed merge: #{result.inspect} #{error}")
     assert(result.values_at('status', 'prUrl', 'verifiedHead', 'mergeSha') == ['merged', PR_URL, @head, MERGE],
            "Incorrect confirmed merge: #{result}")
-    assert((File.stat(@receipt).mode & 0o777) == 0o600 && json(@receipt)['mergeSha'] == MERGE,
+    receipt = File.join(@records, "#{TASK}.#{run}.merge.json")
+    assert((File.stat(receipt).mode & 0o777) == 0o600 && json(receipt)['mergeSha'] == MERGE,
            'Confirmed merge must leave the actual merge SHA in a private receipt')
   end
 
@@ -624,20 +630,51 @@ class VerifiedMergeTest
       one_mutation
     end
 
-    test('a later unverified run supersedes the old complete run at the same SHA') do
-      # The current recorded format has one-second precision. Use a known older
-      # instant for the first genuine record rather than sleeping for ordering.
-      initial = File.join(@records, "#{TASK}.#{RUN}.verification.json")
-      saved = File.binread(initial)
-      write_json(initial, json(initial).merge('observedAt' => '2000-01-01T00:00:00Z'))
-      verification('latest', state: 'blocked')
+    test('a later failed run supersedes the previously handed-off pass at the same SHA') do
+      run = 'failed'
       begin
+        verification(run, state: 'blocked', check_status: 'fail', observed_at: FIRST_OBSERVATION + 1)
         refuse(*approval)
         assert(requests.empty?, 'Superseded verification reached the remote')
         no_mutation
       ensure
-        File.binwrite(initial, saved)
-        File.unlink(File.join(@records, "#{TASK}.latest.verification.json"))
+        FileUtils.rm_f(File.join(@records, "#{TASK}.#{run}.verification.json"))
+      end
+    end
+
+    test('a tied verification blocks merge even when the selected run has a newer mtime and sorts last') do
+      run = 'tied'
+      tied = File.join(@records, "#{TASK}.#{run}.verification.json")
+      begin
+        verification(run)
+        older = File.mtime(File.join(@records, "#{TASK}.#{RUN}.verification.json")) - 1
+        File.utime(older, older, tied)
+        refuse(*approval)
+        assert(requests.empty?, 'Tied verification reached the remote')
+        no_mutation
+      ensure
+        FileUtils.rm_f(tied)
+      end
+    end
+
+    test('the newest passing re-verification can hand off and merge with ordinary separate approval') do
+      failed = 'failed'
+      latest = 'reverified'
+      begin
+        verification(failed, state: 'blocked', check_status: 'fail', observed_at: FIRST_OBSERVATION + 1)
+        verification(latest, observed_at: FIRST_OBSERVATION + 2)
+        handoff = prepare('handoff.rb', *parameters(latest))
+        assert(handoff.values_at('status', 'verifiedHead', 'prUrl') == ['handed_off', @head, PR_URL],
+               'Re-verification did not hand off the exact existing PR and HEAD')
+        refuse(expected: 'approval_required', run: latest)
+        no_mutation
+        assert(!File.exist?(File.join(@records, "#{TASK}.#{latest}.merge.json")), 'An unapproved merge left a receipt')
+        confirmed(*approval, run: latest)
+        one_mutation
+      ensure
+        %W[#{failed}.verification #{latest}.verification #{latest}.handoff #{latest}.merge].each do |kind|
+          FileUtils.rm_f(File.join(@records, "#{TASK}.#{kind}.json"))
+        end
       end
     end
     puts 'Verified merge tests passed'

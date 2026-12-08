@@ -12,7 +12,9 @@ Before accepting completion, confirm the task's selected route remains bound; se
 ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
 ```
 
-Status launches no subprocesses and makes no changes or publication. It does not check the submission checkout, GitHub, or publication authority. `state.run=not_verified` means the selected record cannot support handoff; it is **not** the state originally recorded by the verification run. An `allowed` action is only advisory local eligibility, never authorization.
+Status is read-only: it takes no lock and does not run commands, check GitHub, or grant authority. `state.run=verified` describes the selected run’s evidence; `actions.handoff.status` also checks freshness. After a later failed check, the older pass can still be `verified` but its handoff is `blocked`. Handoff and merge repeat the check under the per-task lock. `not_verified` is not the original progress state.
+
+The recorder counts existing same-task verification records before each append. Together with the recorded UTC second, this prevents an older pass from becoming eligible if the clock goes back. A tie blocks submission; record a fresh passing run after the latest observed second. If **all** records predate the count, only their recorded times are available. In mixed history, select a newly verified run from the current recorder. Preserve and inspect unreadable or unorderable records; another pass alone cannot repair them.
 
 The local JSON object passed to `record --results` contains:
 

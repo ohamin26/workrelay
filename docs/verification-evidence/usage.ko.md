@@ -10,7 +10,7 @@
 ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
 ```
 
-status는 읽기 전용이며 하위 프로세스·기록 변경·게시를 하지 않습니다. 제출 체크아웃·GitHub·게시 권한은 확인하지 않습니다. `state.run=not_verified`는 선택한 기록이 PR 인계를 뒷받침할 수 없다는 뜻이지, 실행에 기록된 검증 상태가 아닙니다. `allowed`는 로컬 사전 조건만 뜻하며 권한 부여가 아닙니다.
+status는 잠금을 얻거나 명령을 실행하지 않으며 제출 체크아웃·GitHub·게시 권한을 확인하지 않습니다. `state.run=verified`는 해당 실행이 통과했다는 뜻이고, `actions.handoff.status`는 최신성까지 확인합니다. 뒤에서 검사가 실패하면 이전 실행은 여전히 `verified`여도 인계는 `blocked`입니다. 인계·병합 시에는 작업 잠금 안에서 다시 확인합니다. 같은 시각의 기록과 이전 형식에 대해서는 [검증 관찰 안내](../../skills/workrelay/references/verification.ko.md)를 참고하세요.
 
 ## 준비
 

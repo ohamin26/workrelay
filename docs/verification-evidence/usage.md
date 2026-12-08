@@ -12,7 +12,7 @@ Before accepting completion, confirm the bound route; see the [execution referen
 ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
 ```
 
-Status is read-only: it launches no subprocesses and does not change records or publish. It does not check the submission checkout, GitHub, or publication authority. `state.run=not_verified` means this selected record cannot support handoff, not that this was the run's recorded verification state. `allowed` means local prerequisites only, never authority.
+Status takes no lock, runs no commands, and does not check the submission checkout, GitHub, or publication authority. `state.run=verified` means that run passed; `actions.handoff.status` also checks whether it is still the latest. A later failed check can leave the former `verified` and the latter `blocked`. Handoff and merge repeat the check under the task lock. See [verification observations](../../skills/workrelay/references/verification.md) for timestamp ties and older records.
 
 <a id="준비"></a>
 
