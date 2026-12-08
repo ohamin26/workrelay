@@ -156,13 +156,13 @@ class VerificationEvidenceTest
     ["#{stem}.json", "#{stem}.log"]
   end
 
-  def runner_receipt(run, exit_code: 0, **fields)
+  def runner_receipt(run, fields = {})
     receipt, log = runner_files(run)
     File.open(log, 'wb', 0o600) { |file| file.write("check output\x00\xFF".b) }
     write_json(receipt, {
       'schemaVersion' => 1, 'task' => TASK, 'intakeSha256' => Digest::SHA256.file(@intake).hexdigest,
       'planSha256' => @plan_digest, 'criterion' => 'report-output', 'run' => run, 'revision' => REVISION,
-      'command' => 'printf check', 'exitCode' => exit_code, 'logSha256' => Digest::SHA256.file(log).hexdigest
+      'command' => 'printf check', 'exitCode' => 0, 'logSha256' => Digest::SHA256.file(log).hexdigest
     }.merge(fields))
     receipt
   end
@@ -209,10 +209,10 @@ class VerificationEvidenceTest
         'wrong-exit-code' => { 'exitCode' => 0.0 },
         'wrong-log-sha' => { 'logSha256' => 'd' * 64 }
       }.each do |run, fields|
-        runner_receipt(run, **fields)
+        runner_receipt(run, fields)
         reject_run(run, runner_results(run))
       end
-      runner_receipt('failed-command', exit_code: 7)
+      runner_receipt('failed-command', 'exitCode' => 7)
       reject_run('failed-as-pass', runner_results('failed-command'))
       data = runner_results('failed-command', state: 'blocked', behavior: 'fail')
       assert(record('failure-recorded', data) == counts(behavior: [1, 1, 1], scope: [1, 0, 0], state: 'blocked'),
