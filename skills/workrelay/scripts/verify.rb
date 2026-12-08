@@ -12,6 +12,9 @@ module WorkRelayVerify
   KINDS = %w[behavior scope].freeze
   STATUSES = %w[pass fail unverified].freeze
   STATES = %w[running interrupted needs_input blocked completed].freeze
+  OBSERVATION_SOURCES = %w[command browser git human agent runner].freeze
+  OBSERVATION_KEYS = %w[id status reason evidence source evidenceRun].freeze
+  RUNNER_KEYS = %w[schemaVersion task intakeSha256 planSha256 criterion run revision command exitCode logSha256].freeze
   INTAKE_KEYS = %w[skillVersion profile task source workspace recordsDir roles verification
                    destination suggestedDestination publicationAuthority].freeze
   CRITERION_KEYS = %w[id kind required method outcome].freeze
@@ -64,7 +67,7 @@ module WorkRelayVerify
     stat.file? && stat.uid == Process.euid && (stat.mode & 0o777) == 0o600
   end
 
-  def read_private(path, label, limit: INPUT_LIMIT)
+  def open_private(path, label)
     original = File.lstat(path)
     raise InvalidInput, "#{label} must be a user-owned regular file with mode 0600." unless private_file?(original)
 
@@ -74,10 +77,14 @@ module WorkRelayVerify
         raise InvalidInput, "#{label} changed while opening it."
       end
 
-      WorkRelayIntake.bounded_utf8(io, limit, label)
+      yield io
     end
   rescue SystemCallError, IOError
     raise InvalidInput, "Cannot read #{label.downcase} as a private regular file."
+  end
+
+  def read_private(path, label, limit: INPUT_LIMIT)
+    open_private(path, label) { |io| WorkRelayIntake.bounded_utf8(io, limit, label) }
   end
 
   def owned_directory!(path)
@@ -173,7 +180,7 @@ module WorkRelayVerify
 
     ids = {}
     value.each do |item|
-      check = WorkRelayIntake.object(item, CRITERION_KEYS, 'Criterion')
+      check = WorkRelayIntake.object(item, CRITERION_KEYS, 'Criterion', ['runnerCommand'])
       id = WorkRelayIntake.slug(check['id'], 'Criterion id')
       raise InvalidInput, 'Criterion ids must be unique.' if ids[id]
 
@@ -185,6 +192,12 @@ module WorkRelayVerify
         raise InvalidInput, 'Scope criteria must be required.'
       end
       %w[method outcome].each { |key| WorkRelayIntake.descriptive_text(check[key], 'Criterion method or outcome') }
+      if check.key?('runnerCommand')
+        command = check['runnerCommand']
+        unless command.is_a?(String) && !command.strip.empty? && !command.match?(/[[:cntrl:]&&[^\t]]/)
+          raise InvalidInput, 'Runner command must be nonempty single-line text.'
+        end
+      end
     end
     unless value.any? { |check| check['kind'] == 'scope' }
       raise InvalidInput, 'At least one required scope criterion is needed.'
@@ -256,7 +269,42 @@ module WorkRelayVerify
     end
   end
 
-  def checked_outcomes(criteria, values)
+  def runner_receipt_sha(intake, plan_sha, revision, criterion, observation)
+    run = WorkRelayIntake.slug(observation['evidenceRun'], 'Runner evidence run')
+    id = criterion.fetch('id')
+    stem = File.join(intake.records, "#{intake.task}.#{run}.#{id}.runner")
+    raw = read_private("#{stem}.json", 'Runner evidence receipt')
+    receipt = WorkRelayIntake.object(json(raw, 'Runner evidence receipt'), RUNNER_KEYS, 'Runner evidence receipt')
+    unless receipt['schemaVersion'].eql?(1) &&
+           receipt.values_at('task', 'intakeSha256', 'planSha256', 'criterion', 'run', 'revision', 'command') ==
+           [intake.task, intake.sha256, plan_sha, id, run, revision, criterion.fetch('runnerCommand')]
+      raise InvalidInput, 'Runner evidence does not match this task, plan, criterion, command or revision.'
+    end
+
+    exit_code = receipt['exitCode']
+    unless exit_code.is_a?(Integer) && exit_code.between?(0, 255) &&
+           observation['status'] == (exit_code.zero? ? 'pass' : 'fail')
+      raise InvalidInput, 'Runner evidence exit status does not match the check result.'
+    end
+
+    log_sha = receipt['logSha256']
+    unless log_sha.is_a?(String) && SHA256.match?(log_sha)
+      raise InvalidInput, 'Runner evidence log digest is invalid.'
+    end
+    digest = Digest::SHA256.new
+    open_private("#{stem}.log", 'Runner evidence log') do |io|
+      io.binmode
+      buffer = String.new
+      digest.update(buffer) while io.read(65_536, buffer)
+    end
+    unless log_sha == digest.hexdigest
+      raise InvalidInput, 'Runner evidence log differs from the receipt.'
+    end
+
+    Digest::SHA256.hexdigest(raw)
+  end
+
+  def checked_outcomes(criteria, values, intake:, plan_sha:, revision:)
     raise InvalidInput, 'Checks must be an array covering every criterion.' unless values.is_a?(Array)
 
     known = criteria.each_with_object({}) { |check, map| map[check.fetch('id')] = check }
@@ -267,13 +315,29 @@ module WorkRelayVerify
       end
 
       detail = item['status'] == 'unverified' ? 'reason' : 'evidence'
-      WorkRelayIntake.object(item, ['id', 'status', detail], 'Observation')
+      WorkRelayIntake.object(item, ['id', 'status', detail], 'Observation', %w[source evidenceRun])
       id = item['id']
       unless known.key?(id) && !observed.key?(id)
         raise InvalidInput, 'Observation ids must match frozen criteria without duplicates.'
       end
 
       private_text(item[detail], 'Observation evidence or reason')
+      source = item['source']
+      if item.key?('source') && !OBSERVATION_SOURCES.include?(source)
+        raise InvalidInput, 'Observation source is invalid.'
+      end
+      criterion = known.fetch(id)
+      if source == 'runner'
+        unless criterion.key?('runnerCommand') && item['status'] != 'unverified'
+          raise InvalidInput, 'Runner evidence requires a frozen runner command and an observed result.'
+        end
+
+        item = item.merge('runnerReceiptSha256' => runner_receipt_sha(intake, plan_sha, revision, criterion, item))
+      elsif item.key?('evidenceRun')
+        raise InvalidInput, 'Only a runner observation can reference a runner evidence run.'
+      elsif criterion.key?('runnerCommand') && item['status'] == 'pass'
+        raise InvalidInput, 'A check with a frozen runner command can pass only with matching runner evidence.'
+      end
       observed[id] = item
     end
     if observed.size != known.size
@@ -303,8 +367,8 @@ module WorkRelayVerify
     unless observations.is_a?(Array) && observations.all? { |row| row.is_a?(Hash) }
       raise InvalidInput, 'Verification run has invalid observations.'
     end
-    input_checks = observations.map { |row| row.slice('id', 'status', 'reason', 'evidence') }
-    checks = checked_outcomes(criteria, input_checks)
+    input_checks = observations.map { |row| row.slice(*OBSERVATION_KEYS) }
+    checks = checked_outcomes(criteria, input_checks, intake: intake, plan_sha: plan_sha, revision: result['revision'])
     unless checks == observations && checks.none? { |row| row['required'] && row['status'] != 'pass' }
       raise InvalidInput, 'Completed verification run does not match the original criteria or a required check did not pass.'
     end
@@ -330,7 +394,7 @@ module WorkRelayVerify
     raise InvalidInput, 'Unknown verification state.' unless STATES.include?(state)
 
     private_text(result['nextAction'], 'Next action', allow_blank: state == 'completed')
-    checks = checked_outcomes(criteria, result['checks'])
+    checks = checked_outcomes(criteria, result['checks'], intake: intake, plan_sha: plan_sha, revision: revision)
     if state == 'completed' && checks.any? { |check| check['required'] && check['status'] != 'pass' }
       raise InvalidInput, 'Verification cannot be completed while a required check failed or is unverified.'
     end

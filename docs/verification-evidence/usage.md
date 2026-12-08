@@ -25,6 +25,37 @@ ruby "$SKILL_DIR/scripts/verify.rb" plan --intake "$RECORDS_DIR/$TASK.intake.jso
 
 `plan` creates `$TASK.verification-plan.json` next to the intake receipt in `recordsDir`. Its JSON output includes `planSha256`, the SHA-256 of the plan file bytes, and the plan criteria. Keep the plan private and do not leak stdout into a public log. Every profile verification item is also added as a required behavior criterion beginning with `profile-1`. The command refuses to overwrite a conflicting plan.
 
+### Optional proof from the existing validation runner
+
+The default Codex or Claude Code path does not require a separate runner. A person may record an actually observed manual criterion as manual evidence. Do not describe a written claim as a test run, and do not use a successful command exit alone to claim that an unobserved behavior passed.
+
+For an existing configured worktree runner, add an optional `runnerCommand` to one criterion **before** freezing the plan. It must exactly match a validation command already configured for that repository. For example:
+
+```json
+{
+  "id": "unit-tests",
+  "kind": "behavior",
+  "required": true,
+  "method": "Run the repository's configured unit-test command.",
+  "outcome": "The configured unit-test command exits successfully.",
+  "runnerCommand": "pnpm test"
+}
+```
+
+After `plan` freezes this criterion, run that configured command through the existing runner:
+
+```sh
+RUNNER_DIR="/path/to/the-existing-orchestrator/orchestration"
+"$RUNNER_DIR/validate-session.sh" \
+  --intake "$RECORDS_DIR/$TASK.intake.json" \
+  --criterion unit-tests --evidence-run "validation-1" \
+  "$REPO_ID" "$TASK"
+```
+
+Use the task's bound worktree and its configured repository ID. This proof is opt-in; it adds neither an agent nor a runtime. A dry run, unconfigured command, or changed/dirty bound checkout cannot be accepted as proof. Save the runner-created private receipt and output alongside the intake; do not edit or reconstruct them. A matching result entry includes a brief evidence description and references the capture: `{"id":"unit-tests","status":"pass","evidence":"Configured unit-test command completed with exit code 0; see linked private capture.","source":"runner","evidenceRun":"validation-1"}`. Record `fail` for a captured failed execution, or `unverified` with a reason when no acceptable capture exists.
+
+Verification and PR handoff re-read the private receipt and output and check the task, frozen plan, criterion, evidence-run ID, checkout revision, command, exit status, and output digest. The short `evidence` field summarizes the capture; it does not substitute for the linked private receipt. This binds the report to those local files; it is **not** cryptographic proof against the same local user or a hostile machine. Keep both files private; never publish raw output or local paths.
+
 <a id="관찰-결과-기록"></a>
 
 ## Record observations
@@ -38,10 +69,10 @@ ruby "$SKILL_DIR/scripts/verify.rb" plan --intake "$RECORDS_DIR/$TASK.intake.jso
   "state": "blocked",
   "nextAction": "Review the out-of-scope change and decide how to address it.",
   "checks": [
-    { "id": "profile-1", "status": "pass", "evidence": "Opened all three links with a keyboard at the target mobile viewport." },
-    { "id": "original-retained", "status": "pass", "evidence": "Compared the original file bytes before and after review; they were identical." },
+    { "id": "profile-1", "status": "pass", "source": "human", "evidence": "Opened all three links with a keyboard at the target mobile viewport." },
+    { "id": "original-retained", "status": "pass", "source": "git", "evidence": "Compared the original file bytes before and after review; they were identical." },
     { "id": "findings-grounded", "status": "unverified", "reason": "The final findings have not yet been checked against the source paragraphs." },
-    { "id": "scope-no-extra-change", "status": "fail", "evidence": "The diff contains one temporary file that was not requested." }
+    { "id": "scope-no-extra-change", "status": "fail", "source": "git", "evidence": "The diff contains one temporary file that was not requested." }
   ]
 }
 ```
@@ -62,9 +93,9 @@ The command creates `$TASK.review-1.verification.json`; it does not overwrite it
 
 - Do not put request text, file paths, raw logs, personal information, tokens, or secrets in evidence fields. Review and shorten any shareable evidence before copying a public summary into a PR. Do not attach raw records to a PR.
 - Verification helper `0.2.0` can read an intake from skill `0.1.0` that predates the schema field. New receipts include `receiptSchemaVersion: 1`; unknown formats are rejected. The private record distinguishes the intake skill version from the verification-helper version. These version fields are not Git release tags.
-- The plan is linked to the intake snapshot; results are linked to the plan hash and revision. Plan and result files are write-once.
+- The plan is linked to the intake snapshot; results are linked to the plan hash and revision. Plan and result files are write-once. Runner evidence, when used, is additionally bound to private local receipt/output digests. A `source` label alone is not execution evidence.
 - A successful exit code means the record was saved, not that checks passed. A blocked result can also be saved successfully. Before moving on, independently confirm the saved state is `completed` and its detailed record revision equals the version you intend to submit.
-- Records preserve the operator's observations only. They do not run tests, browse, build, or query GitHub. Do not infer `running` from a process still being alive or from a condition that might still hold.
+- Records preserve operator observations. The verification helper does not run tests, browse, build, or query GitHub; the separate optional validation runner executes only its configured commands. Do not infer `running` from a process still being alive or from a condition that might still hold.
 - Before reporting completion, compare every required behavior and scope criterion with its evidence. A failed desired behavior and an out-of-scope change are separate criteria. Do not mark `completed` if any required criterion failed or remains unverified.
 
 [Intake and profile setup](../portable-intake/usage.md) · [Portable PR workflow design](../pr-workflow/design.md)

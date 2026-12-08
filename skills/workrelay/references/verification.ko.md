@@ -13,3 +13,19 @@
 - `checks`: 각 기준 ID를 정확히 한 번씩 기록한다. 통과 또는 실패는 `{"id":"…","status":"pass 또는 fail","evidence":"재현 방법과 실제 관찰 결과"}` 형식이다. 확인하지 못했다면 `{"id":"…","status":"unverified","reason":"확인하지 못한 이유"}` 형식이다.
 
 새 관찰은 **같은 작업 ID와 새 실행 ID**로 기록한다. 계획과 상세 결과는 접수 영수증 옆의 비공개 로컬 파일이며 기존 파일을 덮어쓰지 않는다. 원본 로그·개인정보·자격 증명을 PR에 복사하지 않는다. `record`의 표준 출력에는 고정된 상태와 동작·범위 및 상태별 건수만 포함된다. `completed`라도 PR 인계·게시 권한·머지 승인을 뜻하지 않는다.
+
+## 근거 출처와 선택형 실행 증명
+
+계획을 고정하기 전에 기준에 선택 필드 `runnerCommand`를 선언할 수 있다. 이 명령은 기존 저장소 실행기에 설정된 검증 명령 하나와 정확히 일치해야 한다. 확인 결과의 `source`에는 실제 관찰에 맞춰 `human`, `browser`, `git`, `command`, `agent` 중 하나를 표시할 수 있다. 출처 레이블은 보고 방식이지 명령이 실행되었다는 증명은 아니다.
+
+설정된 명령 증명이 필요한 기준은 접수 영수증·기준 ID·새 실행 증명 ID를 기존 실행기에 전달한다. 해당 작업에 이미 연결된 깨끗한 worktree만 사용한다. dry-run이나 변경된/작업 중인 체크아웃은 증거를 만들 수 없다. 예:
+
+```sh
+RUNNER_DIR="/path/to/the-existing-orchestrator/orchestration"
+"$RUNNER_DIR/validate-session.sh" \
+  --intake "$RECORDS_DIR/$TASK.intake.json" \
+  --criterion unit-tests --evidence-run "validation-1" \
+  "$REPO_ID" "$TASK"
+```
+
+같은 기준의 `results.json` 항목에는 짧은 근거 요약과 캡처 참조를 함께 둔다: `{"id":"unit-tests","status":"pass","evidence":"설정된 단위 테스트 명령이 종료 코드 0으로 끝났다. 연결된 비공개 캡처 참조.","source":"runner","evidenceRun":"validation-1"}`. 요약은 연결된 영수증을 대신하지 않으며, 단독으로 실행 증거라고 제시하거나 영수증·출력을 편집하지 않는다. 캡처한 비정상 종료에는 `fail`, 허용되는 캡처가 없으면 이유와 함께 `unverified`를 사용한다. 검증 및 PR 인계는 비공개 파일을 다시 읽어 작업·고정 계획·기준·실행 ID·revision·명령·종료 상태·해시가 연결됐는지 확인한다. 로컬 파일의 변경·불일치는 탐지하지만 소유자나 호스트에 대한 암호학적 실행 증명은 아니다. 영수증과 출력은 비공개로 보관한다.

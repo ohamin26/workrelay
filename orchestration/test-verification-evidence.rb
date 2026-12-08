@@ -151,6 +151,100 @@ class VerificationEvidenceTest
                                     'scope' => %w[pass fail unverified].zip(scope).to_h } }
   end
 
+  def runner_files(run)
+    stem = File.join(@records, "#{TASK}.#{run}.report-output.runner")
+    ["#{stem}.json", "#{stem}.log"]
+  end
+
+  def runner_receipt(run, exit_code: 0, **fields)
+    receipt, log = runner_files(run)
+    File.open(log, 'wb', 0o600) { |file| file.write("check output\x00\xFF".b) }
+    write_json(receipt, {
+      'schemaVersion' => 1, 'task' => TASK, 'intakeSha256' => Digest::SHA256.file(@intake).hexdigest,
+      'planSha256' => @plan_digest, 'criterion' => 'report-output', 'run' => run, 'revision' => REVISION,
+      'command' => 'printf check', 'exitCode' => exit_code, 'logSha256' => Digest::SHA256.file(log).hexdigest
+    }.merge(fields))
+    receipt
+  end
+
+  def runner_results(run, state: 'completed', behavior: 'pass')
+    data = results(state: state, behavior: behavior)
+    data['checks'][1].merge!('source' => 'runner', 'evidenceRun' => run)
+    data
+  end
+
+  def completed_status(run)
+    script = File.join(@skill, 'scripts', 'verify.rb')
+    code = 'WorkRelayVerify.completed_run(WorkRelayVerify.intake_snapshot(ARGV.fetch(0)), ARGV.fetch(1))'
+    Open3.capture3(@env, RbConfig.ruby, '-r', script, '-e', code, @intake, run, chdir: @cwd).last
+  end
+
+  def run_runner
+    test('runner command freezes the exact command against the existing intake') do
+      runner_criterion = criteria.first.merge('runnerCommand' => 'printf check')
+      write_json(@criteria, [runner_criterion] + criteria.drop(1))
+      plan = success(*plan_args)
+      @plan_digest = plan.fetch('planSha256')
+      assert(plan.fetch('criteria')[1] == runner_criterion, 'runner command was not frozen')
+    end
+
+    test('manual observations cannot complete a check that requires runner evidence') do
+      reject_run('manual-completion', results)
+      reject_run('missing-runner', runner_results('missing'))
+      manual_reference = runner_results('missing', state: 'blocked', behavior: 'fail')
+      manual_reference['checks'][1]['source'] = 'human'
+      reject_run('manual-with-runner-reference', manual_reference)
+      blocked = results(state: 'blocked', behavior: 'unverified')
+      assert(record('runner-unverified', blocked).fetch('state') == 'blocked', 'missing evidence could not be recorded')
+    end
+
+    test('runner evidence must match intake, plan, criterion, revision, command, and status') do
+      {
+        'wrong-task' => { 'task' => 'other-task' },
+        'wrong-intake' => { 'intakeSha256' => 'd' * 64 },
+        'wrong-plan' => { 'planSha256' => 'd' * 64 },
+        'wrong-criterion' => { 'criterion' => 'extra-review' },
+        'wrong-revision' => { 'revision' => 'b' * 40 },
+        'wrong-command' => { 'command' => 'printf other' },
+        'wrong-exit-code' => { 'exitCode' => 0.0 },
+        'wrong-log-sha' => { 'logSha256' => 'd' * 64 }
+      }.each do |run, fields|
+        runner_receipt(run, **fields)
+        reject_run(run, runner_results(run))
+      end
+      runner_receipt('failed-command', exit_code: 7)
+      reject_run('failed-as-pass', runner_results('failed-command'))
+      data = runner_results('failed-command', state: 'blocked', behavior: 'fail')
+      assert(record('failure-recorded', data) == counts(behavior: [1, 1, 1], scope: [1, 0, 0], state: 'blocked'),
+             'a failed command could not be recorded as a failure')
+    end
+
+    test('structured sources coexist with runner evidence and remain private') do
+      receipt = runner_receipt('runner-success')
+      data = runner_results('runner-success')
+      data['checks'][0]['source'] = 'browser'
+      data['checks'][2]['source'] = 'human'
+      denied = data.merge('checks' => data['checks'].map do |row|
+        row['source'] == 'runner' ? row.merge('runnerReceiptSha256' => 'd' * 64) : row
+      end)
+      reject_run('supplied-receipt-digest', denied)
+      assert(record('runner-verified', data) == counts(behavior: [2, 0, 1], scope: [1, 0, 0], state: 'completed'),
+             'private sources appeared in public output or changed counts')
+      run = JSON.parse(File.binread(run_file('runner-verified')))
+      assert(run['checks'][1]['runnerReceiptSha256'] == Digest::SHA256.file(receipt).hexdigest,
+             'receipt digest was not pinned at record time')
+      assert(completed_status('runner-verified').success?, 'completed run did not revalidate valid runner evidence')
+
+      original = File.binread(receipt)
+      File.binwrite(receipt, original + "\n")
+      assert(!completed_status('runner-verified').success?, 'changed receipt was accepted after record')
+      File.binwrite(receipt, original)
+      _receipt, log = runner_files('runner-success')
+      File.open(log, 'ab') { |file| file.write('changed output') }
+      assert(!completed_status('runner-verified').success?, 'changed log was accepted after record')
+    end
+  end
+
   def run
     test('plan pins the exact frozen bytes from a genuine 0.1.0 intake') do
       plan_summary = success(*plan_args)
@@ -331,4 +425,8 @@ end
 
 Dir.mktmpdir('workrelay-verification-tests-') do |directory|
   VerificationEvidenceTest.new(File.realpath(directory)).run
+end
+
+Dir.mktmpdir('workrelay-runner-verification-tests-') do |directory|
+  VerificationEvidenceTest.new(File.realpath(directory)).run_runner
 end
