@@ -33,6 +33,8 @@ ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADA
 
 `--skill` also accepts `principle-prove-it-works`. For a pstack-assisted registered session, combine `--session "$SESSION_METADATA"` with the same explicit `--method pstack --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd` options. Do not trust a path from the intake text. The command confirms the binding; it does not start or dispatch the implementer.
 
+For binding and legacy recovery details—including the distinction between an unsealed existing route and no route record—see the [execution reference](../../skills/workrelay/references/execution.md). The standalone legacy session runner is not a WorkRelay handoff.
+
 ## Selecting pstack
 
 The current adapter checks the Codex pstack port's [plugin manifest](https://github.com/michael-denyer/pstack-claude/blob/main/.codex-plugin/plugin.json) and the selected `skills/<name>/SKILL.md`. It does not search for a same-named Unix executable or install a package. It records the plugin version and the selected document's hash; this is **not** signature verification of the installation's provenance. If the explicit installation path or selected skill is missing, the route fails closed instead of falling back to another method.

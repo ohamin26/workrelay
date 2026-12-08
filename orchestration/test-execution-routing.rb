@@ -90,6 +90,18 @@ class ExecutionRoutingTest
     File.join(@records, "#{task}.execution.json")
   end
 
+  def binding_sha(path)
+    script = File.join(@skill, 'scripts', 'lib', 'execution_binding.rb')
+    code = 'puts WorkRelayBinding.validated_sha(WorkRelayVerify.intake_snapshot(ARGV.fetch(0)))'
+    Open3.capture3(@env, RbConfig.ruby, '-r', script, '-e', code, path, chdir: @inbox)
+  end
+
+  def assert_binding_sha(path, task)
+    out, err, status = binding_sha(path)
+    assert(status.success?, "Execution binding unavailable: #{err}")
+    assert(out.chomp == Digest::SHA256.file(execution(task)).hexdigest, 'Wrong execution binding digest')
+  end
+
   def pstack
     ['--pstack-root', @plugin, '--skill', 'tdd']
   end
@@ -190,8 +202,54 @@ class ExecutionRoutingTest
       record = execution('native-idempotent')
       before = File.stat(record)
       assert((before.mode & 0o777) == 0o600, 'Execution binding is not private')
-      assert(route(path) == first && File.stat(record).ino == before.ino,
+      seal = File.join(@records, 'native-idempotent.execution-seal.json')
+      seal_before = File.stat(seal)
+      assert((seal_before.mode & 0o777) == 0o600, 'Execution selection seal is not private')
+      assert(route(path) == first && File.stat(record).ino == before.ino && File.stat(seal).ino == seal_before.ino,
              'Retry changed or replaced the binding')
+    end
+
+    test('a legacy binding must be explicitly routed before it can authorize completion') do
+      path = intake('legacy-execution-binding')
+      script = File.join(@skill, 'scripts', 'route.rb')
+      code = 'puts JSON.generate(WorkRelayRoute.binding({}, WorkRelayVerify.intake_snapshot(ARGV.fetch(0))))'
+      output, err, status = Open3.capture3(@env, RbConfig.ruby, '-r', script, '-e', code, path, chdir: @inbox)
+      assert(status.success?, "Could not prepare legacy binding: #{err}")
+      record = execution('legacy-execution-binding')
+      File.open(record, 'wb', 0o600) { |f| f.write(output) }
+      previous = Dir.children(@records).sort
+      assert(!binding_sha(path).last.success?, 'A legacy record was silently adopted')
+      assert(Dir.children(@records).sort == previous, 'Read-only validation wrote records')
+      route(path)
+      assert_binding_sha(path, 'legacy-execution-binding')
+      assert(File.binread(record) == output, 'Explicit binding adoption changed legacy bytes')
+    end
+
+    test('strict validation preserves a deliberate method override') do
+      path = intake('sealed-override', method: 'pstack')
+      route(path, '--method', 'native')
+      assert_binding_sha(path, 'sealed-override')
+    end
+
+    test('a sealed binding cannot be reused with a different recorded method') do
+      path = intake('changed-sealed-method')
+      route(path, '--method', 'pstack', *pstack)
+      record = execution('changed-sealed-method')
+      selected = read_json(record)
+      write_json(record, selected.merge('method' => 'native', 'playbook' => nil))
+      assert(!binding_sha(path).last.success?, 'A different route replaced the frozen selection')
+      refuse(path)
+    end
+
+    test('read-only validation must find the original canonical workspace') do
+      workspace = File.join(@root, 'temporary original workspace')
+      Dir.mkdir(workspace)
+      path = intake('deleted-workspace', workspace: workspace)
+      route(path)
+      Dir.rmdir(workspace)
+      assert(!binding_sha(path).last.success?, 'Missing workspace was accepted')
+      File.symlink(@inbox, workspace)
+      assert(!binding_sha(path).last.success?, 'An alternate workspace was accepted')
     end
 
     test('profile-selected pstack resolves the exact skill and keeps the current agent as owner') do
@@ -235,6 +293,7 @@ class ExecutionRoutingTest
       begin
         File.binwrite(@playbook, original_skill + "\nNew instruction.\n")
         refuse(path, *pstack)
+        assert(!binding_sha(path).last.success?, 'Read-only validation accepted changed plugin content')
         assert(File.binread(binding) == original_binding, 'Changed plugin content overwrote binding')
       ensure
         File.binwrite(@playbook, original_skill)
@@ -272,6 +331,7 @@ class ExecutionRoutingTest
              'Route did not bind the original checked-out branch')
       assert(result.dig('session', 'promptPath') == @prompt &&
              result.dig('session', 'summaryPath') == @summary, 'Route did not reuse original artifacts')
+      assert_binding_sha(path, TASK)
       public_text = JSON.generate(result) + File.binread(execution(TASK))
       [REQUEST, LEGACY_PROMPT, LEGACY_SUMMARY].each do |raw|
         assert(!public_text.include?(raw), 'Private request, prompt or summary was copied')
@@ -299,6 +359,7 @@ class ExecutionRoutingTest
       git('-C', @checkout, 'switch', '-qc', 'feature/wrong')
       begin
         refuse(path, *pstack, '--session', @session, registered: true)
+        assert(!binding_sha(path).last.success?, 'Read-only validation accepted a different session branch')
       ensure
         git('-C', @checkout, 'switch', '-q', BRANCH)
       end
@@ -321,6 +382,7 @@ class ExecutionRoutingTest
       begin
         File.binwrite(@prompt, changed)
         refuse(path, *pstack, '--session', @session, registered: true)
+        assert(!binding_sha(path).last.success?, 'Read-only validation accepted changed registered prompt bytes')
         assert(File.binread(@prompt) == changed, 'Refused reuse changed the existing prompt')
         assert(File.binread(execution(TASK)) == binding, 'Refused reuse replaced the original route')
       ensure

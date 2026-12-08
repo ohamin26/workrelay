@@ -6,6 +6,14 @@
 
 Read `planSha256` and every criterion ID from the private output of `plan`. Profile verification items become required behavior criteria beginning with `profile-1`. For task-specific criteria, `kind` is `behavior` (the required outcome) or `scope` (what must remain unchanged). At least one scope criterion is required; every scope criterion is required.
 
+Before accepting completion, confirm the task's selected route remains bound; see [execution routing, including legacy recovery](execution.md). For read-only local status, pass an explicit run ID:
+
+```sh
+ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
+```
+
+Status launches no subprocesses and makes no changes or publication. It does not check the submission checkout, GitHub, or publication authority. `state.run=not_verified` means the selected record cannot support handoff; it is **not** the state originally recorded by the verification run. An `allowed` action is only advisory local eligibility, never authorization.
+
 The local JSON object passed to `record --results` contains:
 
 - `planSha256`: hash of the plan frozen for this intake.

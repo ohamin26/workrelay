@@ -1,7 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-require_relative 'verify'
+require_relative 'verify' unless defined?(WorkRelayVerify)
+require_relative 'lib/execution_binding'
 
 module WorkRelayRoute
   OPTIONS = %w[--intake --method --pstack-root --skill --session].freeze
@@ -99,7 +100,7 @@ module WorkRelayRoute
     raise InvalidInput, 'The recorded workspace is unavailable.'
   end
 
-  def binding(options, intake)
+  def binding(options, intake, local_only: false)
     method = WorkRelayIntake.implementation_method(options.fetch('--method', intake.implementation_method),
                                                    'Implementation method')
     if method == 'native' && (options.key?('--pstack-root') || options.key?('--skill'))
@@ -109,7 +110,7 @@ module WorkRelayRoute
     playbook = pstack_playbook(options) if method == 'pstack'
     if options.key?('--session')
       require_relative 'lib/registered_session'
-      session = WorkRelaySession.resolve(options.fetch('--session'), intake)
+      session = WorkRelaySession.resolve(options.fetch('--session'), intake, local_only: local_only)
     end
 
     { 'schemaVersion' => 1, 'status' => 'ready', 'task' => intake.task, 'intakeSha256' => intake.sha256,
@@ -131,25 +132,23 @@ module WorkRelayRoute
   def bind_once(intake, expected)
     name = "#{intake.task}.execution.json"
     path = File.join(intake.records, name)
-    # lstat, unlike exist?, recognizes dangling symlinks as conflicting records.
-    begin
+    raw = begin
       File.lstat(path)
-      return compare_existing(path, expected)
+      compare_existing(path, expected)
     rescue Errno::ENOENT
-      # The private writer below uses atomic create-only semantics.
-    end
-
-    data = JSON.pretty_generate(expected) + "\n"
-    begin
+      # A seal without its original execution record cannot be silently repaired.
+      begin
+        File.lstat(WorkRelayBinding.path(intake, 'execution-seal'))
+        raise RecordError, 'The sealed execution record is missing.'
+      rescue Errno::ENOENT
+        nil
+      end
+      data = JSON.pretty_generate(expected) + "\n"
       WorkRelayVerify.save_private(intake.records, name, data)
-    rescue RecordError
-      # A simultaneous equivalent binding can be reused; a conflicting or
-      # unreadable one must never be replaced.
-      raise unless File.exist?(path) || File.symlink?(path)
-
-      return compare_existing(path, expected)
+      data
     end
-    data
+    WorkRelayBinding.seal!(intake, raw)
+    raw
   end
 
   def run(args)
@@ -160,7 +159,7 @@ module WorkRelayRoute
 
     options = arguments(args)
     intake = WorkRelayVerify.intake_snapshot(options.fetch('--intake'))
-    print bind_once(intake, binding(options, intake))
+    print WorkRelayVerify.with_task_lock(intake) { bind_once(intake, binding(options, intake)) }
     0
   rescue InvalidInput => e
     warn "Error: #{e.message}"

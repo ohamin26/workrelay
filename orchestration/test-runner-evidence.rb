@@ -44,6 +44,7 @@ begin
       '--chat', '--record', stdin: 'Verify the checkout.')
   criteria = [{ id: 'current-sha', kind: 'scope', required: true, method: 'Inspect checkout',
                 outcome: 'The command prints the checkout revision.', runnerCommand: command }]
+  run(RbConfig.ruby, "#{skill}/scripts/route.rb", '--intake', intake)
   verify = [RbConfig.ruby, "#{skill}/scripts/verify.rb"]
   plan = JSON.parse(run(*verify, 'plan', '--intake', intake, '--criteria', write_json(tmp, 'criteria', criteria)))
   runner = [File.join(ROOT, 'bin/orchestrator'), 'validate-session', '--intake', intake, '--criterion', 'current-sha']

@@ -4,6 +4,14 @@
 
 `skills/workrelay/scripts/verify.rb`는 접수 기록에 검증 계획과 작업자가 관찰한 결과를 연결합니다. `plan`은 계획을 고정하고, `record`는 한 실행의 상태와 관찰을 추가합니다. **검사를 실행하거나 사실 여부를 독립 판정하지 않습니다.** 기록된 `completed`는 검증 보고서의 상태이지, PR 생성·승인·머지 완료를 뜻하지 않습니다. Git이 없는 작업 공간에서도 쓸 수 있습니다.
 
+완료로 인정하기 전에 바인딩된 경로를 확인합니다. 레거시 복구는 [실행 참조](../../skills/workrelay/references/execution.ko.md)를 참고하세요. 특정 실행의 로컬 상태를 확인하려면:
+
+```sh
+ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
+```
+
+status는 읽기 전용이며 하위 프로세스·기록 변경·게시를 하지 않습니다. 제출 체크아웃·GitHub·게시 권한은 확인하지 않습니다. `state.run=not_verified`는 선택한 기록이 PR 인계를 뒷받침할 수 없다는 뜻이지, 실행에 기록된 검증 상태가 아닙니다. `allowed`는 로컬 사전 조건만 뜻하며 권한 부여가 아닙니다.
+
 ## 준비
 
 - Ruby 표준 라이브러리와 WorkRelay 스킬 폴더가 필요합니다.

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'yaml'
-require_relative '../verify'
+require_relative '../verify' unless defined?(WorkRelayVerify)
 require_relative 'github_pull_request'
 
 # Resolve existing local workspace records; never prepare or start an agent.
@@ -13,7 +13,7 @@ module WorkRelaySession
 
   module_function
 
-  def resolve(file, intake)
+  def resolve(file, intake, local_only: false)
     metadata_path = input_path(File.expand_path(file), 'Session record', :file)
     raw = WorkRelayVerify.read_private(metadata_path, 'Session record')
     session = WorkRelayVerify.json(raw, 'Session record')
@@ -44,7 +44,8 @@ module WorkRelaySession
     unless intake.workspace['mode'] == 'worktree' && checkout == intake.workspace['path']
       raise InvalidInput, 'Registered worktree does not match the workspace in the intake.'
     end
-    verify_worktree(repo_path, checkout, branch)
+    verify_local_worktree(repo_path, checkout, branch)
+    verify_worktree(repo_path, checkout, branch) unless local_only
 
     prompt = contained_path(session['promptPath'], roots.fetch('promptsDir'), 'Registered prompt', :file)
     prompt_sha = verify_prompt(prompt, intake.source)
@@ -106,6 +107,49 @@ module WorkRelaySession
 
     repo_path = contained_path(File.expand_path(local_repo, root), root, 'Configured repo path', :directory, allow_root: true)
     [roots, repo_path]
+  end
+
+  def git_directory(path)
+    gitfile = File.join(path, '.git')
+    return File.realpath(gitfile) if File.lstat(gitfile).directory?
+
+    raw = git_metadata(gitfile)
+    pointer = /\Agitdir: (.+)\z/.match(raw)
+    raise InvalidInput, 'The linked checkout is missing its Git directory.' unless pointer
+
+    File.realpath(File.expand_path(pointer[1], path))
+  end
+
+  def git_metadata(path)
+    value = WorkRelayIntake.read_regular(path, 8192, 'Git worktree metadata').chomp
+    raise InvalidInput, 'Git worktree metadata is malformed.' if value.match?(/[[:cntrl:]]/)
+
+    value
+  end
+
+  def common_directory(git_dir)
+    path = File.join(git_dir, 'commondir')
+    begin
+      File.lstat(path)
+    rescue Errno::ENOENT
+      return git_dir
+    end
+    File.realpath(File.expand_path(git_metadata(path), git_dir))
+  end
+
+  # Status and verification must read only the existing checkout, not run
+  # Git, shell hooks, or any commands from the registered configuration.
+  def verify_local_worktree(repo, checkout, branch)
+    entry = File.join(checkout, '.git')
+    git_dir = git_directory(checkout)
+    common = common_directory(git_directory(repo))
+    unless checkout != repo && File.lstat(entry).file? &&
+           File.dirname(git_dir) == File.join(common, 'worktrees') &&
+           common_directory(git_dir) == common &&
+           File.realpath(File.expand_path(git_metadata(File.join(git_dir, 'gitdir')), git_dir)) == entry &&
+           git_metadata(File.join(git_dir, 'HEAD')) == "ref: refs/heads/#{branch}"
+      raise InvalidInput, 'The linked Git checkout, repo and branch do not match the registered session.'
+    end
   end
 
   def verify_worktree(repo, checkout, branch)

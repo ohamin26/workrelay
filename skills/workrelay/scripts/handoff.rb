@@ -97,35 +97,70 @@ module WorkRelayHandoff
     raise InvalidInput, 'Cannot read the explicitly reviewed PR body.'
   end
 
-  def handoff(options, intake, completed)
+  def validate_branch!(destination, head)
+    WorkRelayIntake.destination(destination.fetch('target'), head, 'Working branch')
+    raise InvalidInput, 'The working branch and PR base must differ.' if head == destination.fetch('base')
+  end
+
+  def local_prerequisites!(intake, completed, execution = nil)
     revision = completed.fetch('revision')
     unless SHA.match?(revision)
       raise InvalidInput, 'The completed verification run must name a GitHub commit (40 lowercase hex characters).'
     end
     raise InvalidInput, 'This intake has no explicitly selected destination.' unless intake.destination
+    if execution && execution['owner'] == 'registered-session'
+      validate_branch!(intake.destination, execution.fetch('session').fetch('branch'))
+    end
 
+    nil
+  end
+
+  # This gate is local-only; callers performing handoff or merge hold the task lock.
+  def local_requirements(options, intake)
+    execution = nil
+    completed = WorkRelayVerify.completed_run(intake, options.fetch('--run')) { |selected| execution = selected }
+    local_prerequisites!(intake, completed, execution)
     target, base = intake.destination.values_at('target', 'base')
     head = options.fetch('--branch')
-    WorkRelayIntake.destination(target, head, 'Working branch')
-    raise InvalidInput, 'The working branch and PR base must differ.' if head == base
+    validate_branch!(intake.destination, head) unless execution['owner'] == 'registered-session'
 
     checkout = File.realpath(options.fetch('--checkout'))
     raise InvalidInput, 'A Git checkout directory is required.' unless File.directory?(checkout)
 
-    title, body = publication_content(options, intake.records)
+    if execution['owner'] == 'registered-session' && execution.fetch('session').values_at('worktreePath', 'branch') != [checkout, head]
+      raise InvalidInput, 'Use the worktree and branch from the selected registered execution session.'
+    end
+
     pin = { 'schemaVersion' => 1, 'task' => intake.task, 'intakeSha256' => intake.sha256,
             'target' => target, 'base' => base, 'branch' => head }
-    pin_name = "#{intake.task}.handoff-pin.json"
-    identity_name = "#{intake.task}.handoff-pr.json"
-    receipt_name = "#{intake.task}.#{completed.fetch('run')}.handoff.json"
+    [completed, checkout, pin]
+  end
+
+  def handoff(options, intake)
     with_task_lock(intake) do
+      completed, checkout, pin = local_requirements(options, intake)
+      target, base, head = pin.values_at('target', 'base', 'branch')
+      revision = completed.fetch('revision')
+      title, body = publication_content(options, intake.records)
+      pin_name = "#{intake.task}.handoff-pin.json"
+      identity_name = "#{intake.task}.handoff-pr.json"
+      receipt_name = "#{intake.task}.#{completed.fetch('run')}.handoff.json"
       ensure_record(intake.records, pin_name, pin, create: false)
+      # Routing and record writers honor the task lock, but external changes
+      # to the selected workspace, session or playbook do not.
+      revalidate_local = lambda do
+        current = WorkRelayVerify.intake_snapshot(options.fetch('--intake'))
+        unless current.sha256 == intake.sha256 && local_requirements(options, current) == [completed, checkout, pin]
+          raise RecordError, 'The intake, execution binding or verification changed during handoff. Inspect GitHub before retrying.'
+        end
+      end
       pin_task = -> { ensure_record(intake.records, pin_name, pin, create: true) }
       before_publish = lambda do
         if [identity_name, receipt_name].any? { |name| exists?(File.join(intake.records, name)) }
           raise RecordError, 'This task previously handed off a PR that could not be found. Inspect GitHub; no replacement was opened.'
         end
 
+        revalidate_local.call
         pin_task.call
       end
       remote = ResumePullRequest.new(target: target, base: base, head: head, local_head: revision, verified_head: revision,
@@ -148,6 +183,11 @@ module WorkRelayHandoff
              url.is_a?(String) && %r{\Ahttps://github\.com/#{Regexp.escape(target)}/pull/[1-9][0-9]*\z}i.match?(url)
         raise RecordError, 'Could not confirm the canonical open PR URL and verified commit.'
       end
+      begin
+        revalidate_local.call
+      rescue InvalidInput => e
+        raise RecordError, "#{e.message} Inspect GitHub before retrying; an open PR may already exist."
+      end
       pin_task.call
       ensure_record(intake.records, identity_name, pin.merge('prUrl' => url), create: true)
       summary = { 'status' => 'handed_off', 'target' => target, 'base' => base,
@@ -168,8 +208,7 @@ module WorkRelayHandoff
 
     options = arguments(args)
     intake = WorkRelayVerify.intake_snapshot(options.fetch('--intake'))
-    completed = WorkRelayVerify.completed_run(intake, options.fetch('--run'))
-    handoff(options, intake, completed)
+    handoff(options, intake)
   rescue InvalidInput => e
     warn "Error: #{e.message}"
     64

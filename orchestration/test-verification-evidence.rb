@@ -179,7 +179,13 @@ class VerificationEvidenceTest
     Open3.capture3(@env, RbConfig.ruby, '-r', script, '-e', code, @intake, run, chdir: @cwd).last
   end
 
+  def execution_file
+    File.join(@records, "#{TASK}.execution.json")
+  end
+
   def run_runner
+    success('route.rb', '--intake', @intake)
+
     test('runner command freezes the exact command against the existing intake') do
       runner_criterion = criteria.first.merge('runnerCommand' => 'printf check')
       write_json(@criteria, [runner_criterion] + criteria.drop(1))
@@ -300,9 +306,51 @@ class VerificationEvidenceTest
       end
     end
 
+    test('completion requires an explicit route but unfinished observations do not') do
+      reject_run('before-routing', results)
+      assert(!File.exist?(run_file('before-routing')), 'completion without binding wrote a run')
+      assert(!File.exist?(execution_file), 'verification selected an execution route implicitly')
+      record('unfinished-unbound', results(state: 'interrupted', scope: 'unverified'))
+      saved = JSON.parse(File.binread(run_file('unfinished-unbound')))
+      assert(!saved.key?('executionSha256'), 'unbound progress pretended to pin execution')
+      success('route.rb', '--intake', @intake)
+    end
+
     test('optional missing evidence does not prevent verification completion') do
       assert(record('accepted', results) == counts(behavior: [2, 0, 1], scope: [1, 0, 0], state: 'completed'),
              'all required criteria pass but completion summary is incorrect')
+    end
+
+    test('the verifier generates and rechecks its execution pin rather than accepting one from results') do
+      pin = Digest::SHA256.file(execution_file).hexdigest
+      path = run_file('accepted')
+      raw = File.binread(path)
+      receipt = JSON.parse(raw)
+      assert(receipt.fetch('executionSha256') == pin, 'the run did not pin the exact route bytes')
+      assert(completed_status('accepted').success?, 'valid binding did not revalidate')
+      reject_run('injected-pin', results.merge('executionSha256' => pin))
+      invalid = [receipt.reject { |key, _| key == 'executionSha256' },
+                 receipt.merge('executionSha256' => 'f' * 64)]
+      begin
+        invalid.each do |candidate|
+          write_json(path, candidate)
+          assert(!completed_status('accepted').success?, 'legacy or different run execution pin was accepted')
+        end
+      ensure
+        File.binwrite(path, raw)
+      end
+    end
+
+    test('changing the saved execution record blocks new completions and makes prior runs unusable') do
+      raw = File.binread(execution_file)
+      begin
+        File.binwrite(execution_file, raw + "\n")
+        reject_run('changed-execution', results)
+        assert(!File.exist?(run_file('changed-execution')), 'verification wrote despite a changed binding')
+        assert(!completed_status('accepted').success?, 'completed run used changed route bytes')
+      ensure
+        File.binwrite(execution_file, raw)
+      end
     end
 
     test('completed is refused when any required behavior or scope check fails or is unverified') do
