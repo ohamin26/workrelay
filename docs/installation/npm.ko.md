@@ -2,12 +2,12 @@
 
 [English](npm.md) | [한국어](npm.ko.md)
 
-공식 [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.3)의 현재 버전은 `1.0.3`입니다. 준비물은 Node.js 22 이상(npx 포함)과 Ruby입니다. WorkRelay는 Codex와 Claude Code에 같은 스킬을 설치하며 호스트 앱을 설치하거나 대신 로그인하지 않습니다.
+WorkRelay `2.0.0`을 설치하려면 아래 버전 명령을 사용하세요. 준비물은 Node.js 22 이상(npx 포함)과 Ruby입니다. WorkRelay는 Codex와 Claude Code에 같은 스킬을 설치하며 호스트 앱을 설치하거나 대신 로그인하지 않습니다.
 
 ## 터미널에서 설치
 
 ```sh
-npx workrelay@1.0.3 init
+npx workrelay@2.0.0 init
 ```
 
 메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다**를 선택하세요. 메뉴를 건너뛸 때는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 사용합니다.
@@ -70,7 +70,7 @@ restore_previous() {
     echo "부분 설치 보존 위치: $FAILED" >&2
   fi
 }
-if ! npx --yes workrelay@1.0.3 init --agent codex; then
+if ! npx --yes workrelay@2.0.0 init --agent codex; then
   restore_previous || echo "기존 설치본이 보존된 $BACKUP 경로를 확인하세요." >&2
   exit 1
 fi
@@ -81,7 +81,9 @@ fi
 printf '새 스킬: %s\n백업: %s\n' "$TARGET" "$BACKUP"
 ```
 
-실제 설치하려는 버전으로 `1.0.3`을 바꾸세요. 같은 파일시스템에서 폴더를 옮기므로 되돌릴 수 있습니다. 새 버전을 확인했는데 문제가 있으면 새 설치 폴더를 다른 곳으로 옮긴 뒤 백업 폴더를 복원합니다. 새 대화에서 새 버전이 호출되고 기존 작업에 영향을 주지 않는지 확인하기 전까지 백업을 삭제하지 마세요. 이 절차는 설치기의 덮어쓰기 차단 정책을 유지합니다.
+설치하려는 정확한 버전을 패키지 명령에 사용하세요. 같은 파일시스템에서 폴더를 옮기므로 되돌릴 수 있습니다. 새 버전을 확인했는데 문제가 있으면 새 설치 폴더를 다른 곳으로 옮긴 뒤 백업 폴더를 복원합니다. 새 대화에서 새 버전이 호출되고 기존 작업에 영향을 주지 않는지 확인하기 전까지 백업을 삭제하지 마세요. 이 절차는 설치기의 덮어쓰기 차단 정책을 유지합니다.
+
+`0.5.0` 스킬로 시작한 작업을 업그레이드 후 재개할 때는 원래 접수·프로필·고정 계획을 보존하세요. 현행 스킬은 실행 경로를 명시적으로 바인딩합니다. 경로가 고정(sealed)되지 않은 기존 작업은 같은 `route.rb --intake ...` 명령과 옵션을 다시 실행해 검증·고정한 뒤 새 실행 ID로 검증 결과를 기록해야 합니다. 과거 완료 실행은 새 경로 바인딩 아래에서 유효하지 않습니다. 이전 실행을 현재 것으로 보이게 요청이나 계획을 고치지 마세요. [실행 경로 안내](../execution-routing/usage.ko.md) 및 [실행 참조](../../skills/workrelay/references/execution.ko.md)를 참고하세요.
 
 ## 유지보수자: 로컬 패키지 시험
 
@@ -101,7 +103,7 @@ npm run pack:workrelay -- --out-dir "$LAB"
 )
 ```
 
-`npm run test:workrelay-package`로 호스트 선택·재설치·충돌·첫 사용을 확인합니다. 패키징은 게시가 아닙니다. 유지보수자는 [릴리스 안내](../self-hosting/stable/release.ko.md)([English](../self-hosting/stable/release.md))를 따르세요.
+`npm run test:workrelay-package`로 호스트 선택·재설치·충돌·첫 사용을 확인합니다. 패키징은 게시가 아닙니다. 유지보수자는 [릴리스 안내](../self-hosting/rollout.ko.md)([English](../self-hosting/rollout.md))를 따르세요.
 
 ## 호환성
 

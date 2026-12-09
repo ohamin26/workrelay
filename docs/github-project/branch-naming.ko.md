@@ -16,16 +16,6 @@ WorkRelay에 기여할 때는 **`<변경 유형>/<짧은 설명>`**을 쓴다. �
 
 설명은 영문 소문자·숫자를 단일 하이픈으로 연결한다. 이슈 번호는 선택 사항이다. `feat/`, `codex/`, `worktree/`는 이 저장소의 새 개발 브랜치에 쓰지 않는다. **커밋과 PR 제목의 유형은 이 브랜치 규칙의 대상이 아니다.**
 
-## 직접 만들거나 실행기로 만들 때
+## 브랜치 만들기
 
-Git에서 직접 만들 때는 `git switch -c feature/resume-session`을 사용한다. [실행기 예제 설정](../../examples/orchestration.config.yml)은 `naming.branchTemplate: "{{typedTask}}"`를 사용한다.
-
-```sh
-# example-web은 설정에 등록한 저장소 ID다.
-orchestrator orchestrate example-web feature-resume-session main --no-attach
-orchestrator validate-session example-web feature-resume-session
-```
-
-같은 작업이 Git에서는 `feature/resume-session`, 세션·worktree·프롬프트에서는 `feature-resume-session`으로 식별된다. 새 규칙으로 작업을 시작할 때 지원하지 않는 유형은 거부한다. Git에서 직접 만든 브랜치는 이 저장소의 PR 검사에서 이름을 확인한다.
-
-다른 프로젝트의 기존 설정을 자동으로 변경하지 않는다. 기존 세션이 있다면 **원래 설정 파일과 브랜치 템플릿 그대로** 검증·정리를 마친 후 새 템플릿과 해당 cleanup 접두사 목록을 함께 적용한다. 기존 브랜치를 변경하거나 삭제할 필요는 없다.
+Git에서 직접 만들 때는 `git switch -c feature/resume-session`을 사용한다. 이 저장소의 PR 검사는 Git에서 직접 만든 브랜치 이름을 확인한다. 외부 실행기는 이 기여 규칙의 범위 밖이다. 기존 세션 호환성은 [보관된 실행기 안내](../standalone-runner/archive.ko.md)를 참고한다.

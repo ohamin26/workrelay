@@ -30,9 +30,12 @@ status는 잠금을 얻거나 명령을 실행하거나 GitHub를 조회하지 �
 
 설정된 명령 증명이 필요한 기준은 접수 영수증·기준 ID·새 실행 증명 ID를 기존 실행기에 전달한다. 해당 작업에 이미 연결된 깨끗한 worktree만 사용한다. dry-run이나 변경된/작업 중인 체크아웃은 증거를 만들 수 없다. 예:
 
+이 명령은 npm 설치기에 없는 [보존된 외부 실행기](https://github.com/ohamin26/workrelay/blob/v2.0.0/docs/standalone-runner/archive.ko.md)를 선택한 경우에만 사용합니다. 원래 등록된 세션과 그 설정 파일을 사용하세요.
+
 ```sh
-RUNNER_DIR="/path/to/the-existing-orchestrator/orchestration"
-"$RUNNER_DIR/validate-session.sh" \
+RUNNER="/absolute/path/to/the/archived-checkout/bin/orchestrator"
+export ORCHESTRATION_CONFIG="/absolute/path/to/your/existing/orchestration.config.yml"
+"$RUNNER" validate-session \
   --intake "$RECORDS_DIR/$TASK.intake.json" \
   --criterion unit-tests --evidence-run "validation-1" \
   "$REPO_ID" "$TASK"

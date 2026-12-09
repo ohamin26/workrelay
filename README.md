@@ -19,14 +19,14 @@ For a feature rather than a docs change, see the [mobile browser case (in Korean
 Install Node.js 22 or later (including `npx`) and Ruby. In a terminal, run:
 
 ```sh
-npx workrelay@1.0.3 init
+npx workrelay@latest init
 ```
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). The installer adds the skill to your user environment, so you do not repeat this for each project. You do not need to log in to npm or install GitHub CLI just to install WorkRelay.
 
-For unattended installation, use `npx workrelay@1.0.3 init --agent codex`, `--agent claude-code`, or `--agent both`.
+For unattended installation, use `npx workrelay@latest init --agent codex`, `--agent claude-code`, or `--agent both`. For a reproducible version pin after release, use `npx workrelay@2.0.0 init`.
 
-[Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay/v/1.0.3) · [GitHub release](https://github.com/ohamin26/workrelay/releases/tag/v1.0.3)
+[Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay) · [Latest GitHub release](https://github.com/ohamin26/workrelay/releases/latest)
 
 <a id="2-첫-작업-요청"></a>
 
@@ -46,7 +46,7 @@ $workrelay Review the installation instructions in this README. Do not change th
 /workrelay Review the installation instructions in this README. Do not change the original. Make each finding cite the paragraph it refers to. For now, only record the request; do not open a PR.
 ```
 
-Tell WorkRelay which project folder to use, where to keep private task records, and what observable result counts as complete. A review plan or a successful local check is not a PR or release.
+Tell WorkRelay which project folder to use, where to keep private task records, and what observable result counts as complete. The current skill works without tmux, OMX, or the archived standalone runner. A review plan or a successful local check is not a PR or release.
 
 ## 3. Request a PR handoff
 
@@ -58,7 +58,7 @@ Keep the original README unchanged and create a separate review report. Verify t
 
 Replace `OWNER/REPO` with your chosen repository. Opening a PR requires Git, an authenticated GitHub CLI (`gh`), and access to that repository. A PR handoff is not permission to merge or release.
 
-[Installation troubleshooting](docs/installation/quickstart.md) · [Set up a task profile](docs/portable-intake/usage.md) · [Use existing worktrees and logs](docs/execution-routing/usage.md) · [All documentation](docs/README.md)
+[Installation troubleshooting](docs/installation/quickstart.md) · [Set up a task profile](docs/portable-intake/usage.md) · [Optional existing-runner compatibility and upgrade](docs/standalone-runner/archive.md) · [All documentation](docs/README.md)
 
 ## Contribute
 

@@ -7,6 +7,8 @@
 
 > **Historical release record:** This guide records the original `v1.0.0` release and its exact commands, versions, SHAs, and results. These are not instructions or approval for a later release. Safety gates remain useful, but for a newer version use that version's release docs and explicitly approve the exact artifact.
 
+For current skill installation and optional existing-runner compatibility, use the [current npm install guide](../../installation/npm.md) and [archived standalone runner guide](../../standalone-runner/archive.md). The runner has since been separated; this page's runner-era steps are historical only.
+
 The historical [GitHub v1.0.0 release](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0) and [npm workrelay@1.0.0](https://www.npmjs.com/package/workrelay/v/1.0.0) were published. Check commit, integrity, and installation evidence in [issue #11](https://github.com/ohamin26/workrelay/issues/11).
 
 For normal usage see the [Codex and Claude Code quick start](../../../README.md#1-install). The manual install below is **release validation for the default Codex path**, not the normal installation command for both hosts.

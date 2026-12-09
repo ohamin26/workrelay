@@ -23,12 +23,11 @@ function markdown(dir) {
 const pairedPaths = [
   path.join(root, 'README.md'),
   path.join(root, 'README.ko.md'),
-  ...['docs', 'orchestration', 'packages/workrelay', 'skills/workrelay'].flatMap((dir) => markdown(path.join(root, dir))),
+  ...['docs', 'packages/workrelay', 'skills/workrelay'].flatMap((dir) => markdown(path.join(root, dir))),
 ];
 const checkedPaths = [
   ...pairedPaths,
   path.join(root, 'AGENTS.md'),
-  ...markdown(path.join(root, 'templates')),
 ];
 
 function display(file) {
@@ -155,6 +154,28 @@ test('repository links resolve to a local path and any Markdown fragment is pres
     }
   }
   assert.deepEqual(problems, []);
+});
+
+test('each README links to the matching language edition of the optional archive guide', () => {
+  for (const suffix of ['.md', '.ko.md']) {
+    const readme = path.join(root, 'README' + suffix);
+    const guide = path.join(root, 'docs', 'standalone-runner', 'archive' + suffix);
+    const links = readLines(readme).flatMap((line) => linkDestinations(line));
+    assert.ok(links.some((target) => resolveLocal(readme, target)?.file === guide), `${display(readme)}: missing archive guide link`);
+  }
+});
+
+test('both archive guide editions identify the pinned standalone runner', () => {
+  const repository = 'https://github.com/ohamin26/workrelay';
+  const history = [
+    repository + '/tree/standalone-runner-v0.1.0',
+    repository + '/commit/9e6631f90e9f2d15bdaf795be2c0362c1798d733',
+  ];
+  for (const suffix of ['.md', '.ko.md']) {
+    const guide = 'docs/standalone-runner/archive' + suffix;
+    const links = readLines(path.join(root, guide)).flatMap((line) => linkDestinations(line));
+    for (const url of history) assert.ok(links.includes(url), `${guide}: missing archived runner link ${url}`);
+  }
 });
 
 test('previously published Korean bookmarks still resolve on their original default paths', () => {

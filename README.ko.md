@@ -19,12 +19,12 @@ WorkRelay는 **Codex와 Claude Code**용 범용 스킬입니다. 채팅이나 �
 Node.js 22 이상(npx 포함)과 Ruby를 준비하고 **터미널**에서 실행하세요.
 
 ```sh
-npx workrelay@1.0.3 init
+npx workrelay@latest init
 ```
 
-**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 선택합니다. 설치는 사용자 환경에 이뤄지므로 프로젝트마다 반복할 필요가 없습니다. WorkRelay 설치만으로 npm 로그인이나 GitHub CLI가 필요하지 않습니다. 자동화 환경에서는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요.
+**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 선택합니다. 설치는 사용자 환경에 이뤄지므로 프로젝트마다 반복할 필요가 없습니다. WorkRelay 설치만으로 npm 로그인이나 GitHub CLI가 필요하지 않습니다. 자동화 환경에서는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요. 게시 이후 재현 가능한 버전 고정이 필요하면 `npx workrelay@2.0.0 init`을 사용하세요.
 
-[설치·문제 해결](docs/installation/quickstart.ko.md) · [설치와 베타 교체](docs/installation/npm.ko.md) · [npm 패키지](https://www.npmjs.com/package/workrelay/v/1.0.3) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/tag/v1.0.3)
+[설치·문제 해결](docs/installation/quickstart.ko.md) · [설치와 베타 교체](docs/installation/npm.ko.md) · [npm 패키지](https://www.npmjs.com/package/workrelay) · [최신 GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/latest)
 
 <a id="2-첫-작업-요청"></a>
 
@@ -42,7 +42,7 @@ $workrelay 이 README의 설치 안내를 검토해줘. 원본은 수정하지 �
 /workrelay 이 README의 설치 안내를 검토해줘. 원본은 수정하지 말고, 각 지적이 해당 문단을 근거로 들도록 해줘. 지금은 요청만 접수하고 PR은 열지 마.
 ```
 
-작업 폴더, 비공개 기록 위치, 완료로 볼 관찰 가능한 결과를 정하세요. 로컬 검증은 PR이나 릴리스가 아닙니다.
+작업 폴더, 비공개 기록 위치, 완료로 볼 관찰 가능한 결과를 정하세요. 현재 스킬은 tmux, OMX, 보관된 독립 실행기 없이 사용할 수 있습니다. 로컬 검증은 PR이나 릴리스가 아닙니다.
 
 ## 3. PR 인계 요청
 
@@ -54,7 +54,7 @@ $workrelay 이 README의 설치 안내를 검토해줘. 원본은 수정하지 �
 
 OWNER/REPO를 선택한 저장소로 바꾸세요. PR에는 Git, 인증된 GitHub CLI(`gh`), 저장소 접근 권한이 필요합니다. PR 인계는 머지나 릴리스 권한이 아닙니다.
 
-[작업 프로필](docs/portable-intake/usage.ko.md) · [기존 worktree와 로그](docs/execution-routing/usage.ko.md) · [전체 문서](docs/README.ko.md)
+[작업 프로필](docs/portable-intake/usage.ko.md) · [선택형 기존 실행기 호환성·업그레이드](docs/standalone-runner/archive.ko.md) · [전체 문서](docs/README.ko.md)
 
 ## 기여와 라이선스
 
