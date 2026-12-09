@@ -29,7 +29,17 @@ jobs:
         with:
           node-version: "22"
           package-manager-cache: false
-      - run: npm run test:docs
-      - run: npm run test:workrelay-package
-      - run: npm run test:orchestrator
-      - run: npm run test:orchestration-config
+      - name: Verify current WorkRelay without the standalone runner
+        run: npm test
+      - name: Check interoperability with the archived evidence producer
+        shell: bash
+        env:
+          RUNNER_COMMIT: 9e6631f90e9f2d15bdaf795be2c0362c1798d733
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/workrelay-standalone"
+          git init --quiet "$archive"
+          git -C "$archive" fetch --quiet --no-tags --depth=1 https://github.com/ohamin26/workrelay.git refs/tags/standalone-runner-v0.1.0
+          test "$(git -C "$archive" rev-parse 'FETCH_HEAD^{commit}')" = "$RUNNER_COMMIT"
+          git -C "$archive" checkout --quiet --detach "$RUNNER_COMMIT"
+          npm run test:runner-compat -- "$archive/bin/orchestrator"

@@ -11,7 +11,7 @@ require 'yaml'
 # Exercise the copied skill outside a Git checkout, with disposable Git
 # worktrees only when explicitly testing integration with a registered session.
 class ExecutionRoutingTest
-  ROOT = File.expand_path('..', __dir__)
+  ROOT = File.expand_path('../..', __dir__)
   REPO = 'example-web'
   TASK = 'feature-summary'
   BRANCH = 'feature/summary'
@@ -132,10 +132,9 @@ class ExecutionRoutingTest
     out
   end
 
-  # Use genuine Git registration, custom configured artifact roots, and the
-  # v1 metadata serializer used by start-session.sh (no tmux needed in CI).
+  # Use a genuine linked Git worktree and fixtures in the archived runner's
+  # v1 session format. No runner code, example config or tmux is needed.
   def make_session
-    require File.join(ROOT, 'orchestration', 'lib', 'session-registry')
     @legacy = File.join(@root, 'existing legacy workspace')
     @checkout = File.join(@legacy, 'isolated checkouts', REPO, TASK)
     repo = File.join(@legacy, REPO)
@@ -146,29 +145,30 @@ class ExecutionRoutingTest
     @summary = File.join(ldir, "#{AGENT}-#{TASK}.summary.md")
     @session = File.join(sdir, "#{AGENT}-#{TASK}.json")
     config = File.join(@legacy, 'orchestration.config.yml')
-    [pdir, ldir, sdir, File.dirname(@checkout), File.join(@legacy, 'docs'),
-     File.join(@legacy, 'orchestration')].each { |path| FileUtils.mkdir_p(path) }
+    [pdir, ldir, sdir, File.dirname(@checkout)].each { |path| FileUtils.mkdir_p(path) }
     git('init', '-q', '-b', 'main', repo)
     git('-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
         'commit', '-qm', 'baseline', '--allow-empty')
     git('-C', repo, 'worktree', 'add', '-qb', BRANCH, @checkout, 'main')
-    data = YAML.safe_load(File.read(File.join(ROOT, 'examples', 'orchestration.config.yml')))
-    data.fetch('workspace').merge!(
-      'root' => @legacy, 'worktreesDir' => 'isolated checkouts', 'promptsDir' => 'saved instructions',
-      'logsDir' => 'progress', 'sessionsDir' => 'progress/sessions'
-    )
-    data.fetch('context')['allowedSources'] = ['saved instructions', 'docs', 'progress/**/*.summary.md']
+    data = {
+      'version' => 1,
+      'workspace' => {
+        'root' => @legacy, 'worktreesDir' => 'isolated checkouts', 'promptsDir' => 'saved instructions',
+        'logsDir' => 'progress', 'sessionsDir' => 'progress/sessions'
+      },
+      'repos' => { REPO => { 'path' => REPO } }
+    }
     File.write(config, data.to_yaml)
     File.write(@prompt, "#{LEGACY_PROMPT}\n\n## Automated request / 자동 요청\n\n- Branch: `#{BRANCH}`\n\n### User request / 사용자 요청\n\n#{REQUEST}\n")
     File.write(@summary, LEGACY_SUMMARY)
-    OrchestrationSessionRegistry.write(
-      path: @session, config_path: config, repo: REPO, task_slug: TASK, agent: AGENT, base_branch: 'main',
-      branch: BRANCH, repo_path: repo, worktree_path: @checkout, prompt_path: @prompt,
-      context_path: File.join(pdir, "#{TASK}.context.md"), log_dir: ldir, summary_path: @summary,
-      install_status: 'skipped by --skip-install', install_command: 'skipped',
-      install_log_path: File.join(ldir, "#{AGENT}-#{TASK}.install.log"),
-      tmux_session: "ai-#{REPO}-#{AGENT}-#{TASK}"
-    )
+    write_json(@session,
+               'version' => 1, 'createdAt' => '2025-01-01T00:00:00Z', 'configPath' => config,
+               'repo' => REPO, 'taskSlug' => TASK, 'agent' => AGENT, 'baseBranch' => 'main', 'branch' => BRANCH,
+               'repoPath' => repo, 'worktreePath' => @checkout, 'promptPath' => @prompt,
+               'contextPath' => File.join(pdir, "#{TASK}.context.md"), 'logDir' => ldir, 'summaryPath' => @summary,
+               'installStatus' => 'skipped by --skip-install', 'installCommand' => 'skipped',
+               'installLogPath' => File.join(ldir, "#{AGENT}-#{TASK}.install.log"),
+               'tmuxSession' => "ai-#{REPO}-#{AGENT}-#{TASK}")
     actual_git = ENV.fetch('PATH').split(File::PATH_SEPARATOR).map { |dir| File.join(dir, 'git') }
                     .find { |path| File.file?(path) && File.executable?(path) }
     assert(actual_git, 'Live git executable missing for registered worktree test')

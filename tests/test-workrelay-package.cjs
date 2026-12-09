@@ -163,7 +163,8 @@ test('tarball installs only the public npm package and canonical skill files', (
   assert.deepEqual(manifest.dependencies ?? {}, {});
   assert.deepEqual(manifest.optionalDependencies ?? {}, {});
   assert.deepEqual(manifest.scripts ?? {}, {});
-  assert.deepEqual(files(packageRoot), [
+  const packedFiles = files(packageRoot);
+  assert.deepEqual(packedFiles, [
     'LICENSE',
     'README.md',
     'bin/workrelay.cjs',
@@ -171,6 +172,12 @@ test('tarball installs only the public npm package and canonical skill files', (
     'package.json',
     ...files(canonicalSkill).map((name) => `skills/workrelay/${name}`),
   ].sort());
+  // The public package carries the host installer and skill, never the
+  // repository's legacy orchestration CLI, private config, or tmux payload.
+  assert.ok(!packedFiles.some((name) =>
+    /(^|\/)(?:orchestration|\.workrelay|tmux)(?:\/|$)/i.test(name) ||
+    /(?:^|\/)(?:orchestrator|workrelay-orchestrator)(?:\.[^/]*)?$/i.test(name)),
+  `legacy executable/config/tmux content leaked into tarball: ${packedFiles.join(', ')}`);
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, 'LICENSE')),
     fs.readFileSync(path.join(root, 'LICENSE')));
   checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
@@ -190,12 +197,12 @@ test('packed npm READMEs expose localized installation and task examples', () =>
   const english = readPackageFile('README.md');
   const korean = readPackageFile('docs/README.ko.md');
   assert.match(english, /^# WorkRelay\n\n\*\*English\*\*/);
-  assert.match(english, /npx workrelay@1 init/);
+  assert.match(english, /npx workrelay@2\.0\.0 init/);
   assert.match(english, /\$workrelay Review this README/);
   assert.match(english, /\/workrelay Review this README/);
   assert.match(english, /blob\/main\/packages\/workrelay\/README\.ko\.md/);
   assert.match(korean, /^# WorkRelay\n\n\[English\]/);
-  assert.match(korean, /npx workrelay@1 init/);
+  assert.match(korean, /npx workrelay@2\.0\.0 init/);
   assert.match(korean, /blob\/main\/packages\/workrelay\/README\.md/);
   assert.match(korean, /OWNER\/REPO/);
 });
@@ -219,6 +226,12 @@ for (const base of ['SKILL', 'references/execution', 'references/merge', 'refere
     const basename = path.basename(base);
     assertNearTopLink(english, '한국어', `${basename}.ko.md`, `${base}.md`);
     assertNearTopLink(korean, 'English', `${basename}.md`, `${base}.ko.md`);
+    if (base === 'SKILL') {
+      // Installed skills cannot resolve a relative link into the development repository.
+      for (const [guide, name] of [[english, 'archive.md'], [korean, 'archive.ko.md']]) {
+        assert.ok(guide.includes(`](https://github.com/ohamin26/workrelay/blob/v${packagedVersion}/docs/standalone-runner/${name})`));
+      }
+    }
   });
 }
 

@@ -1,16 +1,14 @@
 {
-  "name": "worktree-orchestrator",
-  "version": "0.1.0",
-  "description": "Standalone config-driven worktree/tmux orchestration CLI.",
+  "name": "workrelay-development",
+  "private": true,
+  "description": "Development and release checks for the WorkRelay skill and npm installer.",
   "license": "MIT",
-  "bin": {
-    "orchestrator": "bin/orchestrator"
-  },
   "scripts": {
-    "test:orchestrator": "bash orchestration/test-cli-facade.sh && bash orchestration/test-codex-adapter.sh && bash orchestration/test-resume-session.sh && ruby orchestration/test-portable-intake.rb && ruby orchestration/test-verification-evidence.rb && ruby orchestration/test-pr-handoff.rb && ruby orchestration/test-execution-routing.rb && ruby orchestration/test-workflow-status.rb && ruby orchestration/test-verified-merge.rb",
-    "test:orchestration-config": "bash orchestration/test-config-loader.sh && bash orchestration/test-config-shell.sh && bash orchestration/test-cleanup-guard.sh",
-    "pack:workrelay": "node scripts/pack-workrelay.cjs",
+    "test": "npm run test:docs && npm run test:workrelay && npm run test:workrelay-package",
+    "test:workrelay": "bash tests/workrelay/run.sh",
+    "test:runner-compat": "ruby tests/workrelay/compat/test-runner-evidence.rb",
+    "test:docs": "node --test tests/test-docs.cjs",
     "test:workrelay-package": "node --test tests/test-workrelay-package.cjs",
-    "test:docs": "node --test tests/test-docs.cjs"
+    "pack:workrelay": "node scripts/pack-workrelay.cjs"
   }
 }

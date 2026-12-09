@@ -2,6 +2,10 @@
 
 [English](release.md) | [한국어](release.ko.md)
 
+> **과거 릴리스 기록:** 이 문서는 `v1.0.0` 당시의 명령·버전·SHA·결과를 보존합니다. 후속 릴리스의 실행 지침이나 승인으로 볼 수 없습니다.
+
+현재 스킬 설치는 [npm 설치 안내](../../installation/npm.ko.md), 기존 실행기 호환성은 [보관된 독립 실행기 안내](../../standalone-runner/archive.ko.md)를 참고하세요. 실행기는 이후 별도 제품으로 분리됐으므로 이 페이지의 실행기 관련 단계는 과거 기록입니다.
+
 [GitHub v1.0.0](https://github.com/ohamin26/workrelay/releases/tag/v1.0.0)과 [npm workrelay@1.0.0](https://www.npmjs.com/package/workrelay/v/1.0.0)이 정식 배포됐다. 두 배포물의 커밋·무결성 및 설치 검증은 [이슈 #11](https://github.com/ohamin26/workrelay/issues/11)에서 확인한다.
 
 일반 사용자는 [Codex·Claude Code 빠른 시작](../../../README.ko.md#1-내-환경에-설치)을 사용한다. 아래의 수동 설치 예제는 **Codex 기본 경로를 대상으로 한 릴리스 검증**이며 두 호스트의 일반 설치 명령이 아니다.

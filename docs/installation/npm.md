@@ -4,14 +4,14 @@
 
 <a id="npm-설치기-하나의-스킬-세-가지-설치-선택"></a>
 
-The official [npm package](https://www.npmjs.com/package/workrelay/v/1.0.3) is version `1.0.3`. Requirements: Node.js 22 or later (including `npx`) and Ruby. WorkRelay installs the same skill for Codex and Claude Code; it does not install or sign you in to either host.
+To install WorkRelay release `2.0.0`, use the versioned command below. Requirements: Node.js 22 or later (including `npx`) and Ruby. WorkRelay installs the same skill for Codex and Claude Code; it does not install or sign you in to either host.
 
 ## Install from a terminal
 
 <a id="터미널에서-설치"></a>
 
 ```sh
-npx workrelay@1.0.3 init
+npx workrelay@2.0.0 init
 ```
 
 Choose **1. Codex / 2. Claude Code / 3. Both** (shown as `둘 다` in the terminal). Skip the menu with `--agent codex`, `--agent claude-code`, or `--agent both`.
@@ -76,7 +76,7 @@ restore_previous() {
     echo "Partial new installation preserved at $FAILED" >&2
   fi
 }
-if ! npx --yes workrelay@1.0.3 init --agent codex; then
+if ! npx --yes workrelay@2.0.0 init --agent codex; then
   restore_previous || echo "Inspect the preserved original at $BACKUP." >&2
   exit 1
 fi
@@ -87,7 +87,9 @@ fi
 printf 'New skill: %s\nBackup: %s\n' "$TARGET" "$BACKUP"
 ```
 
-Replace `1.0.3` with the release you intend to install. This move-and-install procedure is reversible on the same filesystem: to roll back after checking the new version, move the new target aside and restore the saved directory. Do not remove the backup until the new installation is confirmed in a fresh conversation and no prior task depends on its version. The installer refuses collisions by design.
+Use the exact version you intend to install in both the package command and release reference. This move-and-install procedure is reversible on the same filesystem: to roll back after checking the new version, move the new target aside and restore the saved directory. Do not remove the backup until the new installation is confirmed in a fresh conversation and no prior task depends on its version. The installer refuses collisions by design.
+
+When upgrading a task begun with a `0.5.0` skill, preserve its original intake, profile, and frozen plan. The current skill requires an explicit execution-route binding: if the task has no sealed route, repeat its original `route.rb --intake ...` command and options to validate/seal it, then record a fresh verification run with a new run ID. Older completion runs do not qualify under the new route binding; do not rewrite the request or plan to make an old run appear current. See [execution routing](../execution-routing/usage.md) and the [execution reference](../../skills/workrelay/references/execution.md).
 
 ## Maintainers: local package test
 
@@ -107,7 +109,7 @@ npm run pack:workrelay -- --out-dir "$LAB"
 )
 ```
 
-Run `npm run test:workrelay-package` to test host selection, reinstall, conflict handling, and initial use. Packing is not publishing. Maintainers: follow the [release guide](../self-hosting/stable/release.md) ([한국어](../self-hosting/stable/release.ko.md)).
+Run `npm run test:workrelay-package` to test host selection, reinstall, conflict handling, and initial use. Packing is not publishing. Maintainers: follow the [release guide](../self-hosting/rollout.md) ([한국어](../self-hosting/rollout.ko.md)).
 
 ## Compatibility
 

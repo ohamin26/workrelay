@@ -30,6 +30,6 @@ These paths are defaults; a custom host configuration can use a different direct
 
 - The same skill supports intake, verification records, and PR handoff. A real handoff needs Git, authenticated `gh`, and access to the destination repository. Installing WorkRelay does not authorize publishing work.
 - [Connecting a worktree runner and pstack](../execution-routing/usage.md) is optional. The pstack route targets Codex; it does not promise compatibility with a Claude Code pstack plugin.
-- Pause in-flight work and preserve records before changing versions. For a user install, follow the [backup-first upgrade and rollback steps](npm.md#upgrade-a-prior-npm-installation). Maintainers: see the paired [release guide](../self-hosting/stable/release.md).
+- Pause in-flight work and preserve records before changing versions. For a user install, follow the [backup-first upgrade and rollback steps](npm.md#upgrade-a-prior-npm-installation). Maintainers: see the paired [release guide](../self-hosting/rollout.md).
 
 Official reference: [Claude Code skill locations and invocation](https://code.claude.com/docs/en/skills#choose-where-skills-load)

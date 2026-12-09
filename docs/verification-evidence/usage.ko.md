@@ -50,9 +50,12 @@ ruby "$SKILL_DIR/scripts/verify.rb" plan \
 
 계획을 고정한 뒤 기존 실행기를 통해 명령을 실행합니다.
 
+이 명령은 npm 설치기에 없는 [보존된 외부 실행기](../standalone-runner/archive.ko.md)를 선택한 경우에만 사용합니다. 원래 등록된 세션과 그 설정 파일을 사용하세요.
+
 ```sh
-RUNNER_DIR="/path/to/the-existing-orchestrator/orchestration"
-"$RUNNER_DIR/validate-session.sh" \
+RUNNER="/absolute/path/to/the/archived-checkout/bin/orchestrator"
+export ORCHESTRATION_CONFIG="/absolute/path/to/your/existing/orchestration.config.yml"
+"$RUNNER" validate-session \
   --intake "$RECORDS_DIR/$TASK.intake.json" \
   --criterion unit-tests --evidence-run "validation-1" \
   "$REPO_ID" "$TASK"

@@ -10,7 +10,7 @@ require_relative 'test-support/verification-clock'
 # Use the packaged skill, ordinary Git, and real intake/verification/handoff
 # records; fake only GitHub. All requests, including GraphQL, are allowlisted.
 class VerifiedMergeTest
-  SKILL = File.expand_path('../skills/workrelay', __dir__)
+  SKILL = File.expand_path('../../skills/workrelay', __dir__)
   TARGET = 'example-org/submission'
   BASE = 'main'
   BRANCH = 'feature/report'

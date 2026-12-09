@@ -11,7 +11,7 @@ require_relative 'test-support/verification-clock'
 # Run the distributed skill from an issue-less non-Git inbox, using real local
 # Git and the intake/verification CLIs. Only the GitHub API is simulated.
 class PullRequestHandoffTest
-  SKILL = File.expand_path('../skills/workrelay', __dir__)
+  SKILL = File.expand_path('../../skills/workrelay', __dir__)
   TARGET = 'example-org/submission'
   BASE = 'docs/reviewed'
   BRANCH = 'feature/report'

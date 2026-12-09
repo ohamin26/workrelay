@@ -18,7 +18,7 @@ For contributions to WorkRelay, use **`<change-type>/<short-description>`**. Cho
 Use lowercase English letters and digits separated by single hyphens in the description. Issue numbers are optional. Do not use `feat/`, `codex/`, or `worktree/` for new branches in this repository. **This convention does not constrain commit or PR title types.**
 
 <a id="직접-만들거나-실행기로-만들-때"></a>
-## Create a branch directly or with the runner
+## Create a branch
 
 To create one directly in Git:
 
@@ -26,14 +26,4 @@ To create one directly in Git:
 git switch -c feature/resume-session
 ```
 
-The [runner example configuration](../../examples/orchestration.config.yml) uses `naming.branchTemplate: "{{typedTask}}"`.
-
-```sh
-# example-web must be registered in the configuration.
-orchestrator orchestrate example-web feature-resume-session main --no-attach
-orchestrator validate-session example-web feature-resume-session
-```
-
-The same task is identified as `feature/resume-session` in Git and `feature-resume-session` in its session, worktree, and prompt. When starting a task under the new convention, reject unsupported types. The repository’s PR check validates branch names created directly in Git as well.
-
-Do not automatically change another project’s existing configuration. For existing sessions, finish validation and cleanup using their original configuration and branch template. Apply a new template and its corresponding cleanup-prefix list together. Existing branches do not need to be renamed or deleted.
+The repository’s PR check validates branch names created directly in Git. Optional external runners are outside this contribution convention; see the [archived runner guide](../standalone-runner/archive.md) for existing-session compatibility.

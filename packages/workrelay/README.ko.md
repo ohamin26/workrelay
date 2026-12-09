@@ -17,7 +17,7 @@ WorkRelay는 채팅이나 파일로 받은 요청을 구체적인 작업으로 �
 Node.js 22 이상(`npx` 포함)과 Ruby가 필요합니다. 선택할 Codex 또는 Claude Code는 미리 설치해 주세요. 터미널에서 실행합니다.
 
 ```sh
-npx workrelay@1 init
+npx workrelay@2.0.0 init
 ```
 
 **1. Codex**, **2. Claude Code**, **3. 둘 다** 중 선택하세요. 사용자 계정에 설치하므로 프로젝트마다 반복할 필요가 없습니다. npm 로그인, GitHub CLI, GitHub 인증은 설치에 필요하지 않습니다.
@@ -25,12 +25,12 @@ npx workrelay@1 init
 메뉴 없이 선택하려면 다음 명령을 사용하세요.
 
 ```sh
-npx workrelay@1 init --agent codex
-npx workrelay@1 init --agent claude-code
-npx workrelay@1 init --agent both
+npx workrelay@2.0.0 init --agent codex
+npx workrelay@2.0.0 init --agent claude-code
+npx workrelay@2.0.0 init --agent both
 ```
 
-이미 동일한 스킬이 설치돼 있으면 그대로 둡니다. 베타·수정본·부분 설치처럼 내용이 다르면 덮어쓰지 않고 중단합니다. 기존 설치를 교체하기 전 [설치 가이드](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md)를 확인하세요.
+이미 동일한 스킬이 설치돼 있으면 그대로 둡니다. 베타·수정본·부분 설치뿐 아니라 1.0.3 설치처럼 내용이 달라도 덮어쓰지 않고 중단합니다. 2.0.0은 검증·라우팅 요건이 바뀌므로 기존 설치를 교체하기 전에 [백업을 포함한 업그레이드 및 복구 절차](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md)를 따르세요.
 
 ## 작업 요청 시작하기
 

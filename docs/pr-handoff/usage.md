@@ -46,4 +46,4 @@ Prepare the body in a separate plain-text file outside the private records direc
 - GitHub's create request accepts a branch, not a SHA. PR creation and a change to the remote HEAD cannot be locked into one operation. The helper therefore rechecks the remote ref and PR details rather than treating the create response as success. If the state changes during this check or cannot be queried, do not hand off.
 - Keep detailed verification evidence private. On success, hand off the local record and output URL. GitHub cannot guarantee the PR remains open or at the same HEAD after the observation; query it again before subsequent work.
 
-[WorkRelay skill](../../skills/workrelay/SKILL.md) · [How this differs from resuming an existing worktree session](../task-resume/usage.md)
+[WorkRelay skill](../../skills/workrelay/SKILL.md) · [Archived standalone-runner compatibility](../standalone-runner/archive.md)

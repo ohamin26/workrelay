@@ -9,7 +9,7 @@ require 'tmpdir'
 require_relative 'test-support/verification-clock'
 
 class WorkflowStatusTest
-  ROOT = File.expand_path('..', __dir__)
+  ROOT = File.expand_path('../..', __dir__)
   REQUEST = 'Private request: never echo this in status'
   OBSERVATION = 'Private observation: never echo this in status'
   CRITERION = 'Private criterion: never echo this in status'

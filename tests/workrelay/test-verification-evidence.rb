@@ -9,7 +9,7 @@ require 'tmpdir'
 
 # Exercise just the shipped skill and filesystem, without a Git checkout or a toolchain.
 class VerificationEvidenceTest
-  SKILL = File.expand_path('../skills/workrelay', __dir__)
+  SKILL = File.expand_path('../../skills/workrelay', __dir__)
   TASK = 'document-review'
   REVISION = 'a' * 40
   METHOD = 'Describe observed behavior from /private/path/to/test-output.txt'

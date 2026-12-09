@@ -41,4 +41,4 @@ ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" \
 - GitHub의 생성 요청은 SHA가 아닌 브랜치를 받는다. 생성과 원격 HEAD 변경을 한 동작으로 잠글 수 없으므로, 생성 응답만으로 성공 처리하지 않고 원격 ref와 PR 상세를 다시 대조한다. 그 사이 상태가 바뀌었거나 조회하지 못하면 인계하지 않는다.
 - 세부 검증 근거는 비공개로 보관한다. 성공 시 로컬 기록과 출력의 URL을 인계한다. GitHub가 관찰 **이후에도** PR이 열려 있거나 HEAD가 그대로임을 보장하지는 않는다. 후속 작업은 다시 조회한다.
 
-[범용 스킬](../../skills/workrelay/SKILL.md) · [기존 worktree 세션 재개와의 차이](../task-resume/usage.ko.md)
+[WorkRelay 스킬](../../skills/workrelay/SKILL.ko.md) · [보관된 독립 실행기 호환성](../standalone-runner/archive.ko.md)

@@ -52,9 +52,12 @@ For an existing configured worktree runner, add an optional `runnerCommand` to o
 
 After `plan` freezes this criterion, run that configured command through the existing runner:
 
+Only use this example if you have opted into the [external archived runner](../standalone-runner/archive.md); it is not bundled with the npm installer. Use the original session and its existing configuration.
+
 ```sh
-RUNNER_DIR="/path/to/the-existing-orchestrator/orchestration"
-"$RUNNER_DIR/validate-session.sh" \
+RUNNER="/absolute/path/to/the/archived-checkout/bin/orchestrator"
+export ORCHESTRATION_CONFIG="/absolute/path/to/your/existing/orchestration.config.yml"
+"$RUNNER" validate-session \
   --intake "$RECORDS_DIR/$TASK.intake.json" \
   --criterion unit-tests --evidence-run "validation-1" \
   "$REPO_ID" "$TASK"

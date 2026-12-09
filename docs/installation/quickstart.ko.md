@@ -28,6 +28,6 @@
 
 - 같은 스킬로 접수·검증 기록·PR 인계를 합니다. 실제 인계에는 Git, 인증된 `gh`, 목적지 저장소 접근 권한이 필요합니다. 설치가 작업물 게시 권한을 주지는 않습니다.
 - [worktree 실행기와 pstack 연결](../execution-routing/usage.ko.md)은 선택 사항입니다. pstack 경로는 Codex용이며 Claude Code pstack 플러그인 호환을 보장하지 않습니다.
-- 버전을 바꾸기 전에 진행 중인 작업을 멈추고 기록을 보존하세요. 일반 사용자는 [백업·업그레이드·복구 안내](npm.ko.md#이전-npm-설치본-업그레이드)를 따르세요. 유지보수자는 [릴리스 안내](../self-hosting/stable/release.ko.md)([English](../self-hosting/stable/release.md))를 참고하세요.
+- 버전을 바꾸기 전에 진행 중인 작업을 멈추고 기록을 보존하세요. 일반 사용자는 [백업·업그레이드·복구 안내](npm.ko.md#이전-npm-설치본-업그레이드)를 따르세요. 유지보수자는 [릴리스 안내](../self-hosting/rollout.ko.md)([English](../self-hosting/rollout.md))를 참고하세요.
 
 공식 참고: [Claude Code 스킬 위치와 호출](https://code.claude.com/docs/en/skills#choose-where-skills-load)

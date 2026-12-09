@@ -4,6 +4,7 @@
 /worktrees/
 /prompts/
 /logs/
+/.workrelay/
 /.omx/
 /node_modules/
 

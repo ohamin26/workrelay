@@ -1,28 +1,24 @@
-# Rollout sequence: publish the current runner and validate in the same repository
+# WorkRelay release workflow
 
 [English](rollout.md) | [한국어](rollout.ko.md)
 
-<a id="실행-순서-현재-실행기를-올리고-같은-저장소에서-검증하기"></a>
+This guide describes the current skill/package release checks. The old self-hosting rollout for the standalone runner is not part of WorkRelay's current release process. The runner is maintained separately; see the [pinned archive guide](../standalone-runner/archive.md) only when preserving an existing runner installation.
 
+## Before a package release
 
-**Goal:** Preserve the running runner while implementing and validating the agreed full design through feature PRs, then use each verified version for the next task. Do not create a reduced product or project fork. For this repository's own development, use the [GitHub Project](../github-project/workflow.md) for issue/PR status and link evidence from the [checklist](checklist.md).
+1. Confirm the intended source commit and that `packages/workrelay/package.json` carries the intended npm version. The skill's `skills/workrelay/VERSION` is independent of the npm package version.
+2. Run `npm test` from the repository root. It runs `test:docs`, `test:workrelay`, and `test:workrelay-package`.
+3. When checking interoperability with the archived validation producer, check out the pinned `standalone-runner-v0.1.0` source, then run the compatibility test with its executable path:
 
-| Stage | Work | Gate |
-|---|---|---|
-| 0. Baseline | Decide dedicated remote repository/Project, destination and visibility. Register a baseline issue; inspect the [existing commands](../worktree-runner/usage.md) and import; run both test suites. | Import and results recorded; only public-safe files remain. |
-| 1. Initial contribution | If needed, initialize remote default branch. Open the first PR importing current runner/docs. PR submission is not automated yet; a person or expressly approved tool does it. | Review contents/checks; after approved merge tag that SHA (e.g. `baseline-worktree`). |
-| 2. First self-improvement | Make [session resume](../task-resume/acceptance.md) the first real change. Prepare workspace from prior verified version and test candidate in isolation. Record manual commit/push/PR checks separately. | Improvement PR proves return after interruption to the same task, branch, and PR. |
-| 3. Iterate in product repository | Complete reviewable PRs for profiles/permissions, request/status records, verification evidence, PR handoff/checks, and merge authorization. Use each approved/verified feature for the next change. | Skill hands off a real product change as PR; rerunning creates no duplicate task/PR. |
-| 4. Validate externally | Pin one version. Preserve an existing development project's worktrees/records while opening a feature PR. Separately review a document in a Git-free folder and open a report PR to the selected repository. | Both work by changing profiles only, without common-code changes. |
-| 5. Stable release | Assemble full-scope evidence, known limitations, install/upgrade/previous-version guidance; prepare release. | Clean environment reproduces install/resume from tag; stable tag and release resolve to same commit. |
+   ```sh
+   RUNNER_DIR="/path/to/standalone-runner-checkout"
+   npm run test:runner-compat -- "$RUNNER_DIR/bin/orchestrator"
+   ```
 
-<a id="버전과-책임-경계"></a>
+   This optional source-compatibility check is not required for ordinary WorkRelay use and does not restore or publish the standalone runner.
+4. Inspect the package tarball with `npm run pack:workrelay -- --out-dir <temporary-directory>` and test the generated archive. Packing is not publishing.
+5. Publish only the exact reviewed package artifact and matching Git tag/commit when separately authorized. Never overwrite an existing npm version or tag. Preserve prior versions for rollback; do not copy runner state into the skill installation.
 
-## Versions and responsibility boundaries
+The GitHub Actions workflow is `.github/workflows/verify-pr.yml`; its check name remains **WorkRelay PR verification**. It runs `npm test` and separately verifies archived-runner interoperability. For historical `v1.0.0` evidence, see [the archived release record](stable/release.md); current source/package/release verification is recorded with this release issue, not inferred from that history.
 
-- Maintain one product repository. Split work into feature branches/PRs; published units are identified by **Git tag and GitHub Release**, not package version alone.
-- Historical examples: `baseline-worktree` snapshots existing behavior; `v1.0.0-alpha.1` marks first connected request-to-PR flow; `v1.0.0-beta.1` marks feature completion and start of external validation; `v1.0.0` marks completion of external and upgrade checks. Examples do not imply publication.
-- A **previously verified version** owns work changing the runner. Test candidate in temporary repo/workspace and cross-check tests/remote state. Stop propagation on defects and use prior tag. Never move an old tag to new code.
-- Portable skill requires **user-selected issue, verified PR handoff, and separate merge authorization**. For self-development here, first register an issue in the dedicated Project, then merge without another approval only when [repository PR rules](../github-project/workflow.md) pass. Unauthorized merge, publication, release, and writing docs are separate actions. Share evidence, not private paths/raw logs.
-
-**Maintenance boundary:** This sequence/checklist document the historical rollout; neither authorizes a future release. Recheck current issue/branch protections, rerun gates on current code, and get explicit approval for the exact artifact. See [checklist](checklist.md) and historical [v1.0.0 release rehearsal](stable/release.md).
+Release evidence for this source change is maintained with the release issue: preserve the reviewed source commit, package tarball/integrity, live npm version, Git tag/Release target, and verification results together. The v1.0.0 record above is historical and does not substantiate this release. Use the [installation guide](../installation/npm.md) to smoke-test an installed package and the [standalone runner archive](../standalone-runner/archive.md) for the separate compatibility boundary.

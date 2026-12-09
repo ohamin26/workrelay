@@ -71,7 +71,7 @@ When the same mistakes recur, use structure, types, tests, or scripts instead of
 
 ## 5. Runner baseline and release verification
 
-The [existing shared runner](../worktree-runner/overview.md) manages worktrees, sessions, prompts, logs, and shared validation. Its [current usage](../worktree-runner/usage.md) is not the same as the target behavior described here. Do not relax integration restrictions attached to existing implementation sessions. PR handoff and remote verification are separate steps.
+The former shared runner managed worktrees, sessions, prompts, logs, and shared validation; this is historical architecture, not a current WorkRelay dependency. See the [pinned runner archive](../standalone-runner/archive.md) only for compatibility with an existing installation. Do not relax restrictions attached to a registered external session. PR handoff and remote verification are separate steps.
 
 Do not reduce scope. **Feature PRs are units of change; GitHub Releases communicate which features were actually verified.** First bring the current runner into the same repository to preserve a baseline, then use it directly for improvements in that repository. Do not use an in-progress runner to approve its own PR.
 

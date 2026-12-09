@@ -9,7 +9,7 @@ require 'tmpdir'
 
 # Exercises the shipped skill directory copied out of the development repository.
 class PortableIntakeTest
-  SKILL = File.expand_path('../skills/workrelay', __dir__)
+  SKILL = File.expand_path('../../skills/workrelay', __dir__)
   PRIVATE_MARKER = "비공개-원문"
   REQUEST = "Review the draft. Local-only marker: #{PRIVATE_MARKER}\n"
   DEFAULT = { 'target' => 'example/suggested', 'base' => 'main' }.freeze
