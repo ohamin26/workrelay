@@ -32,7 +32,7 @@ A criterion may declare an optional `runnerCommand` before its plan is frozen. T
 
 For a criterion requiring configured-command evidence, invoke the existing runner with the intake receipt, criterion ID and a new evidence-run ID. Use only the task's already-bound, clean worktree; a dry run or a changed/dirty checkout cannot produce accepted proof. For example:
 
-Only use this example if you have opted into the [external archived runner](https://github.com/ohamin26/workrelay/blob/v2.0.0/docs/standalone-runner/archive.md); it is not bundled with the npm installer. Use the original session and its existing configuration.
+Only use this example if you have opted into the [external archived runner](https://github.com/ohamin26/workrelay/blob/v1.1.0/docs/standalone-runner/archive.md); it is not bundled with the npm installer. Use the original session and its existing configuration.
 
 ```sh
 RUNNER="/absolute/path/to/the/archived-checkout/bin/orchestrator"

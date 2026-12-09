@@ -197,12 +197,12 @@ test('packed npm READMEs expose localized installation and task examples', () =>
   const english = readPackageFile('README.md');
   const korean = readPackageFile('docs/README.ko.md');
   assert.match(english, /^# WorkRelay\n\n\*\*English\*\*/);
-  assert.match(english, /npx workrelay@2\.0\.0 init/);
+  assert.ok(english.includes(`npx workrelay@${packagedVersion} init`));
   assert.match(english, /\$workrelay Review this README/);
   assert.match(english, /\/workrelay Review this README/);
   assert.match(english, /blob\/main\/packages\/workrelay\/README\.ko\.md/);
   assert.match(korean, /^# WorkRelay\n\n\[English\]/);
-  assert.match(korean, /npx workrelay@2\.0\.0 init/);
+  assert.ok(korean.includes(`npx workrelay@${packagedVersion} init`));
   assert.match(korean, /blob\/main\/packages\/workrelay\/README\.md/);
   assert.match(korean, /OWNER\/REPO/);
 });
