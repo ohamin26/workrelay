@@ -2,7 +2,7 @@
 
 [English](SKILL.md) | [한국어](SKILL.ko.md)
 
-WorkRelay의 기본 접수·검증 기록·PR 인계에는 tmux, OMX 또는 세션 관리자가 필요하지 않습니다. 기존 실행기 연결은 이미 실행기를 운영 중인 프로젝트를 위한 선택형 호환 기능입니다. [보관된 독립 실행기 안내](https://github.com/ohamin26/workrelay/blob/v2.0.0/docs/standalone-runner/archive.ko.md)를 참고하세요.
+WorkRelay의 기본 접수·검증 기록·PR 인계에는 tmux, OMX 또는 세션 관리자가 필요하지 않습니다. 기존 실행기 연결은 이미 실행기를 운영 중인 프로젝트를 위한 선택형 호환 기능입니다. [보관된 독립 실행기 안내](https://github.com/ohamin26/workrelay/blob/v1.1.0/docs/standalone-runner/archive.ko.md)를 참고하세요.
 
 **요청이 어디서 왔는지, 작업을 어디서 하는지, 결과를 어디에 낼지 따로 확인한다.** 현재 폴더의 Git 원격, 요청 파일에 적힌 URL, 프로필의 제안값을 이번 작업에서 사용자가 선택한 목적지로 간주하지 않는다.
 

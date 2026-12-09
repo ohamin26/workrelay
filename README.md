@@ -24,7 +24,7 @@ npx workrelay@latest init
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). The installer adds the skill to your user environment, so you do not repeat this for each project. You do not need to log in to npm or install GitHub CLI just to install WorkRelay.
 
-For unattended installation, use `npx workrelay@latest init --agent codex`, `--agent claude-code`, or `--agent both`. For a reproducible version pin after release, use `npx workrelay@2.0.0 init`.
+For unattended installation, use `npx workrelay@latest init --agent codex`, `--agent claude-code`, or `--agent both`. For a reproducible version pin after release, use `npx workrelay@1.1.0 init`.
 
 [Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay) · [Latest GitHub release](https://github.com/ohamin26/workrelay/releases/latest)
 

@@ -2,12 +2,12 @@
 
 [English](npm.md) | [한국어](npm.ko.md)
 
-WorkRelay `2.0.0`을 설치하려면 아래 버전 명령을 사용하세요. 준비물은 Node.js 22 이상(npx 포함)과 Ruby입니다. WorkRelay는 Codex와 Claude Code에 같은 스킬을 설치하며 호스트 앱을 설치하거나 대신 로그인하지 않습니다.
+WorkRelay `1.1.0`을 설치하려면 아래 버전 명령을 사용하세요. 준비물은 Node.js 22 이상(npx 포함)과 Ruby입니다. WorkRelay는 Codex와 Claude Code에 같은 스킬을 설치하며 호스트 앱을 설치하거나 대신 로그인하지 않습니다.
 
 ## 터미널에서 설치
 
 ```sh
-npx workrelay@2.0.0 init
+npx workrelay@1.1.0 init
 ```
 
 메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다**를 선택하세요. 메뉴를 건너뛸 때는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 사용합니다.
@@ -70,7 +70,7 @@ restore_previous() {
     echo "부분 설치 보존 위치: $FAILED" >&2
   fi
 }
-if ! npx --yes workrelay@2.0.0 init --agent codex; then
+if ! npx --yes workrelay@1.1.0 init --agent codex; then
   restore_previous || echo "기존 설치본이 보존된 $BACKUP 경로를 확인하세요." >&2
   exit 1
 fi

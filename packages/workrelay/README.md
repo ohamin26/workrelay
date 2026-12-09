@@ -17,7 +17,7 @@ For a feature rather than a docs change, see the [mobile browser case (in Korean
 You need Node.js 22 or later (including `npx`) and Ruby. Have Codex or Claude Code installed before selecting it. In a terminal, run:
 
 ```sh
-npx workrelay@2.0.0 init
+npx workrelay@1.1.0 init
 ```
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). Installation is per user, so you do not need to repeat it for each project. It does not require npm login, GitHub CLI, or GitHub credentials.
@@ -25,12 +25,12 @@ Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in t
 To choose without the interactive menu:
 
 ```sh
-npx workrelay@2.0.0 init --agent codex
-npx workrelay@2.0.0 init --agent claude-code
-npx workrelay@2.0.0 init --agent both
+npx workrelay@1.1.0 init --agent codex
+npx workrelay@1.1.0 init --agent claude-code
+npx workrelay@1.1.0 init --agent both
 ```
 
-The installer leaves an identical existing skill unchanged. If it finds a beta, edited, partial, or otherwise different installation—including a 1.0.3 installation—it stops without overwriting it. Version 2.0.0 changes verification and routing requirements; use the [backed-up upgrade and recovery steps](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md) before replacing an existing copy.
+The installer leaves an identical existing skill unchanged. If it finds a beta, edited, partial, or otherwise different installation—including a 1.0.3 installation—it stops without overwriting it. Version 1.1.0 changes verification and routing requirements; use the [backed-up upgrade and recovery steps](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md) before replacing an existing copy.
 
 ## Start a task
 
