@@ -7,6 +7,7 @@ for suite in \
   test-portable-intake.rb \
   test-verification-evidence.rb \
   test-pr-handoff.rb \
+  test-feedback.rb \
   test-execution-routing.rb \
   test-workflow-status.rb \
   test-verified-merge.rb
