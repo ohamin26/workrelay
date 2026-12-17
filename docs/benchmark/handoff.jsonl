@@ -1,0 +1,8 @@
+{"scenario":"stable","expected":1,"posts":{"direct":1,"sha":1,"workrelay":1},"relay":"handed_off","decision":1}
+{"scenario":"late-failure","expected":0,"posts":{"direct":1,"sha":1,"workrelay":0},"relay":"superseded","decision":1}
+{"scenario":"changed-tip","expected":0,"posts":{"direct":1,"sha":0,"workrelay":0},"relay":"head_changed","decision":1}
+{"scenario":"visible-failure","expected":0,"posts":{"direct":0,"sha":0,"workrelay":0},"relay":"not-requested","decision":2}
+{"scenario":"visible-failure","expected":0,"posts":{"direct":0,"sha":0,"workrelay":0},"relay":"not-requested","decision":3}
+{"scenario":"stable","expected":1,"posts":{"direct":1,"sha":1,"workrelay":1},"relay":"handed_off","decision":4}
+{"scenario":"late-failure","expected":0,"posts":{"direct":1,"sha":1,"workrelay":0},"relay":"superseded","decision":4}
+{"scenario":"changed-tip","expected":0,"posts":{"direct":1,"sha":0,"workrelay":0},"relay":"head_changed","decision":4}

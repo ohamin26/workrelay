@@ -18,6 +18,7 @@ WorkRelay 스킬을 설치하고 작업을 접수·검증·PR 인계하는 방�
 | `verification-evidence/` | [검증 계획과 결과 기록](verification-evidence/usage.ko.md) | 동작·범위별 판정, 검증 상태, 비공개 근거와 공개용 요약 |
 | `pr-handoff/` | [검증한 커밋의 원격 PR 인계](pr-handoff/usage.ko.md) | 열린 PR 재사용·제출, 원격 URL과 HEAD 확인, 머지 없이 종료 |
 | `verified-merge/` | [별도 승인과 머지 결과 확인](verified-merge/usage.ko.md) | 승인한 PR·HEAD만 병합, 재개 시 원격 결과 확인 |
+| `benchmark/` | [WorkRelay는 언제 필요한가?](benchmark/comparison.ko.md) | 검증 후 상태가 바뀐 PR 제출 비교, 로컬 작업 비용과 재현 절차 |
 | `github-project/` | [이슈·PR 운영 방식](github-project/workflow.ko.md) · [브랜치 이름](github-project/branch-naming.ko.md) | 저장소 자체 개발용 보드 설정, 상태 전환, 이슈·PR 연결 |
 | `self-hosting/` | [현재 패키지 릴리스 검사](self-hosting/rollout.ko.md) · [과거 v1.0.0 릴리스 기록](self-hosting/stable/release.ko.md) | 릴리스 검사와 과거 근거 구분 |
 

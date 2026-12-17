@@ -4,7 +4,8 @@
   "description": "Development and release checks for the WorkRelay skill and npm installer.",
   "license": "MIT",
   "scripts": {
-    "test": "npm run test:docs && npm run test:workrelay && npm run test:workrelay-package",
+    "test": "npm run test:docs && npm run test:workrelay && npm run test:workrelay-package && npm run test:benchmark",
+    "test:benchmark": "node --test tests/benchmark/test.cjs",
     "test:workrelay": "bash tests/workrelay/run.sh",
     "test:runner-compat": "ruby tests/workrelay/compat/test-runner-evidence.rb",
     "test:docs": "node --test tests/test-docs.cjs",
