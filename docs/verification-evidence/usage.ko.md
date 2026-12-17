@@ -119,6 +119,17 @@ ruby "$SKILL_DIR/scripts/verify.rb" record \
 
 결과는 `$TASK.review-1.verification.json`으로 새로 저장되며 덮어쓰지 않습니다. 표준 출력은 민감한 근거를 포함하지 않는 상태·행동/범위별 통과·실패·미확인 건수만 반환합니다. 세부 근거는 비공개 로컬 기록에서 확인합니다. 동일 실행 ID의 기록이 이미 있으면 덮어쓰지 말고 새 실행 ID를 사용합니다. 이는 새 작업 ID가 아니라 동일 작업 내 새 검증 시도입니다.
 
+## 실패를 기존 구현 담당자에게 돌려보내기
+
+**소스 스킬 0.8.0 이상에서 지원하며 npm 1.1.0에는 없습니다.** 위 예시라면 제출할 체크아웃과 추가 파일을 수정할 권한을 확인합니다. `REVISION`에는 실제 커밋이나 산출물 해시를 넣습니다. 수정이 허용될 때만 `ACCESS=allowed`로 지정하고, 권한이 없으면 `denied`, 사용자 판단이 필요하면 `needs_input`을 사용합니다.
+
+```sh
+ruby "$SKILL_DIR/scripts/feedback.rb" --intake "$RECORDS_DIR/$TASK.intake.json" \
+  --run review-1 --revision "$REVISION" --access "$ACCESS"
+```
+
+첫 `repair`가 나오면 기존 담당자가 `$RECORDS_DIR/$TASK.repair@1.json`에서 예상하지 않은 파일에 대한 근거를 읽습니다. 아직 확인하지 않은 지적은 실패로 취급하지 않습니다. 수정한 뒤에는 그 지적까지 포함해 모든 기준을 다시 확인하고 새 리비전으로 `review-2`를 기록합니다. 새 실행으로 다음 행동을 다시 확인합니다. 계획이나 커밋이 바뀌면 새 근거가 필요합니다. [수정·재검증 규칙](../../skills/workrelay/references/verification.ko.md#bounded-feedback)에 따라 반복 실패나 세 번째 자동 수정 시도는 중단합니다. 통과해도 `handoff_ready`까지만 진행하며, 이 단계에서 PR을 게시하거나 병합하지 않습니다.
+
 ## 근거 보호와 한계
 
 - 요청·파일 경로, 원문 로그, 개인 정보, 토큰이나 비밀값을 근거 필드에 넣지 않습니다. 공유할 근거는 별도로 검토·축약해 공개 가능한 사실만 PR에 옮깁니다. 원시 기록 전체를 PR에 첨부하지 않습니다.

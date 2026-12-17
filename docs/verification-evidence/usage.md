@@ -122,6 +122,17 @@ ruby "$SKILL_DIR/scripts/verify.rb" record --intake "$RECORDS_DIR/$TASK.intake.j
 
 The command creates `$TASK.review-1.verification.json`; it does not overwrite it. Stdout reports state and behavior/scope pass, fail, and unverified counts without the sensitive evidence. Keep detailed evidence in private local records. If that run ID already exists, choose a new run ID for the same task; do not overwrite the prior attempt.
 
+## Return a failure to its owner
+
+**Source skill 0.8.0 or later; not in npm 1.1.0.** For the example above, check the submission checkout and the authority to fix the extra file. Set `REVISION` to the actual commit or artifact digest. Use `ACCESS=allowed` only if the fix is authorized; otherwise use `denied` or `needs_input`.
+
+```sh
+ruby "$SKILL_DIR/scripts/feedback.rb" --intake "$RECORDS_DIR/$TASK.intake.json" \
+  --run review-1 --revision "$REVISION" --access "$ACCESS"
+```
+
+On the first `repair`, the original implementer reads `$RECORDS_DIR/$TASK.repair@1.json` for the unexpected file. The unchecked finding is not a failure. After the fix, verify every criterion, including that finding, and record `review-2` at the new revision. Repeat the decision with that run. A changed plan or commit requires new evidence. The [feedback rules](../../skills/workrelay/references/verification.md#bounded-feedback) stop repeated failures or a third automatic repair. A passing run can reach `handoff_ready`; nothing here publishes a PR or merges it.
+
 <a id="근거-보호와-한계"></a>
 
 ## Protect evidence and understand limits

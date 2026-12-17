@@ -358,40 +358,60 @@ module WorkRelayVerify
     criteria.map { |criterion| criterion.merge(observed.fetch(criterion['id'])) }
   end
 
-  def completed_run(intake, run)
+  def read_run(intake, run)
     WorkRelayIntake.slug(run, 'Run id')
-    criteria, plan_sha = load_plan(intake)
     raw = read_private(File.join(intake.records, "#{intake.task}.#{run}.verification.json"), 'Verification run',
                        limit: RECORDED_RUN_LIMIT)
     result = WorkRelayIntake.object(json(raw, 'Verification run'), RUN_KEYS, 'Verification run', %w[executionSha256 priorRunCount])
-    unless result.values_at('schemaVersion', 'task', 'run', 'intakeSha256', 'intakeSkillVersion', 'planSha256') ==
-           [1, intake.task, run, intake.sha256, intake.skill_version, plan_sha] && result['schemaVersion'].is_a?(Integer)
+    unless result.values_at('task', 'run', 'intakeSha256', 'intakeSkillVersion') ==
+           [intake.task, run, intake.sha256, intake.skill_version] && result['schemaVersion'].eql?(1) &&
+           result['planSha256'].is_a?(String) && SHA256.match?(result['planSha256'])
       raise InvalidInput, 'Verification run does not match the intake and frozen plan.'
     end
     WorkRelayIntake.version(result['verifierSkillVersion'], 'Run verifier skill version')
     WorkRelayIntake.descriptive_text(result['observedAt'], 'Run timestamp')
-    unless result['state'] == 'completed' && result['revision'].is_a?(String) && REVISION.match?(result['revision'])
-      raise InvalidInput, 'Choose a completed verification run for the exact revision.'
+    unless STATES.include?(result['state']) && result['revision'].is_a?(String) && REVISION.match?(result['revision'])
+      raise InvalidInput, 'Invalid verification state or revision.'
     end
+
+    private_text(result['nextAction'], 'Next action', allow_blank: result['state'] == 'completed')
+    unless result['checks'].is_a?(Array) && result['checks'].all? { |row| row.is_a?(Hash) }
+      raise InvalidInput, 'Verification run has invalid observations.'
+    end
+    result
+  end
+
+  def validate_run_checks!(intake, result, criteria)
+    observations = result['checks']
+    input_checks = observations.map { |row| row.slice(*OBSERVATION_KEYS) }
+    checks = checked_outcomes(criteria, input_checks, intake: intake, plan_sha: result['planSha256'], revision: result['revision'])
+    raise InvalidInput, 'Verification run does not match the original criteria.' unless checks == observations
+
+    if result['state'] == 'completed' && checks.any? { |row| row['required'] && row['status'] != 'pass' }
+      raise InvalidInput, 'Completed verification run does not match the original criteria or a required check did not pass.'
+    end
+  end
+
+  def completed_run(intake, run)
+    criteria, plan_sha = load_plan(intake)
+    result = read_run(intake, run)
+    unless result['planSha256'] == plan_sha
+      raise InvalidInput, 'Verification run does not match the intake and frozen plan.'
+    end
+    raise InvalidInput, 'Choose a completed verification run for the exact revision.' unless result['state'] == 'completed'
+
     require_relative 'lib/execution_binding'
     execution, execution_sha = WorkRelayBinding.validated(intake)
     unless result['executionSha256'] == execution_sha
       raise InvalidInput, 'The completed verification run does not pin the selected execution binding. Re-verify in a new run.'
     end
-
-    private_text(result['nextAction'], 'Next action', allow_blank: true)
-    observations = result['checks']
-    unless observations.is_a?(Array) && observations.all? { |row| row.is_a?(Hash) }
-      raise InvalidInput, 'Verification run has invalid observations.'
-    end
-    input_checks = observations.map { |row| row.slice(*OBSERVATION_KEYS) }
-    checks = checked_outcomes(criteria, input_checks, intake: intake, plan_sha: plan_sha, revision: result['revision'])
-    unless checks == observations && checks.none? { |row| row['required'] && row['status'] != 'pass' }
-      raise InvalidInput, 'Completed verification run does not match the original criteria or a required check did not pass.'
-    end
-
+    validate_run_checks!(intake, result, criteria)
     yield execution if block_given?
     result
+  end
+
+  def feedback_stop_filename(intake, run)
+    "#{intake.task}.#{run}.feedback-stop.json"
   end
 
   def task_run_ids(intake)
@@ -477,9 +497,15 @@ module WorkRelayVerify
                                   'intakeSha256' => intake.sha256, 'intakeSkillVersion' => intake.skill_version,
                                   'verifierSkillVersion' => verifier_version, 'observedAt' => Time.now.utc.iso8601,
                                   'priorRunCount' => task_run_ids(intake).size, 'checks' => checks)
-    if state == 'completed'
+    if state == 'completed' || state == 'blocked'
       require_relative 'lib/execution_binding'
-      private_record['executionSha256'] = WorkRelayBinding.validated_sha(intake)
+      begin
+        private_record['executionSha256'] = WorkRelayBinding.validated_sha(intake)
+      rescue InvalidInput
+        # An unbound failure must still supersede an older pass, but it cannot
+        # assign an automatic repair to a subsequently selected owner.
+        raise if state == 'completed'
+      end
     end
     content = JSON.pretty_generate(private_record) + "\n"
     raise InvalidInput, 'Verification record is too large.' if content.bytesize > RECORDED_RUN_LIMIT

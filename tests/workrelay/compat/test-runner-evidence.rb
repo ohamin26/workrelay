@@ -7,6 +7,7 @@ require 'open3'
 require 'rbconfig'
 require 'tmpdir'
 require 'yaml'
+require_relative '../test-support/verification-clock'
 
 # The current skill consumes public CLI artifacts from the original standalone
 # producer. Keep this fixture separate from the legacy-free portable test suite.
@@ -82,8 +83,8 @@ class RunnerEvidenceCompatibilityTest
     @originals = snapshot(prompt, summary, original_log, @session)
   end
 
-  def run(*args, status: 0, stdin: '')
-    out, err, process = Open3.capture3(@env, *args, chdir: @root, stdin_data: stdin)
+  def run(*args, status: 0, stdin: '', env: {})
+    out, err, process = Open3.capture3(@env.merge(env), *args, chdir: @root, stdin_data: stdin)
     assert(process.exitstatus == status, "#{args.first} #{args[1]} expected exit #{status}, got #{process.exitstatus}: #{err}#{out}")
     out
   end
@@ -153,14 +154,16 @@ class RunnerEvidenceCompatibilityTest
     assert(Dir.glob(File.join(@records, "#{TASK}.#{id}.*.runner.*")).empty?, "#{id} unexpectedly produced evidence")
   end
 
-  def verify(id, run_id, status: 0)
+  def verify(id, run_id, status: 0, failed: false)
     checks = [
       { id: 'profile-1', status: 'pass', source: 'git', evidence: "Observed branch: #{@branch}" },
-      { id: CRITERION, status: 'pass', source: 'runner', evidenceRun: id, evidence: 'Captured configured check.' }
+      { id: CRITERION, status: failed ? 'fail' : 'pass', source: 'runner', evidenceRun: id, evidence: 'Captured configured check.' }
     ]
-    result = { planSha256: @plan_sha, revision: @sha, state: 'completed', nextAction: '', checks: checks }
-    cli('verify.rb', 'record', '--intake', @intake, '--run', run_id, '--results', write_json('results', result),
-        status: status)
+    result = { planSha256: @plan_sha, revision: @sha, state: failed ? 'blocked' : 'completed',
+               nextAction: failed ? 'Inspect the failed check.' : '', checks: checks }
+    env, clock = VerificationTestClock.parameters(failed ? '2026-01-01T00:00:00Z' : '2026-01-01T00:00:01Z')
+    run(RbConfig.ruby, *clock, File.join(SKILL, 'scripts/verify.rb'), 'record', '--intake', @intake, '--run', run_id,
+        '--results', write_json('results', result), status: status, env: env)
   end
 
   def remote(pr_sha)
@@ -214,6 +217,25 @@ class RunnerEvidenceCompatibilityTest
     ensure
       @env['WORKRELAY_FIXTURE_FAIL'] = nil
     end
+    test('a failing runner receipt reaches only the existing owner after the log is revalidated') do
+      verify('nonzero', 'failed-check', failed: true)
+      args = ['feedback.rb', '--intake', @intake, '--revision', @sha, '--run', 'failed-check', '--access', 'allowed']
+      path = File.join(@records, "#{TASK}.repair@1.json")
+      log_path = evidence('nonzero', 'log')
+      raw = File.binread(log_path)
+      File.binwrite(log_path, raw + "changed\n")
+      cli(*args, status: 64)
+      assert(!File.exist?(path), 'changed log allocated a repair')
+      File.binwrite(log_path, raw)
+      out = cli(*args)
+      assert(JSON.parse(out)['action'] == 'repair' && !out.include?(@root) && !out.include?(COMMAND), 'invalid repair response')
+      packet = JSON.parse(File.binread(path))
+      failure = packet.fetch('failures').fetch(0)
+      assert(packet['owner'] == 'registered-session' && !failure.key?('runnerCommand') &&
+             failure.values_at('id', 'status', 'evidenceRun', 'runnerReceiptSha256') ==
+             [CRITERION, 'fail', 'nonzero', Digest::SHA256.file(evidence('nonzero', 'json')).hexdigest],
+             'the repair lost the original owner or failed evidence')
+    end
     test('the standalone producer binds real worktree output to its receipt') do
       out = capture('real')
       assert(!out.include?(@root) && !out.include?(COMMAND), 'public runner output includes private data')
@@ -237,6 +259,8 @@ class RunnerEvidenceCompatibilityTest
       @originals = snapshot(*logs, evidence('real', 'log'), evidence('real', 'json')).merge(@originals)
       result = JSON.parse(verify('real', 'reviewed'))
       assert(result['state'] == 'completed', 'verified run not completed')
+      response = cli('feedback.rb', '--intake', @intake, '--revision', @sha, '--run', 'reviewed', '--access', 'allowed')
+      assert(JSON.parse(response)['action'] == 'handoff_ready', 'fresh runner evidence did not qualify for handoff')
       recorded = JSON.parse(File.binread(File.join(@records, "#{TASK}.reviewed.verification.json")))
       observation = recorded.fetch('checks').find { |check| check['id'] == CRITERION }
       assert(observation.fetch('runnerReceiptSha256') == Digest::SHA256.file(evidence('real', 'json')).hexdigest,
