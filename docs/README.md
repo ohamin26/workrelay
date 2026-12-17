@@ -21,7 +21,7 @@ New to WorkRelay? Start with the [installation command and first request](../REA
 These guides describe the skill, contribution, release workflow, and the optional external runner. You do not need a GitHub Project, tmux, OMX, or the archived runner to use WorkRelay. English guides are the default; select the linked Korean edition at the top of each guide.
 
 - **Design and acceptance:** [PR workflow design](pr-workflow/design.md) · [archived runner guide](standalone-runner/archive.md).
-- **Measurement:** [Codex with and without WorkRelay: results and reproduction](benchmark/comparison.md).
+- **Measurement:** [When does WorkRelay help? Stale PR checks and local task costs](benchmark/comparison.md).
 - **Contributions:** [issue and PR workflow](github-project/workflow.md) · [branch naming](github-project/branch-naming.md).
 - **Release operations:** [current package release checks](self-hosting/rollout.md) · [historical v1.0.0 release record](self-hosting/stable/release.md).
 

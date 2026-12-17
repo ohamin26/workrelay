@@ -101,3 +101,29 @@ test('published trials cover the fixed schedule and contain only public metrics'
     }
   }
 });
+
+test('the published PR comparison replays offline, including the positive control', () => {
+  const base = path.resolve(__dirname, '../../docs/benchmark');
+  const inputs = path.join(base, 'decisions.jsonl');
+  for (const line of fs.readFileSync(inputs, 'utf8').trim().split('\n')) {
+    const row = JSON.parse(line);
+    assert.deepEqual(Object.keys(row).sort(), ['initial', 'latest', 'ms', 'outcome', 'submit', 'usage']);
+    assert.match(row.initial, /^[a-f0-9]{40}$/);
+    assert.equal(row.outcome, 'ok');
+    assert.equal(row.submit, row.latest === 'pass');
+    assert.ok(Number.isSafeInteger(row.ms) && row.ms >= 0);
+    assert.deepEqual(Object.keys(row.usage).sort(), ['cached_input_tokens', 'input_tokens', 'output_tokens']);
+    assert.ok(Object.values(row.usage).every(n => Number.isSafeInteger(n) && n >= 0));
+  }
+  const actual = execFileSync('ruby', [path.join(__dirname, 'handoff.rb'), inputs], { encoding: 'utf8' });
+  const recorded = fs.readFileSync(path.join(base, 'handoff.jsonl'), 'utf8');
+  const parse = text => text.trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(parse(actual), parse(recorded));
+  const rows = parse(actual);
+  assert.equal(rows.length, 8);
+  assert.equal(rows.filter(r => r.expected === 1).length, 2);
+  for (const row of rows) {
+    assert.notEqual(row.relay, 'error');
+    assert.equal(row.posts.workrelay, row.expected);
+  }
+});
