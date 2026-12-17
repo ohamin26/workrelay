@@ -843,6 +843,8 @@ class PullRequestHandoffTest
   end
 end
 
-Dir.mktmpdir('workrelay-pr-handoff-test-') do |directory|
-  PullRequestHandoffTest.new(File.realpath(directory)).run
+if $PROGRAM_NAME == __FILE__
+  Dir.mktmpdir('workrelay-pr-handoff-test-') do |directory|
+    PullRequestHandoffTest.new(File.realpath(directory)).run
+  end
 end
