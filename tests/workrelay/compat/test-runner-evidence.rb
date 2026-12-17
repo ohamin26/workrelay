@@ -255,6 +255,19 @@ class RunnerEvidenceCompatibilityTest
       receipt = JSON.parse(File.binread(File.join(@records, "#{TASK}.reviewed.handoff.json")))
       assert(receipt.values_at('run', 'verifiedHead', 'prUrl') == ['reviewed', @sha, PR_URL], 'handoff receipt lost the verified run or PR')
     end
+    test('an unsupported required runner revision cannot strand the existing verified task') do
+      criteria = JSON.parse(File.read(File.join(@root, 'criteria.json')))
+      criteria.first['method'] = 'Inspect checkout and compare captured hashes'
+      change = write_json('change', { previousPlanSha256: @plan_sha, summary: 'Check hashes too',
+                                     reason: 'Requested review', criteria: criteria })
+      flags = ['--intake', @intake, '--change', change]
+      preview = JSON.parse(cli('verify.rb', 'propose', *flags))
+      assert(preview.fetch('runnerWarning').include?('archived runner'), 'missing producer compatibility warning')
+      cli('verify.rb', 'revise', *flags, '--approve-change', preview.fetch('proposalSha256'),
+          '--approval-ref', 'compat-review', status: 64)
+      current = JSON.parse(cli('verify.rb', 'current', '--intake', @intake))
+      assert(current['planSha256'] == @plan_sha && handoff['status'] == 'handed_off', 'original plan no longer usable')
+    end
     test('the original prompt, session, logs and runner receipt retain their bytes') do
       assert(snapshot(*@originals.keys) == @originals, 'the original registered artifacts were overwritten')
     end

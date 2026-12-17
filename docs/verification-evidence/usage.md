@@ -33,6 +33,30 @@ ruby "$SKILL_DIR/scripts/verify.rb" plan --intake "$RECORDS_DIR/$TASK.intake.jso
 
 `plan` creates `$TASK.verification-plan.json` next to the intake receipt in `recordsDir`. Its JSON output includes `planSha256`, the SHA-256 of the plan file bytes, and the plan criteria. Keep the plan private and do not leak stdout into a public log. Every profile verification item is also added as a required behavior criterion beginning with `profile-1`. The command refuses to overwrite a conflicting plan.
 
+## Revise a requirement without rewriting history
+
+**Source skill 0.7.0 or later.** The published npm package 1.1.0 predates this command. Do not mix older helpers into a revised task. A failed check by itself is not a requirement change: fix the work and record another run. When the user changes the outcome, use the [approval steps](../../skills/workrelay/references/verification.md) instead.
+
+For example, the original request required preserving a document. The user now requires a paragraph citation for each finding too. Read the current plan with `ruby "$SKILL_DIR/scripts/verify.rb" current --intake "$INTAKE"` and prepare a private change file like this:
+
+```json
+{
+  "previousPlanSha256": "<current planSha256>",
+  "summary": "Require a paragraph citation for every finding.",
+  "reason": "Reviewers need to trace each finding back to the source.",
+  "criteria": [
+    { "id": "original-retained", "kind": "scope", "required": true, "method": "Compare bytes", "outcome": "Source is unchanged" },
+    { "id": "citations", "kind": "behavior", "required": true, "method": "Check every reference", "outcome": "Each finding cites a source paragraph" }
+  ]
+}
+```
+
+This is the complete task-specific list, not a patch. Profile requirements stay fixed. Run `propose` to compare both versions; only `revise` with explicit approval of the matching proposal and a decision reference activates the change. The reference records an operator attestation, not an authenticated identity. An amended plan cannot require the archived runner's original-plan evidence. If this blocks a task, do not bypass the check.
+
+Version 1 and its runs keep their original bytes. Each `$TASK.verification-plan@N.json` stores the previous digest, change, reason and approval. The private `$TASK.approved-plans.sha256` log pins each successor in order. Keep the whole record set together. A missing file, gap or inconsistent digest blocks use; restore a trusted backup rather than editing the log. This does not protect against replacing the entire local history.
+
+After approval, even a previously passing commit needs a new run with the current **plan** digest, not the proposal digest. Recheck all criteria and hand off that run. This does not change the target, grant permission to publish, or approve a merge.
+
 ### Optional proof from the existing validation runner
 
 The default Codex or Claude Code path does not require a separate runner. A person may record an actually observed manual criterion as manual evidence. Do not describe a written claim as a test run, and do not use a successful command exit alone to claim that an unobserved behavior passed.

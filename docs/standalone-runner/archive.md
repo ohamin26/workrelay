@@ -27,7 +27,9 @@ For the first binding, pass the original registration file to the current skill:
 
 ## Upgrade or retire the old helper safely
 
-The npm WorkRelay package and the runner are separate products. The WorkRelay package version is `1.1.0`; the skill's own `skills/workrelay/VERSION` is independently versioned (`0.6.0`) and is not the npm version. The standalone CLI was removed from the current source checkout; neither the 1.0.3 nor the 1.1.0 npm package contains it. Runner users should keep their existing runner checkout/configuration separate from the skill installation.
+The npm WorkRelay package and the runner are separate products. The published `workrelay@1.1.0` contains skill version `0.6.0`; the skill's own `skills/workrelay/VERSION` is independent of the npm version. The standalone CLI was removed from the current source checkout; neither the 1.0.3 nor the 1.1.0 npm package contains it. Runner users should keep their existing runner checkout/configuration separate from the skill installation.
+
+This archived evidence producer reads only the original plan. It cannot certify [revised criteria](../verification-evidence/usage.md). Never use the archived helpers to submit an amended task.
 
 Before replacing or retiring an old helper, stop its active commands and preserve a byte-for-byte backup of its configuration plus the exact checkout/tag/commit. Keep existing registered worktrees, prompts, logs, and private WorkRelay records in place. Compare the proposed files before changing anything; do not auto-overwrite local edits, symlinks, or existing data. Validate one existing task using its original registration and frozen command. Rollback means restoring the backed-up helper code/configuration—not deleting/recreating worktrees or overwriting newer records. This guide does not provide a migration that converts runner sessions to a new session manager.
 

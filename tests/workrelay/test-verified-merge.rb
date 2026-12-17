@@ -677,6 +677,43 @@ class VerifiedMergeTest
         end
       end
     end
+    test('a new plan invalidates handoff and merge until reverified, without granting merge approval') do
+      criteria = json(File.join(@root, 'criteria.json'))
+      criteria.first['outcome'] = 'Original text and file permissions stay unchanged'
+      change = write_json(File.join(@root, 'change.json'), {
+        'previousPlanSha256' => @plan, 'summary' => 'Include permissions', 'reason' => 'User request',
+        'criteria' => criteria
+      })
+      flags = ['--intake', @intake, '--change', change]
+      proposal = prepare('verify.rb', 'propose', *flags)
+      approved = prepare('verify.rb', 'revise', *flags, '--approve-change', proposal.fetch('proposalSha256'),
+                         '--approval-ref', 'review-1')
+      @plan = approved.fetch('planSha256')
+      status = prepare('status.rb', '--intake', @intake, '--run', RUN)
+      assert(status.dig('actions', 'handoff', 'status') == 'blocked', 'superseded plan still eligible')
+      assert(!script('handoff.rb', *parameters).last.success?, 'old handoff reused after amendment')
+      refuse(*approval)
+      assert(requests.empty?, 'stale plan reached GitHub')
+      no_mutation
+
+      verification('amended', observed_at: FIRST_OBSERVATION + 1)
+      refuse(*approval, run: 'amended')
+      assert(requests.empty?, 'new run reused the old handoff')
+      handoff = prepare('handoff.rb', *parameters('amended'))
+      assert(handoff.values_at('verifiedHead', 'prUrl') == [@head, PR_URL], 'new handoff changed destination')
+      refuse(expected: 'approval_required', run: 'amended')
+      no_mutation
+      verification('later-failure', state: 'blocked', check_status: 'fail', observed_at: FIRST_OBSERVATION + 2)
+      File.write(@log, '')
+      assert(!script('handoff.rb', *parameters('amended')).last.success?, 'older passing revision still eligible')
+      refuse(*approval, run: 'amended')
+      assert(requests.empty?, 'outdated run reached GitHub')
+      no_mutation
+      verification('amended-pass', observed_at: FIRST_OBSERVATION + 3)
+      prepare('handoff.rb', *parameters('amended-pass'))
+      confirmed(*approval, run: 'amended-pass')
+      one_mutation
+    end
     puts 'Verified merge tests passed'
   end
 end
