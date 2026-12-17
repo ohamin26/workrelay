@@ -70,6 +70,9 @@ module WorkRelayStatus
 
   def inspect_plan(intake)
     unless present?(File.join(intake.records, WorkRelayVerify.plan_filename(intake.task)))
+      unless WorkRelayVerify.revision_pins(intake).empty?
+        return ['invalid', action(false, 'The original plan is missing. Inspect the private revision history.')]
+      end
       return ['missing', action(true, 'Provide verification criteria to freeze a new plan.')]
     end
 

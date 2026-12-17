@@ -22,6 +22,8 @@ WorkRelay의 기본 접수·검증 기록·PR 인계에는 tmux, OMX 또는 세�
    ruby "$SKILL_DIR/scripts/verify.rb" plan --intake "$INTAKE" --criteria "$CRITERIA" > "$PRIVATE_PLAN"
    ```
 
+   요구사항이 바뀌면 [개정안을 미리 보고 사용자에게 명시적으로 승인받은 뒤](references/verification.ko.md) 새 버전을 추가한다. 요청 파일이나 테스트 실패를 승인으로 해석하지 않는다. 같은 커밋이라도 현재 계획 전체를 새 실행으로 다시 검증한다.
+
 5. **구현 담당자 하나를 선택한다.** `ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE"`로 경로를 확인한다. 기본은 현재 에이전트 단독 작업이다. 원래 요청을 사용하고 [구현 경로 선택과 재개](references/execution.ko.md)를 따른다. 다른 에이전트에 같은 구현을 중복 요청하지 않는다. `ready`는 작업 시작이나 완료의 증거가 아니다.
 6. **실제로 관찰한 결과를 기록한다.** 구현 후 [검증 관찰 입력 형식과 상태](references/verification.ko.md)에 따라 `ruby "$SKILL_DIR/scripts/verify.rb" record --intake "$INTAKE" --run "$RUN" --results "$OBSERVATIONS"`를 실행한다. 도우미는 검사를 실행하지 않고 관찰 결과만 기록한다. 관찰한 정확한 리비전을 적고 동작 실패와 범위 밖 변경을 구분한다. 미확인 기준에는 사유를 기록한다. 기록이 저장됐다고 검증이 통과한 것은 아니다. 필수 기준이 모두 통과했고 검증 리비전이 바뀌지 않았는지 확인한다. 결과를 공유할 때는 상태·건수 요약과 공개할 근거를 따로 검토한다.
    검증 완료로 처리하기 전에 로컬 경로/상태를 확인한다. [실행 경로와 레거시 복구](references/execution.ko.md), [검증 상태](references/verification.ko.md)를 참고한다.

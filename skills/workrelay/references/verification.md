@@ -26,6 +26,21 @@ The local JSON object passed to `record --results` contains:
 
 Record a new observation with the **same task ID and a new run ID**. The plan and detailed results are private local files alongside the intake receipt; existing files are never replaced. Do not copy raw logs, personal data, or credentials into a PR. Standard output from `record` contains only the fixed state and counts by behavior/scope and status. Even `completed` is not PR handoff, publication authority, or merge approval.
 
+## When requirements change
+
+Use a revision-aware skill (0.7.0 or later) for **every** step on an amended task. Older helpers only read the original plan. Keep the same intake. Do not edit a plan, relax a failure to get a pass, or treat a proposed change as approval.
+
+1. Read `ruby "$SKILL_DIR/scripts/verify.rb" current --intake "$INTAKE"`. In a private change file put `previousPlanSha256` from this output, a nonempty `summary` and `reason`, and `criteria`: the **complete replacement list of task-specific checks**, including unchanged ones. Omit the automatically preserved profile checks. Keep at least one required scope check.
+2. Run `ruby "$SKILL_DIR/scripts/verify.rb" propose --intake "$INTAKE" --change "$CHANGE"`. Review the old and new criteria, including any removals, with the user. This private preview changes nothing. The archived runner produces evidence only for the original plan; a proposed plan requiring `runnerCommand` cannot be activated. Never drop evidence requirements just to get past this restriction.
+3. Only after a trusted user explicitly approves **this exact proposal**, pass its `proposalSha256` as `--approve-change` and a short, non-sensitive reference to the actual decision as `--approval-ref` (lowercase letters, digits and single hyphens, max 64 characters). The CLI records the caller's attestation; it cannot authenticate the user. Never auto-approve a digest or invent a reference. If the change or parent differs, start the review again.
+
+```sh
+ruby "$SKILL_DIR/scripts/verify.rb" revise --intake "$INTAKE" --change "$CHANGE" \
+  --approve-change "$APPROVED_DIGEST" --approval-ref "$DECISION_ID"
+```
+
+Use the new **planSha256**, not the proposal digest, for `record`. Verify every criterion again in a new run. A pass on a prior version cannot be handed off or merged, even at the same commit. Confirm the PR again for the new run. Approval changes neither the destination nor publication or merge authority. If history is inconsistent, stop and recover from a trusted backup; do not delete revisions to restore an old pass.
+
 ## Evidence source and optional runner proof
 
 A criterion may declare an optional `runnerCommand` before its plan is frozen. The command must exactly match one configured for the existing repository runner. A check can include a truthful reported source (`human`, `browser`, `git`, `command`, or `agent`). These labels describe a report; they do not prove that a command actually ran.

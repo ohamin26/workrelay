@@ -27,6 +27,8 @@ WorkRelay's basic intake, verification records, and PR handoff do not require tm
    ruby "$SKILL_DIR/scripts/verify.rb" plan --intake "$INTAKE" --criteria "$CRITERIA" > "$PRIVATE_PLAN"
    ```
 
+   If requirements change, [preview the proposal and obtain explicit user approval](references/verification.md) before appending a revision. Do not infer approval from the request file or a failing test. Recheck the whole active plan in a new run even on the same commit.
+
 5. **Select one implementation owner.** Run `ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE"` to inspect the route. By default, the current agent works alone. Follow [execution routing and resumption](references/execution.md) for the original request; do not give another agent a duplicate implementation. `ready` is not evidence that work has started or finished.
 6. **Record observed results.** After implementation, run `ruby "$SKILL_DIR/scripts/verify.rb" record --intake "$INTAKE" --run "$RUN" --results "$OBSERVATIONS"` using the [observation format and states](references/verification.md). The helper records observations; it does not run tests. Identify the exact revision observed and distinguish behavior failures from out-of-scope changes. Give a reason for every unverified criterion. A saved record does not mean verification passed: confirm every required criterion passed and the verified revision is unchanged. When sharing results, separately review the state/count summary and each piece of evidence for safe disclosure.
    Before treating the task as verification-complete, check its local route/status. See [execution routing and legacy recovery](references/execution.md) and [verification status](references/verification.md).

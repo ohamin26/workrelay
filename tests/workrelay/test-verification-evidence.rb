@@ -251,6 +251,99 @@ class VerificationEvidenceTest
     end
   end
 
+  def revisions
+    change_file = File.join(@cwd, 'change.json')
+    options = ['--intake', @intake, '--change', change_file]
+    current = ['verify.rb', 'current', '--intake', @intake]
+    propose = ['verify.rb', 'propose', *options]
+    revise = ['verify.rb', 'revise', *options]
+    change = { 'previousPlanSha256' => @plan_digest, 'summary' => 'Require the second review',
+               'reason' => REASON, 'criteria' => criteria }
+    change['criteria'].last['required'] = true
+    write_json(change_file, change)
+    original_run = File.binread(run_file('accepted'))
+    approval = nil
+
+    test('proposal is read-only and approval must identify the exact change and a user decision') do
+      before = Dir.children(@records).sort
+      preview = success(*propose)
+      assert(preview['previousCriteria'].last['required'] == false && preview['criteria'].last['required'],
+             'preview did not show before and after criteria')
+      approval = ['--approve-change', preview.fetch('proposalSha256'), '--approval-ref', 'decision-42']
+      rejection(*revise)
+      rejection(*revise, *approval.take(2))
+      rejection(*revise, *approval.take(2), '--approval-ref', ' ')
+      rejection(*revise, '--approve-change', '0' * 64, '--approval-ref', 'decision-42')
+      [change.merge('reason' => 'Another reason'), change.merge('summary' => 'Changed'),
+       change.merge('criteria' => criteria.drop(1)), change.merge('approved' => true),
+       change.merge('previousPlanSha256' => '0' * 64)].each do |other|
+        write_json(change_file, other)
+        rejection(*revise, *approval)
+      end
+      [change.merge('reason' => ' '), change.merge('criteria' => criteria),
+       change.merge('criteria' => [criteria.first])].each do |bad|
+        write_json(change_file, bad)
+        rejection(*propose)
+      end
+      write_json(change_file, change)
+      File.open(File.join(@records, "#{TASK}.handoff.lock"), File::RDWR) do |lock|
+        assert(lock.flock(File::LOCK_EX | File::LOCK_NB), 'lock unavailable')
+        rejection(*revise, *approval)
+      end
+      assert(before == Dir.children(@records).sort && success(*current)['planSha256'] == @plan_digest,
+             'a proposal or a rejected change altered history')
+    end
+
+    test('approved revisions preserve history and reject old hashes even when the commit stays the same') do
+      revised = success(*revise, *approval)
+      assert(revised == success(*current) && revised['planVersion'] == 2, 'active plan did not advance')
+      assert(revised['criteria'].first['id'] == 'profile-1', 'profile lost')
+      rejection(*revise, *approval)
+      reject_run('obsolete', results)
+      assert(!completed_status('accepted').success?, 'the old plan still allows completion')
+      assert(File.binread(run_file('accepted')) == original_run && Digest::SHA256.file(plan_file).hexdigest == @plan_digest,
+             'original evidence was changed')
+      fresh = results.merge('planSha256' => revised.fetch('planSha256'))
+      reject_run('missing-review', fresh)
+      fresh['checks'][-1] = { 'id' => 'extra-review', 'status' => 'pass', 'evidence' => EVIDENCE }
+      record('rechecked', fresh)
+      assert(completed_status('rechecked').success?, 'new run did not qualify')
+      file = File.join(@records, "#{TASK}.verification-plan@2.json")
+      raw = File.binread(file)
+      stored = JSON.parse(raw)
+      assert(Digest::SHA256.hexdigest(raw) == revised['planSha256'] && (File.stat(file).mode & 0o777) == 0o600,
+             'the revision is not pinned to its private bytes')
+      assert(stored['change'] == change && stored['userApproval'] == { 'proposalSha256' => approval[1], 'reference' => approval[3] },
+             'revision lost approval or changes')
+      write_json(change_file, change.merge('previousPlanSha256' => revised['planSha256'],
+                                          'criteria' => criteria, 'summary' => 'Restore optional review'))
+      next_hash = success(*propose).fetch('proposalSha256')
+      third = success(*revise, '--approve-change', next_hash, '--approval-ref', 'decision-43')
+      assert(third['planVersion'] == 3 && third['planSha256'] != @plan_digest, 'reverted criteria recycled the old plan')
+      reject_run('recycled', results)
+      assert(!completed_status('rechecked').success?, 'superseded run still qualifies')
+      ledger = File.join(@records, "#{TASK}.approved-plans.sha256")
+      pins = File.binread(ledger)
+      assert(pins.lines(chomp: true) == [revised['planSha256'], third['planSha256']], 'wrong approval order')
+      File.binwrite(ledger, pins.lines.first)
+      rejection(*current)
+      File.binwrite(ledger, pins)
+      latest = File.join(@records, "#{TASK}.verification-plan@3.json")
+      backup = File.join(@cwd, 'revision.backup')
+      File.rename(latest, backup)
+      rejection(*current)
+      File.rename(backup, latest)
+      assert(success(*current) == third, 'restoring the original bytes did not recover the approved version')
+      File.binwrite(file, raw + "\n")
+      rejection(*current)
+      File.unlink(file)
+      rejection(*current)
+      File.symlink(plan_file, file)
+      rejection(*current)
+      assert(Digest::SHA256.file(plan_file).hexdigest == @plan_digest, 'history traversal changed v1')
+    end
+  end
+
   def run
     test('plan pins the exact frozen bytes from a genuine 0.1.0 intake') do
       plan_summary = success(*plan_args)
@@ -468,6 +561,7 @@ class VerificationEvidenceTest
       assert(File.symlink?(linked) && File.binread(path) == original, 'linked run was overwritten')
     end
 
+    revisions
     puts 'Verification evidence tests passed'
   end
 end

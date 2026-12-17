@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative 'intake'
+require_relative 'lib/plan_revisions'
 require 'time'
 
 module WorkRelayVerify
@@ -24,9 +25,14 @@ module WorkRelayVerify
 
   USAGE = <<~TEXT
     Usage: ruby verify.rb plan   --intake RECEIPT.json --criteria CRITERIA.json
+           ruby verify.rb current --intake RECEIPT.json
+           ruby verify.rb propose --intake RECEIPT.json --change CHANGE.json
+           ruby verify.rb revise  --intake RECEIPT.json --change CHANGE.json
+                                 --approve-change PROPOSAL_SHA256 --approval-ref DECISION_ID
            ruby verify.rb record --intake RECEIPT.json --run RUN --results RESULTS.json
 
-    Freeze behavioral and scope criteria against an existing intake receipt.
+    Freeze criteria or preview a change to the current plan. Only revise after
+    explicit user approval of that proposal. Keep plans and proposals private.
     Save private local observations without executing checks or accessing remotes.
     Plan output is private. Record output contains only state and result counts.
   TEXT
@@ -42,8 +48,11 @@ module WorkRelayVerify
     command, *flags = args
     required = case command
                when 'plan' then %w[--intake --criteria]
+               when 'current' then %w[--intake]
+               when 'propose' then %w[--intake --change]
+               when 'revise' then %w[--intake --change --approve-change --approval-ref]
                when 'record' then %w[--intake --run --results]
-               else raise InvalidInput, 'Choose plan or record. Use --help for usage.'
+               else raise InvalidInput, 'Unknown verification command. Use --help for usage.'
                end
     options = {}
     flags.each_slice(2) do |flag, value|
@@ -228,6 +237,8 @@ module WorkRelayVerify
   end
 
   def freeze_plan(options, intake, verifier_version)
+    raise RecordError, 'Preserve the original plan and revision history.' unless revision_pins(intake).empty?
+
     raw = WorkRelayIntake.read_regular(options.fetch('--criteria'), INPUT_LIMIT, 'Criteria')
     extra = json(raw, 'Criteria')
     raise InvalidInput, 'Criteria must be an array.' unless extra.is_a?(Array)
@@ -243,7 +254,7 @@ module WorkRelayVerify
     { 'planSha256' => Digest::SHA256.hexdigest(content), 'criteria' => criteria }
   end
 
-  def load_plan(intake)
+  def original_plan(intake)
     raw = read_private(File.join(intake.records, plan_filename(intake.task)), 'Verification plan')
     plan = WorkRelayIntake.object(json(raw, 'Verification plan'), PLAN_KEYS, 'Verification plan')
     unless plan['schemaVersion'].is_a?(Integer) && plan['schemaVersion'] == 1 &&
@@ -491,10 +502,12 @@ module WorkRelayVerify
     intake = intake_snapshot(options.fetch('--intake'))
     raw_version = WorkRelayIntake.read_regular(File.expand_path('../VERSION', __dir__), 128, 'Skill version')
     verifier_version = WorkRelayIntake.version(raw_version.strip, 'Verifier skill version')
-    payload = if command == 'plan'
-                freeze_plan(options, intake, verifier_version)
-              else
-                with_task_lock(intake) { record_run(options, intake, verifier_version) }
+    payload = case command
+              when 'plan' then freeze_plan(options, intake, verifier_version)
+              when 'current' then current_plan(intake)
+              when 'propose' then propose_change(options, intake)
+              when 'revise' then with_task_lock(intake) { revise_plan(options, intake, verifier_version) }
+              when 'record' then with_task_lock(intake) { record_run(options, intake, verifier_version) }
               end
     puts JSON.pretty_generate(payload)
     0

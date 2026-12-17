@@ -839,6 +839,35 @@ class PullRequestHandoffTest
       end
     end
     registered_handoff
+    test('a superseded pass cannot create a PR, but a new passing run can submit the same commit') do
+      criteria = json_read(@criteria)
+      criteria.first['method'] = 'Compare report hashes before and after review'
+      change = File.join(@root, 'change.json')
+      json_write(change, 'previousPlanSha256' => @plan, 'summary' => 'Use hashes for preservation',
+                         'reason' => 'Requested during review', 'criteria' => criteria)
+      flags = ['--intake', @intake, '--change', change]
+      proposal = prepare('verify.rb', 'propose', *flags)
+      revised = prepare('verify.rb', 'revise', *flags, '--approve-change', proposal.fetch('proposalSha256'),
+                        '--approval-ref', 'review-2')
+      # Missing either half must not turn the historical pass back into a current one.
+      %w[verification-plan@2.json approved-plans.sha256].each do |suffix|
+        file = File.join(@records, "#{TASK}.#{suffix}")
+        backup = File.join(@root, "backup.#{suffix}")
+        File.rename(file, backup)
+        begin
+          reject(*publish)
+          assert_locally_rejected
+        ensure
+          File.rename(backup, file)
+        end
+      end
+      reject(*publish)
+      assert_locally_rejected
+      verify('current-plan', plan: revised.fetch('planSha256'), observed_at: SECOND_OBSERVATION)
+      success(*publish, run: 'current-plan')
+      receipt = json_read(handoff_path('current-plan'))
+      assert(posts == 1 && receipt['planSha256'] == revised['planSha256'], 'handoff lost the approved version')
+    end
     puts 'Portable PR handoff tests passed'
   end
 end
