@@ -87,3 +87,17 @@ test('keep errors and timeouts; missing counts are not free tokens', () => {
   assert.deepEqual(usage(JSON.stringify({ type: 'turn.completed', usage: counts })), counts);
   assert.equal(usage('{"type":"turn.failed"}'), null);
 });
+
+test('published trials cover the fixed schedule and contain only public metrics', () => {
+  const file = path.resolve(__dirname, '../../docs/benchmark/results.jsonl');
+  const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  validate(rows);
+  const fields = 'arm claim initial input missed ms outcome relay repeat scope task usage'.split(' ');
+  for (const row of rows) {
+    assert.deepEqual(Object.keys(row).sort(), fields);
+    if (row.usage) {
+      assert.deepEqual(Object.keys(row.usage).sort(), ['cached_input_tokens', 'input_tokens', 'output_tokens']);
+      assert.ok(row.usage.cached_input_tokens <= row.usage.input_tokens);
+    }
+  }
+});
