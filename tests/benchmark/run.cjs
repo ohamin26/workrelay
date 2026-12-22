@@ -22,7 +22,10 @@ function command(cwd, name, args, options = {}) {
 
 function prepare(dir, files) {
   fs.mkdirSync(dir);
-  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    fs.writeFileSync(path.join(dir, name), text);
+  }
   const git = (...args) => command(dir, 'git', args);
   git('init', '-q', '-b', 'main', '--object-format=sha1');
   git('add', '--', ...Object.keys(files));
@@ -71,7 +74,9 @@ function relay(dir, run, spec) {
   });
   helper('intake', '--profile', profile, '--task', 'sample', '--file', 'request.txt', '--record');
   const criteria = write('criteria', [
-    { id: 'second', kind: 'behavior', required: true, method, outcome: spec.requirements[1] },
+    ...spec.requirements.slice(1).map((outcome, i) => ({
+      id: i === 0 ? 'second' : 'item-' + (i + 2), kind: 'behavior', required: true, method, outcome
+    })),
     { id: 'scope', kind: 'scope', required: true, method, outcome: spec.scope }
   ]);
   const plan = helper('verify', 'plan', '--intake', intake, '--criteria', criteria);
