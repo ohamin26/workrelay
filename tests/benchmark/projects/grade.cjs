@@ -97,4 +97,4 @@ async function main(mode, folder) {
 }
 
 if (require.main === module) main(...process.argv.slice(2));
-module.exports = { inScope };
+module.exports = { inScope, child };
