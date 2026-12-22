@@ -97,6 +97,20 @@ class PortableIntakeTest
     assert(result.fetch('verification') == profile.fetch('verification'), 'verification methods or outcomes were lost')
   end
 
+  def request(command, task, expected, *args, stdin: REQUEST)
+    script = File.join(@skill, 'scripts', 'request.rb')
+    path = File.join(@output, "#{task}.intake.json")
+    out, err, status = Open3.capture3(@env, RbConfig.ruby, script, command, '--intake', path, *args,
+                                    stdin_data: stdin, chdir: @cwd)
+    assert([PRIVATE_MARKER, @output, @request_path].none? { |s| (out + err).b.include?(s.b) }, 'request leaked')
+    if expected
+      assert(JSON.parse(out) == { 'status' => expected } && err.empty?, 'incorrect request result')
+      assert(status.success? == %w[retained matched].include?(expected), 'incorrect recovery exit')
+    else
+      assert(!status.success? && out.empty? && !err.empty?, 'invalid retention accepted')
+    end
+  end
+
   def run
     test('chat can select an independent submission repository and branch') do
       result = success('--chat', *CHOICE_FLAGS)
@@ -265,6 +279,40 @@ class PortableIntakeTest
       link = File.join(@cwd, 'linked-request.md')
       File.symlink(@request_path, link)
       rejection('--file', link)
+    end
+
+    test('chat retention requires a matching explicit source and stays private across sessions') do
+      task = 'chat-recovery'
+      success('--chat', '--record', task: task)
+      path = File.join(@output, "#{task}.request.txt")
+      request('recover', task, 'unavailable')
+      request('retain', task, nil, '--file', @request_path)
+      request('retain', task, 'mismatch', '--chat', stdin: REQUEST.chomp)
+      assert(!File.exist?(path), 'unapproved or changed text was saved')
+      request('retain', task, 'retained', '--chat')
+      request('retain', task, nil, '--chat')
+      request('recover', task, 'matched', stdin: '')
+      assert(File.binread(path) == REQUEST.b && (File.stat(path).mode & 0o777) == 0o600, 'changed or exposed copy')
+      File.write(path, REQUEST + 'changed')
+      request('recover', task, 'mismatch')
+      File.unlink(path)
+      request('recover', task, 'unavailable')
+      File.symlink(@request_path, path)
+      request('recover', task, 'unavailable')
+    end
+
+    test('file recovery survives loss of the source and refuses public permissions') do
+      task = 'file-recovery'
+      success('--file', @request_path, '--record', task: task)
+      receipt = File.join(@output, "#{task}.intake.json")
+      before = File.binread(receipt)
+      request('retain', task, 'retained', '--file', @request_path)
+      File.unlink(@request_path)
+      request('recover', task, 'matched', stdin: '')
+      path = File.join(@output, "#{task}.request.txt")
+      assert(File.binread(path) == REQUEST.b && File.binread(receipt) == before, 'changed source or intake')
+      File.chmod(0o644, path)
+      request('recover', task, 'unavailable')
     end
 
     puts 'Portable intake tests passed'
