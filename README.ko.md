@@ -22,7 +22,7 @@ Node.js 22 이상(npx 포함)과 Ruby를 준비하고 **터미널**에서 실행
 npx workrelay@latest init
 ```
 
-**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 선택합니다. 설치는 사용자 환경에 이뤄지므로 프로젝트마다 반복할 필요가 없습니다. WorkRelay 설치만으로 npm 로그인이나 GitHub CLI가 필요하지 않습니다. 자동화 환경에서는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요. 게시 이후 재현 가능한 버전 고정이 필요하면 `npx workrelay@1.1.0 init`을 사용하세요.
+**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 선택합니다. 설치는 사용자 환경에 이뤄지므로 프로젝트마다 반복할 필요가 없습니다. WorkRelay 설치만으로 npm 로그인이나 GitHub CLI가 필요하지 않습니다. 자동화 환경에서는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요. 게시 이후 재현 가능한 버전 고정이 필요하면 `npx workrelay@1.2.0 init`을 사용하세요.
 
 [설치·문제 해결](docs/installation/quickstart.ko.md) · [설치와 베타 교체](docs/installation/npm.ko.md) · [npm 패키지](https://www.npmjs.com/package/workrelay) · [최신 GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/latest)
 
@@ -43,6 +43,12 @@ $workrelay 이 README의 설치 안내를 검토해줘. 원본은 수정하지 �
 ```
 
 작업 폴더, 비공개 기록 위치, 완료로 볼 관찰 가능한 결과를 정하세요. 현재 스킬은 tmux, OMX, 보관된 독립 실행기 없이 사용할 수 있습니다. 로컬 검증은 PR이나 릴리스가 아닙니다.
+
+### 중단한 작업 이어가기
+
+예시: “이 작업의 결정 사항과 실패 이유, 마지막 검사와 다음 행동을 비공개 체크포인트로 남겨줘.” 다음 대화에서는 같은 작업 ID와 기록 위치를 지정하고 [체크포인트 복구](skills/workrelay/references/execution.ko.md#task-checkpoints)를 요청하세요.
+
+기본 접수는 원문 대신 지문만 저장합니다. 민감하지 않은 최초 요청을 나중에 복구하려면 원문이 있을 때 보존을 명시적으로 허용하세요. 제출 저장소와 대상 브랜치를 나중에 확정해도 게시·병합 권한이 생기지는 않습니다.
 
 ## 3. PR 인계 요청
 

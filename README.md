@@ -24,7 +24,7 @@ npx workrelay@latest init
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). The installer adds the skill to your user environment, so you do not repeat this for each project. You do not need to log in to npm or install GitHub CLI just to install WorkRelay.
 
-For unattended installation, use `npx workrelay@latest init --agent codex`, `--agent claude-code`, or `--agent both`. For a reproducible version pin after release, use `npx workrelay@1.1.0 init`.
+For unattended installation, use `npx workrelay@latest init --agent codex`, `--agent claude-code`, or `--agent both`. For a reproducible version pin after release, use `npx workrelay@1.2.0 init`.
 
 [Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay) · [Latest GitHub release](https://github.com/ohamin26/workrelay/releases/latest)
 
@@ -47,6 +47,12 @@ $workrelay Review the installation instructions in this README. Do not change th
 ```
 
 Tell WorkRelay which project folder to use, where to keep private task records, and what observable result counts as complete. The current skill works without tmux, OMX, or the archived standalone runner. A review plan or a successful local check is not a PR or release.
+
+### Resume an interrupted task
+
+Try: “Save the decisions, failed approaches, last check and next action in a private checkpoint.” In the next conversation, give the same task ID and records location and ask to [recover the checkpoint](skills/workrelay/references/execution.md#task-checkpoints).
+
+Intake stores a fingerprint by default. To recover a non-sensitive request later, explicitly permit retention while the original is available. You can confirm the repository and base branch later without granting permission to publish or merge.
 
 ## 3. Request a PR handoff
 

@@ -17,7 +17,7 @@ For a feature rather than a docs change, see the [mobile browser case (in Korean
 You need Node.js 22 or later (including `npx`) and Ruby. Have Codex or Claude Code installed before selecting it. In a terminal, run:
 
 ```sh
-npx workrelay@1.1.0 init
+npx workrelay@1.2.0 init
 ```
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). Installation is per user, so you do not need to repeat it for each project. It does not require npm login, GitHub CLI, or GitHub credentials.
@@ -25,12 +25,12 @@ Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in t
 To choose without the interactive menu:
 
 ```sh
-npx workrelay@1.1.0 init --agent codex
-npx workrelay@1.1.0 init --agent claude-code
-npx workrelay@1.1.0 init --agent both
+npx workrelay@1.2.0 init --agent codex
+npx workrelay@1.2.0 init --agent claude-code
+npx workrelay@1.2.0 init --agent both
 ```
 
-The installer leaves an identical existing skill unchanged. If it finds a beta, edited, partial, or otherwise different installation—including a 1.0.3 installation—it stops without overwriting it. Version 1.1.0 changes verification and routing requirements; use the [backed-up upgrade and recovery steps](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md) before replacing an existing copy.
+The installer leaves an identical existing skill unchanged. If it finds a beta, edited, partial, or otherwise different installation—including a 1.1.0 installation—it stops without overwriting it. Use the [backed-up upgrade and recovery steps](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md) before replacing an existing copy.
 
 ## Start a task
 
@@ -49,6 +49,12 @@ $workrelay Review this README's setup instructions. Do not edit the original. Fo
 ```
 
 The example stops after intake. Before doing the work, agree on the project folder, a private location for task records, the observable completion criteria, and what must not change. Installing WorkRelay does not authorize it to edit, publish, commit, or open a pull request.
+
+## Resume an interrupted task
+
+Try: “Save the decisions, failed approaches, last check and next action in a private checkpoint.” In the next conversation, give the same task ID and records location and ask to [recover the checkpoint](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.md#task-checkpoints).
+
+Intake stores a fingerprint by default. To recover a non-sensitive request later, explicitly permit retention while the original is available. You can confirm the repository and base branch later without granting permission to publish or merge.
 
 ## Hand off a result
 
