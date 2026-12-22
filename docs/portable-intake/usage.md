@@ -47,7 +47,7 @@ When the user has selected a destination for this task, pass both `--target` and
 printf '%s\n' 'Make the three links usable by keyboard on mobile.' | ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/dev/profile.json" --task mobile-links --chat --target example/web --base main --record
 ```
 
-Inspect `source.type`, `destination`, `skillVersion`, `profile.id`, and `profile.version` in the JSON output. With `--record`, intake creates `$PRIVATE_DIR/dev/records/mobile-links.intake.json` with mode `0600`. It never overwrites an existing receipt with the same name. The record stores a request hash, not the request text. If the text itself must be retained, save it separately and securely.
+Inspect `source.type`, `destination`, `skillVersion`, `profile.id`, and `profile.version` in the JSON output. With `--record`, intake creates `$PRIVATE_DIR/dev/records/mobile-links.intake.json` with mode `0600`. It never overwrites an existing receipt with the same name. The record stores a request hash, not the request text. For optional, private retention and recovery, see [request recovery](../../skills/workrelay/references/execution.md#request-recovery).
 
 <a id="파일-요청-접수"></a>
 

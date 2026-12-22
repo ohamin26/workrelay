@@ -43,7 +43,7 @@ printf '%s\n' '모바일에서 세 링크를 키보드로 열 수 있게 한다.
     --chat --target example/web --base main --record
 ```
 
-출력 JSON에서 `source.type`, `destination`, `skillVersion`, `profile.id`, `profile.version`을 확인한다. `--record`를 지정하면 `$PRIVATE_DIR/dev/records/mobile-links.intake.json`을 권한 `0600`으로 새로 만든다. 동일 이름의 기록은 덮어쓰지 않는다. 명령은 요청 원문 대신 요청의 해시를 기록하므로, 원문이 필요한 경우 사용자가 별도로 안전하게 보관한다.
+출력 JSON에서 `source.type`, `destination`, `skillVersion`, `profile.id`, `profile.version`을 확인한다. `--record`를 지정하면 `$PRIVATE_DIR/dev/records/mobile-links.intake.json`을 권한 `0600`으로 새로 만든다. 동일 이름의 기록은 덮어쓰지 않는다. 명령은 요청 원문 대신 요청의 해시를 기록하므로, 원문이 필요하면 [비공개 원문 보존 및 복구](../../skills/workrelay/references/execution.ko.md#request-recovery)를 따른다.
 
 ## 파일 요청 접수
 

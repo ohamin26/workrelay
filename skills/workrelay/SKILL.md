@@ -21,6 +21,9 @@ WorkRelay's basic intake, verification records, and PR handoff do not require tm
    ```
 
    Pass `--target OWNER/REPO --base BRANCH` together only when the user has selected both the destination repository and the PR's base branch. Without them, intake has no selected destination; profile defaults remain suggestions. Review the preview, then add `--record` to save a receipt containing the skill/profile versions and input fingerprint. If the destination is undecided, usually preview first and record once after it is selected. Existing drafts are never overwritten. If a destination is selected later, compare it against the same ID without `--record`; do not rewrite the original receipt or create another ID for the same task. An intake receipt is not the original request, a verification report, or publication approval.
+
+   Only with explicit permission, [retain the original request](references/execution.md#request-recovery) privately. On resumption, verify the original against the receipt before use; never infer it from a digest.
+
 4. **Freeze verification criteria.** Immediately after intake, use the [criteria example](assets/verification-criteria.example.json) to include behavior and scope limits for this task. Keep the plan and detailed observations private.
 
    ```sh

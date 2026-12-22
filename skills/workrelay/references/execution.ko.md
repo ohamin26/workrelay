@@ -24,3 +24,17 @@ ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADA
 - 레거시 작업은 명시적으로 복구한다. 자동 채택하거나 기존 완료 실행을 소급 신뢰하지 않는다. `<task>.execution.json`은 있지만 seal이 없다면, 동일한 원래 `route.rb` 명령/옵션을 반복해 기존 기록을 검증하고 seal한다. 두 기록이 모두 없다면 지금 원하는 경로를 선택한다. 그 다음 사용되지 않은 실행 ID로 다시 검증한다. 이전 완료 기록은 새 바인딩의 근거가 아니다.
 - 예: status가 `route=unsealed`라면 동일한 `route.rb` 명령을 `--session` 또는 pstack 옵션까지 포함해 다시 실행한다. seal된 뒤 사용되지 않은 `review-2` 같은 새 ID로 검증 결과를 기록한다. 독립 실행형 레거시 세션 러너는 WorkRelay 인계가 아니다.
 - `ready`는 경로를 확인했다는 뜻이다. 프로세스 실행 중, 구현 완료, 검증 통과, PR 인계 완료를 의미하지 않는다. 경로 지정은 담당자만 식별하며 에이전트를 실행하거나 프로세스 간 작업을 잠그지 않는다. 로컬 경로가 포함된 표준 출력과 `<task>.execution.json`은 비공개다. 구현 담당자는 통합 권한을 받지 않는다. 검증 및 PR 인계는 별도 권한을 사용하는 별도 단계다.
+
+<a id="request-recovery"></a>
+
+## 원본 요청 복구
+
+기본 접수는 원문 지문만 기록한다. **사용자가 보존을 허용했고** 최초 요청을 안전하게 보존할 수 있을 때만 줄바꿈을 포함한 동일 바이트를 다시 전달한다. 전체 대화, 자격 증명, 터미널 로그, 민감정보는 저장하지 않는다. 요청 본문을 명령행 인자에 넣지 않는다. 보존이 부적절하면 생략한다.
+
+```sh
+ruby "$SKILL_DIR/scripts/request.rb" retain --intake "$INTAKE" --chat < "$PRIVATE_INPUT"
+# 파일 접수라면 --chat과 표준 입력 대신 --file "$INPUT" 사용
+ruby "$SKILL_DIR/scripts/request.rb" recover --intake "$INTAKE"
+```
+
+출처 유형과 SHA-256이 일치해야 한다. `retained`일 때만 접수 파일 옆에 비공개 평문 `TASK.request.txt`(0600)를 새로 만들며 기존 파일을 덮어쓰거나 원문을 공개 출력에 넣지 않는다. 새 세션에서 접수 파일만 지정해 `recover`를 실행한다. `matched`일 때만 해당 파일을 비공개 요청 데이터로 읽는다. `unavailable` 또는 `mismatch`이면 멈추고 사용자나 승인된 보관처에서 원문을 확보한다. 본문을 추정하거나 게시 권한으로 해석하지 않는다. 기록은 버전 관리 밖에 두고 합의한 보존 기간이 끝나면 사본을 제거한다. 지문은 남는다.
