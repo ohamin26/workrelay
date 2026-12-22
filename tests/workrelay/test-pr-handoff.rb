@@ -814,6 +814,20 @@ class PullRequestHandoffTest
       assert_incomplete
     end
 
+    test('a late destination must still match after PR lookup and before publication') do
+      task = 'late-choice'
+      draft = intake(task, selected: false)
+      plan = prepare('verify.rb', 'plan', '--intake', draft, '--criteria', @criteria).fetch('planSha256')
+      prepare('route.rb', '--intake', draft)
+      verify(RUN, intake: draft, plan: plan)
+      prepare('destination.rb', 'confirm', '--intake', draft, '--target', TARGET, '--base', BASE)
+      event = Dir.glob(File.join(@records, "#{task}.destination@*.json")).fetch(0)
+      fake_remote(localDrift: { 'endpoint' => 'pulls', 'path' => event })
+      reject(*publish, intake: draft)
+      assert(requests.include?("GET repos/#{TARGET}/pulls") && posts.zero?, 'drift did not prevent PR creation')
+      assert(!File.exist?(File.join(@records, "#{task}.handoff-pin.json")), 'drift left a pin')
+    end
+
     test('the PR body cannot be a private receipt, including through aliases') do
       alias_path = File.join(@root, 'linked-receipt.md')
       File.symlink(verify_path(RUN), alias_path)

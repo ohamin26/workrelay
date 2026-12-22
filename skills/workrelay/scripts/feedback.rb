@@ -153,6 +153,11 @@ module WorkRelayFeedback
     return decision('reverify', 'binding_changed', recheck) unless result['executionSha256'] == pin
     return assign(intake, result, execution, pin) if result['state'] == 'blocked'
 
+    # A pending destination is not a failed verification. A later explicit
+    # confirmation can resolve it without removing a human or permission stop.
+    unless WorkRelayDestination.resolve(intake)
+      return decision('stop', 'destination_required', 'Confirm the repository and base explicitly with destination.rb.')
+    end
     if WorkRelayStatus.handoff(intake, result, execution)['status'] == 'allowed'
       decision('handoff_ready', 'verified', 'Check publication authority separately before handoff.')
     else

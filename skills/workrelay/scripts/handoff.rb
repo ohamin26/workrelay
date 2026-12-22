@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require_relative 'verify'
+require_relative 'lib/destination'
 require_relative 'lib/github_pull_request'
 
 module WorkRelayHandoff
@@ -112,22 +113,23 @@ module WorkRelayHandoff
     unless SHA.match?(revision)
       raise InvalidInput, 'The completed verification run must name a GitHub commit (40 lowercase hex characters).'
     end
-    raise InvalidInput, 'This intake has no explicitly selected destination.' unless intake.destination
+    destination = WorkRelayDestination.resolve(intake)
+    raise InvalidInput, 'This intake has no explicitly selected destination.' unless destination
     if execution && execution['owner'] == 'registered-session'
-      validate_branch!(intake.destination, execution.fetch('session').fetch('branch'))
+      validate_branch!(destination, execution.fetch('session').fetch('branch'))
     end
 
-    nil
+    destination
   end
 
   # This gate is local-only; callers performing handoff or merge hold the task lock.
   def local_requirements(options, intake)
     execution = nil
     completed = WorkRelayVerify.completed_run(intake, options.fetch('--run')) { |selected| execution = selected }
-    local_prerequisites!(intake, completed, execution)
-    target, base = intake.destination.values_at('target', 'base')
+    destination = local_prerequisites!(intake, completed, execution)
+    target, base = destination.values_at('target', 'base')
     head = options.fetch('--branch')
-    validate_branch!(intake.destination, head) unless execution['owner'] == 'registered-session'
+    validate_branch!(destination, head) unless execution['owner'] == 'registered-session'
 
     checkout = File.realpath(options.fetch('--checkout'))
     raise InvalidInput, 'A Git checkout directory is required.' unless File.directory?(checkout)

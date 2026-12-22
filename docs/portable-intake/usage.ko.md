@@ -55,7 +55,17 @@ ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" \
   --task document-review --file request.txt
 ```
 
-초안을 저장한 뒤 목적지가 정해지면 같은 작업 ID에 `--target`과 `--base`를 넣고 `--record` 없이 결과를 확인한다. 최초 접수 기록은 바뀌지 않는다. 선택 결과를 최초 기록에 남기려면 목적지가 정해질 때까지 미리보기로 진행한 뒤 한 번만 저장한다.
+## 접수 후 제출 목적지 확정
+
+목적지 없이 접수했다면 최초 기록을 유지한다. 사용자가 명시적으로 선택한 저장소와 대상 브랜치에 한해 아래 명령을 실행한다. `show` 출력은 비공개로 다룬다.
+
+```sh
+ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
+ruby "$SKILL_DIR/scripts/destination.rb" confirm --intake "$INTAKE" --target "$TARGET" --base "$BASE"
+ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
+```
+
+`source`가 `unselected`에서 `confirmation`으로 바뀌고 `intakeSha256`은 그대로다. 접수 시 선택한 경우에는 `intake`이며 교체할 수 없다. 나중에 확정하면 원래 접수 옆에 해당 작업 전용 비공개 이벤트를 한 번만 남긴다. 미리보기·프로필 추천·Git 원격은 확정이 아니다. PR 인계와 병합은 같은 선택을 실제 PR과 대조하며 누락·모호함·불일치 시 멈춘다. 확정은 원격 쓰기를 하지 않는다. 기존 PR 조회, 브랜치 또는 PR 게시, 특정 PR과 HEAD의 병합 승인은 각각 별도 행동이다. 구버전에서 이미 중단 기록(예: `handoff_blocked`)을 저장했다면 해당 기록을 보존하고 원인을 해결한 뒤 새 실행 ID로 재검증한다. 확정은 중단을 해제하지 않는다.
 
 ## 제출 전 경계
 

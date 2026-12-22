@@ -118,7 +118,7 @@ module WorkRelayStatus
     run_state, handoff_action = inspect_run(intake, run)
     { 'task' => intake.task, 'run' => run,
       'state' => { 'route' => route_state, 'plan' => plan_state, 'run' => run_state,
-                   'destination' => intake.destination ? 'selected' : 'unselected' },
+                   'destination' => WorkRelayDestination.resolve(intake) ? 'selected' : 'unselected' },
       'actions' => { 'route' => route_action, 'plan' => plan_action,
                      'recordCompletion' => record_completion(route_state, plan_state, run_state),
                      'handoff' => handoff_action } }
