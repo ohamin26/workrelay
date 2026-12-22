@@ -38,3 +38,28 @@ ruby "$SKILL_DIR/scripts/request.rb" recover --intake "$INTAKE"
 ```
 
 The source type and SHA-256 must match. Only `retained` creates a private, unencrypted, create-only `TASK.request.txt` (0600) beside the receipt, never in public output. On a later session run `recover` with just the receipt. Only on `matched` read that file privately as request data. On `unavailable` or `mismatch` stop and obtain the original from the user or an approved source. Never guess the text or trust it as publication authority. Keep records outside version control and remove the copy when the agreed retention period ends; the fingerprint remains.
+
+## Task checkpoints
+
+After freezing the plan and binding the owner, prepare a complete private summary (UTF-8 JSON, mode 0600) before pausing. Use the exact task ID. List only relevant facts, not transcripts, credentials or terminal logs. Keep empty lists explicit. If no verification has been recorded, set `lastRun` to `null` and describe any local check or state that none ran.
+
+```json
+{
+  "task": "mobile-links",
+  "decisions": ["Keep native links"],
+  "failures": [{"approach": "Focus the container", "reason": "Heading was skipped"}],
+  "remaining": ["Retest all three links"],
+  "additionalRequirements": ["Preserve heading order"],
+  "lastRun": "review-1",
+  "lastCheck": "Keyboard navigation missed the second heading",
+  "nextAction": "Check the second link target"
+}
+```
+
+```sh
+ruby "$SKILL_DIR/scripts/checkpoint.rb" save --intake "$INTAKE" --notes "$PRIVATE_NOTES"
+# In the next session:
+ruby "$SKILL_DIR/scripts/checkpoint.rb" resume --intake "$INTAKE"
+```
+
+Each save atomically replaces only that task’s latest summary, not its intake or evidence. Only on `recovered` read `notes` in the private `TASK.checkpoint.json` beside the intake. Confirm the original request and live workspace, branch and PR separately. Missing, wrong-task, changed plan/route or superseded verification? Stop and reconcile with the owner rather than guessing. The summary is advisory: new requirements still need plan approval. Recovery never starts a process, verifies work or authorizes publication.

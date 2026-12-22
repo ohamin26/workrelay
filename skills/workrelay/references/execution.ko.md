@@ -38,3 +38,30 @@ ruby "$SKILL_DIR/scripts/request.rb" recover --intake "$INTAKE"
 ```
 
 출처 유형과 SHA-256이 일치해야 한다. `retained`일 때만 접수 파일 옆에 비공개 평문 `TASK.request.txt`(0600)를 새로 만들며 기존 파일을 덮어쓰거나 원문을 공개 출력에 넣지 않는다. 새 세션에서 접수 파일만 지정해 `recover`를 실행한다. `matched`일 때만 해당 파일을 비공개 요청 데이터로 읽는다. `unavailable` 또는 `mismatch`이면 멈추고 사용자나 승인된 보관처에서 원문을 확보한다. 본문을 추정하거나 게시 권한으로 해석하지 않는다. 기록은 버전 관리 밖에 두고 합의한 보존 기간이 끝나면 사본을 제거한다. 지문은 남는다.
+
+<a id="task-checkpoints"></a>
+
+## 작업 체크포인트
+
+계획과 구현 담당자를 고정한 뒤 중단 전에 전체 요약을 비공개 파일(UTF-8 JSON, 권한 0600)로 작성한다. 정확한 작업 ID를 쓰고 관련 사실만 남긴다. 대화 원문·자격 증명·터미널 로그는 넣지 않는다. 빈 목록도 명시한다. 검증 기록이 없으면 `lastRun`은 `null`로 두고 로컬 검사 내용이나 미실시 사실을 적는다.
+
+```json
+{
+  "task": "mobile-links",
+  "decisions": ["기본 링크 유지"],
+  "failures": [{"approach": "컨테이너에 포커스", "reason": "제목을 건너뜀"}],
+  "remaining": ["링크 세 개 모두 재검사"],
+  "additionalRequirements": ["제목 순서 유지"],
+  "lastRun": "review-1",
+  "lastCheck": "키보드로 두 번째 제목에 이동하지 못함",
+  "nextAction": "두 번째 링크 대상 확인"
+}
+```
+
+```sh
+ruby "$SKILL_DIR/scripts/checkpoint.rb" save --intake "$INTAKE" --notes "$PRIVATE_NOTES"
+# 다음 세션에서:
+ruby "$SKILL_DIR/scripts/checkpoint.rb" resume --intake "$INTAKE"
+```
+
+저장할 때 해당 작업의 최신 요약만 원자적으로 교체한다. 접수·검증 근거는 바꾸지 않는다. `recovered`일 때만 접수 파일 옆 비공개 `TASK.checkpoint.json`의 `notes`를 읽는다. 원래 요청과 실제 작업 공간·브랜치·PR은 별도로 확인한다. 누락, 다른 작업, 계획·담당 경로 변경, 후속 검증이 있으면 추측하지 말고 담당자와 대조한다. 요약은 참고용이다. 추가 요구사항은 별도의 계획 승인이 필요하며 복구가 프로세스 실행, 검증 통과, 게시 승인을 대신하지 않는다.
