@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'fileutils'
 require 'json'
 require 'open3'
@@ -163,7 +164,7 @@ class VerifiedMergeTest
     end
   MOCK
 
-  def initialize(root)
+  def initialize(root, delayed: false)
     @root = root
     @checkout = File.join(root, 'submission checkout')
     @inbox = File.join(root, 'inbox without git')
@@ -190,7 +191,7 @@ class VerifiedMergeTest
       'GIT_ALLOW_PROTOCOL' => '' # Prohibit all real Git network access.
     }
     setup_git
-    setup_handoff
+    setup_handoff(delayed)
   end
 
   def assert(condition, message)
@@ -239,7 +240,7 @@ class VerifiedMergeTest
     JSON.parse(stdout)
   end
 
-  def setup_handoff
+  def setup_handoff(delayed)
     profile = write_json(File.join(@root, 'profile.json'), {
       'schemaVersion' => 1, 'id' => 'test-profile', 'version' => '1.0.0', 'sources' => ['file'],
       'workspace' => { 'mode' => 'directory', 'path' => @inbox }, 'recordsDir' => @records,
@@ -250,16 +251,78 @@ class VerifiedMergeTest
       'id' => 'input-unchanged', 'kind' => 'scope', 'required' => true,
       'method' => 'Compare file bytes', 'outcome' => 'Source file stays unchanged'
     }])
-    prepare('intake.rb', '--profile', profile, '--task', TASK, '--file', 'input.md', '--record',
-            '--target', TARGET, '--base', BASE)
+    destination = delayed ? [] : ['--target', TARGET, '--base', BASE]
+    prepare('intake.rb', '--profile', profile, '--task', TASK, '--file', 'input.md', '--record', *destination)
     prepare('route.rb', '--intake', @intake)
     @plan = prepare('verify.rb', 'plan', '--intake', @intake, '--criteria', criteria,
                     observed_at: FIRST_OBSERVATION).fetch('planSha256')
     verification(RUN)
     replace_state
+    confirm_later if delayed
     result = prepare('handoff.rb', *parameters)
     assert(result.values_at('status', 'verifiedHead', 'prUrl') == ['handed_off', @head, PR_URL],
            'Fixture handoff did not bind the intended PR')
+  end
+
+  def confirm_later
+    before = File.binread(@intake)
+    show = ['destination.rb', 'show', '--intake', @intake]
+    confirm = ['destination.rb', 'confirm', '--intake', @intake, '--target', TARGET, '--base', BASE]
+    feedback = ['feedback.rb', '--intake', @intake, '--run', RUN, '--revision', @head, '--access', 'allowed']
+    assert(prepare(*show)['source'] == 'unselected', 'inferred destination')
+    assert(prepare(*feedback)['action'] == 'stop', 'missing destination allowed handoff')
+    assert(!script('handoff.rb', *parameters).last.success?, 'handoff without a destination')
+    assert(!script(*confirm[0...-2]).last.success?, 'incomplete choice accepted')
+    assert(!script(*confirm[0...-1], 'refs/heads/main').last.success?, 'invalid base accepted')
+    File.open(File.join(@records, "#{TASK}.handoff.lock"), File::RDWR) do |lock|
+      assert(lock.flock(File::LOCK_EX | File::LOCK_NB), 'fixture lock unavailable')
+      assert(!script(*confirm).last.success?, 'confirmation bypassed shared lock')
+    end
+    assert(prepare(*confirm)['publicationAuthority'] == 'not_granted', 'confirmation granted permission')
+    assert(!script(*confirm[0...-1], 'other').last.success?, 'replaced a confirmed choice')
+    choice = prepare(*show)
+    assert(choice.values_at('source', 'destination', 'intakeSha256') ==
+           ['confirmation', { 'target' => TARGET, 'base' => BASE }, Digest::SHA256.hexdigest(before)],
+           'lost the origin of the confirmed destination')
+    assert(File.binread(@intake) == before && json(@intake)['destination'].nil?, 'rewrote original receipt')
+    assert(prepare(*feedback)['action'] == 'handoff_ready', 'confirmed destination did not restore local readiness')
+    assert(prepare('status.rb', '--intake', @intake, '--run', RUN).dig('actions', 'handoff', 'status') == 'allowed',
+           'status ignored confirmation')
+    assert(!File.exist?(@log), 'confirmation contacted a remote')
+  end
+
+  def delayed_checks
+    event = Dir.glob(File.join(@records, "#{TASK}.destination@*.json")).fetch(0)
+    assert((File.stat(event).mode & 0o777) == 0o600, 'public destination event')
+    assert(requests.all? { |s| s.start_with?('GET ') }, 'existing PR handoff performed a write')
+    test('missing, ambiguous or unrelated confirmation cannot hand off or merge') do
+      temp = File.join(@root, 'original')
+      File.rename(event, temp)
+      reject = lambda do
+        refuse(*approval)
+        assert(!script('handoff.rb', *parameters).last.success?, 'invalid destination reached handoff')
+        assert(requests.empty?, 'invalid destination reached GitHub')
+      end
+      reject.call
+      foreign = JSON.generate(json(temp).merge('task' => 'another-task')) + "\n"
+      extra = File.join(@records, "#{TASK}.destination@#{Digest::SHA256.hexdigest(foreign)}.json")
+      File.open(extra, 'w', 0o600) { |f| f.write(foreign) }
+      reject.call
+      File.rename(temp, event)
+      reject.call
+      File.unlink(extra)
+      no_mutation
+    end
+    test('a late choice does not authorize merge or match a retargeted PR') do
+      refuse(expected: 'approval_required')
+      replace_state { |s| s['graph']['baseRefName'] = 'different' }
+      refuse(*approval)
+      no_mutation
+    end
+    test('a late choice supports the same separately approved PR and head') do
+      confirmed(*approval)
+      one_mutation
+    end
   end
 
   def verification_input(sha: @head, state: 'completed', check_status: state == 'completed' ? 'pass' : 'unverified')
@@ -374,6 +437,13 @@ class VerifiedMergeTest
   end
 
   def run
+    test('an intake selection cannot be superseded by a later confirmation') do
+      assert(prepare('destination.rb', 'show', '--intake', @intake)['source'] == 'intake', 'lost intake selection')
+      assert(!script('destination.rb', 'confirm', '--intake', @intake, '--target', TARGET, '--base', 'other').last.success?,
+             'superseded an explicit initial selection')
+      assert(requests.empty?, 'confirmation reached GitHub')
+      no_mutation
+    end
     test('an eligible handed-off PR stays open without separate approval') do
       refuse(expected: 'approval_required')
       assert(!requests.empty?, 'Read-only operator view did not inspect remote state')
@@ -716,6 +786,10 @@ class VerifiedMergeTest
     end
     puts 'Verified merge tests passed'
   end
+end
+
+Dir.mktmpdir('workrelay-delayed-') do |directory|
+  VerifiedMergeTest.new(File.realpath(directory), delayed: true).delayed_checks
 end
 
 Dir.mktmpdir('workrelay-verified-merge-') do |directory|

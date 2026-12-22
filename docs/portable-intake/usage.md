@@ -60,7 +60,17 @@ printf '%s\n' 'Preserve the original and prepare a document-review report.' > re
 ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" --task document-review --file request.txt
 ```
 
-You can preview intake without recording it. If the destination is chosen later, run the same task ID with both `--target` and `--base`, **without** `--record`, to inspect the selected destination. The original receipt remains unchanged. If the destination must appear in the first saved receipt, keep the request as a preview until it is selected, then save it once.
+## Choose a destination after intake
+
+If you recorded a task before choosing a destination, keep its original receipt. Use the following commands only with the repository and base branch the user explicitly selected. Keep the output of `show` private.
+
+```sh
+ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
+ruby "$SKILL_DIR/scripts/destination.rb" confirm --intake "$INTAKE" --target "$TARGET" --base "$BASE"
+ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
+```
+
+The source changes from `unselected` to `confirmation` while `intakeSha256` stays the same. A choice made at intake has source `intake` and cannot be replaced. A later choice creates one private, task-bound event beside the intake. A preview, profile default or Git remote is not a confirmation. Handoff and merge both check that choice against the actual PR. If absent, ambiguous or inconsistent, stop. Confirmation performs no remote writes: reading an existing PR, publishing a branch or PR, and approving a merge for a specific PR and HEAD are separate actions. If an older skill already saved a feedback stop (including `handoff_blocked`), preserve it, resolve the cause and verify again under a new run ID; confirmation cannot clear a stop.
 
 <a id="제출-전-경계"></a>
 

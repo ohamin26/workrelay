@@ -10,7 +10,7 @@
 
 ## Prerequisites
 
-1. The [intake receipt](../portable-intake/usage.md) must explicitly select `OWNER/REPO` and the target branch. Do not substitute a suggested profile default. The request can come from chat or a file; a GitHub issue number is not required.
+1. Select `OWNER/REPO` and the target branch explicitly [at intake or in a later confirmation](../portable-intake/usage.md). Do not substitute a suggested profile default. The request can come from chat or a file; a GitHub issue number is not required.
 2. Explicitly select the run ID from [verification results](../verification-evidence/usage.md); the helper does not choose a run for you. Under the per-task lock, it requires the unique most recent verification record, matching the current plan and submission revision, with every required criterion passed and state `completed`. A newer or tied, valid peer record—including a failed or incomplete run—blocks an older pass even at the same revision; a strictly later passing run can restore eligibility. Same-second timestamps are ties. An unreadable, malformed, or unorderable peer record is not resolved by another run: preserve and inspect records; do not edit or delete them. This is local eligibility, not authorization. `RUN` is the explicitly selected ID.
 3. Provide the root of a clean Git checkout for the result and the work branch. The input directory itself does not have to be a Git repository. The current GitHub adapter supports PRs in the same repository on github.com and a full 40-character Git commit SHA. If only a file hash was verified, first confirm that the exact file is in the submission commit, then record a new verification run for that commit. Do not relabel a file hash as a commit SHA.
 
