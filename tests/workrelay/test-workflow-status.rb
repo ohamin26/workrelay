@@ -198,7 +198,52 @@ class WorkflowStatusTest
     puts 'PASS: registered route is revalidated without Git or any other subprocess'
   end
 
+  def check_checkpoints
+    a, frozen = prepare('task-a')
+    b, = prepare('task-b')
+    file = File.join(@root, 'notes.json')
+    pa = path('task-a', 'checkpoint')
+    pb = path('task-b', 'checkpoint')
+    notes = { 'task' => 'task-a', 'decisions' => ['Keep the interface'],
+              'failures' => [{ 'approach' => 'Reuse prior run', 'reason' => 'Changed scope' }],
+              'remaining' => ['Recheck'], 'additionalRequirements' => ['Keep input unchanged'],
+              'lastRun' => nil, 'lastCheck' => 'No checks yet', 'nextAction' => 'Test A' }
+    reject = lambda do |*args|
+      out, err, result = cli('checkpoint', *args)
+      assert(!result.success? && out.empty? && !err.empty? && !err.include?(OBSERVATION), 'unsafe checkpoint accepted')
+    end
+    save = lambda do |receipt, data|
+      write_json(file, data)
+      result = fixture('checkpoint', 'save', '--intake', receipt, '--notes', file)
+      assert(result == { 'status' => 'saved' }, 'private notes disclosed by save')
+    end
+    resume = ['resume', '--intake', a]
+    reject.call(*resume)
+    save.call(a, notes)
+    save.call(b, notes.merge('task' => 'task-b', 'lastCheck' => 'B only', 'nextAction' => 'Finish B'))
+    reject.call('save', '--intake', a, '--notes', file)
+    record(a, frozen, state: 'blocked', fail_id: 'scope')
+    reject.call(*resume)
+    notes.merge!('lastRun' => 'observed', 'lastCheck' => OBSERVATION, 'nextAction' => 'Fix only A')
+    save.call(a, notes)
+    before = snapshot
+    result = fixture('checkpoint', *resume)
+    assert(result == { 'status' => 'recovered', 'publicationAuthority' => 'not_granted' }, 'resume exposed notes or authority')
+    assert(snapshot == before && (File.stat(pa).mode & 0o777) == 0o600, 'resume changed records or exposed private data')
+    assert(JSON.parse(File.read(pa)).fetch('notes') == notes, 'resume lost the latest decisions or selected B')
+    expect(status(a, '--run', 'observed'), states: %w[valid valid not_verified selected], allowed: %w[route])
+    write_json(file, notes.merge('failures' => [{ 'approach' => 'Missing reason' }]))
+    reject.call('save', '--intake', a, '--notes', file)
+    FileUtils.cp(pb, pa)
+    reject.call(*resume)
+    File.unlink(pa)
+    File.symlink(pb, pa)
+    reject.call(*resume)
+    puts 'PASS: checkpoint recovery isolates tasks, validates the latest check and never authorizes submission'
+  end
+
   def run
+    check_checkpoints
     receipt = intake('native')
     expect(status(receipt), states: %w[missing missing not_selected selected], allowed: %w[route plan])
     frozen = plan(receipt)
