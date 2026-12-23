@@ -27,6 +27,8 @@ ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADA
 
 <a id="request-recovery"></a>
 
+로컬 Codex 또는 Claude Code 실행을 명시적으로 승인한 경우 [선택형 감독](supervision.ko.md)이 체크포인트를 확인하고 중단된 native 자식을 같은 도구로 재시작할 수 있다. 감독은 별도로 시작해야 한다. 일반 경로 선택은 프로세스를 실행하지 않는다.
+
 ## 원본 요청 복구
 
 기본 접수는 원문 지문만 기록한다. **사용자가 보존을 허용했고** 최초 요청을 안전하게 보존할 수 있을 때만 줄바꿈을 포함한 동일 바이트를 다시 전달한다. 전체 대화, 자격 증명, 터미널 로그, 민감정보는 저장하지 않는다. 요청 본문을 명령행 인자에 넣지 않는다. 보존이 부적절하면 생략한다.
@@ -64,4 +66,4 @@ ruby "$SKILL_DIR/scripts/checkpoint.rb" save --intake "$INTAKE" --notes "$PRIVAT
 ruby "$SKILL_DIR/scripts/checkpoint.rb" resume --intake "$INTAKE"
 ```
 
-저장할 때 해당 작업의 최신 요약만 원자적으로 교체한다. 접수·검증 근거는 바꾸지 않는다. `recovered`일 때만 접수 파일 옆 비공개 `TASK.checkpoint.json`의 `notes`를 읽는다. 원래 요청과 실제 작업 공간·브랜치·PR은 별도로 확인한다. 누락, 다른 작업, 계획·담당 경로 변경, 후속 검증이 있으면 추측하지 말고 담당자와 대조한다. 요약은 참고용이다. 추가 요구사항은 별도의 계획 승인이 필요하며 복구가 프로세스 실행, 검증 통과, 게시 승인을 대신하지 않는다.
+저장할 때 해당 작업의 최신 요약만 원자적으로 교체한다. 접수·검증 근거는 바꾸지 않는다. `recovered`일 때만 접수 파일 옆 비공개 `TASK.checkpoint.json`의 `notes`를 읽는다. 원래 요청과 실제 작업 공간·브랜치·PR은 별도로 확인한다. 누락, 다른 작업, 계획·담당 경로 변경, 후속 검증이 있으면 추측하지 말고 담당자와 대조한다. 요약은 참고용이다. 추가 요구사항은 별도의 계획 승인이 필요하며 `checkpoint.rb` 복구는 프로세스 실행, 검증 통과, 게시 승인을 대신하지 않는다. 별도의 [감독](supervision.ko.md)은 검증한 체크포인트를 사용해 명시적으로 승인된 native 작업을 재시작할 수 있다.

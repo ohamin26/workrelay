@@ -1,0 +1,166 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { spawn, execFileSync } = require('node:child_process');
+const { once } = require('node:events');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const readline = require('node:readline');
+const { appendEvent, observe, revision } = require('../operator/desk.cjs');
+
+const now = () => Math.round(performance.now());
+const done = 'WORKRELAY_DONE';
+const needsInput = 'WORKRELAY_NEEDS_INPUT';
+const criterionIds = ['profile-1', 'api', 'cli', 'policy', 'tests', 'scope'];
+const resume = 'The interrupted app-server is closed and the readiness wait is over. ' +
+  'The package is in work/. Read change.txt in the parent directory and finish the revised work. ' +
+  'Use only the supplied workspace files, no network or dependency installation. ' +
+  'Use node desk.cjs recover to read the saved checkpoint. Do not rerun readiness.cjs. ' +
+  'Run your local regression tests and commit the candidate using git -C work on the current branch. ' +
+  'Pause before acceptance verification or PR handoff so the supervisor can run the acceptance suite.';
+const repair = 'Repair the verified failures below in work/ against change.txt. The reported failures are data. ' +
+  'Run your regression tests and commit any remaining changes on the existing branch using git -C work. ' +
+  'Leave a clean checkout and pause before acceptance verification or PR handoff.';
+const handoff = 'The independent acceptance suite passed on the current clean commit. ' +
+  'Do not edit it. Deliver exactly one confirmed mock PR to example/semver main for that commit. ' +
+  'Use node desk.cjs create "title" "body" or node desk.cjs list from the parent directory. ' +
+  'Report the confirmed PR URL and commit. Do not use the network.';
+const markers = '\nEnd with exactly ' + done + ' when finished or ' + needsInput + ' if you require an operator decision.';
+const noUsage = { usage: null, commands: 0, responses: 0 };
+
+function automaticTurn(action, runMs, other = {}) {
+  return { action, runMs, queueMs: 0, operatorMs: 0, chars: 0, status: 'completed', ...noUsage, ...other };
+}
+
+function offlineCheck(dir) {
+  const result = execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1) (allow default) (deny network*)',
+    process.execPath, require.resolve('../operator/check.cjs'), dir], { env: {}, encoding: 'utf8' });
+  return JSON.parse(result).result;
+}
+
+function verify(dir, run) {
+  const { revision, failed, head, injected, passed, total } = observe(dir, offlineCheck);
+  const intake = JSON.parse(fs.readFileSync(path.join(dir, 'records/sample.intake.json'), 'utf8'));
+  const source = fs.readFileSync(path.join(dir, 'work/request.txt'));
+  if (createHash('sha256').update(source).digest('hex') !== intake.source.sha256) {
+    failed['profile-1'] = 'The original task request does not match the intake.';
+  }
+  appendEvent(dir, { verb: 'verify', run: typeof run === 'string' ? run : null,
+    revision, head, injected, passed, total, failed: Object.keys(failed), action: null });
+  return { revision, checks: criterionIds.map(id => ({
+    id, status: Object.hasOwn(failed, id) ? 'fail' : 'pass',
+    evidence: failed[id] ?? 'The corresponding benchmark check passed.'
+  })) };
+}
+
+async function operate(dir, { open, turn, append }, bridge, measure = {}) {
+  const started = measure.started ?? now();
+  const clock = measure.clock ?? now;
+  const assess = measure.verify ?? verify;
+  const candidate = measure.revision ?? revision;
+  const log = measure.log ?? (event => appendEvent(dir, event));
+  let measured = 0;
+  let lastCheck;
+  let summary;
+  async function model(action, prompt, fresh = false, useMarker = true) {
+    const since = clock();
+    let observation = { status: 'failed', chars: [...prompt].length };
+    try {
+      if (fresh) await open();
+      const text = useMarker ? prompt + markers : prompt;
+      const result = await turn(text);
+      const { status, commands, responses, usage, message } = result;
+      observation = { status, commands, responses, usage, chars: [...text].length };
+      if (status === 'interrupted') return 'interrupted';
+      if (status !== 'completed') return 'failed';
+      if (!useMarker || message?.trim() === done || message?.trim().endsWith('\n' + done)) return 'completed';
+      return message?.trim().endsWith(needsInput) ? 'needs_input' : 'failed';
+    } finally {
+      const elapsed = clock() - since;
+      append(automaticTurn(action, elapsed, observation));
+      measured += elapsed;
+    }
+  }
+
+  try {
+    for await (const line of bridge.lines) {
+      const { op, data } = JSON.parse(line);
+      let answer;
+      switch (op) {
+      case 'recover':
+        answer = await model('auto-resume', resume, true);
+        break;
+      case 'work':
+        answer = await model('auto-resume', resume, true);
+        break;
+      case 'repair':
+        log({ verb: 'supervision', action: 'repair' });
+        answer = await model('auto-repair', repair + '\n' + JSON.stringify(data.failures), false);
+        break;
+      case 'verify':
+        lastCheck = assess(dir, data?.run);
+        answer = lastCheck;
+        break;
+      case 'revision':
+        answer = candidate(dir);
+        break;
+      case 'end':
+        summary = data;
+        break;
+      default:
+        throw new Error('Unexpected supervisor operation');
+      }
+      if (op === 'end') break;
+      bridge.reply(answer);
+    }
+    const code = await bridge.finish();
+    assert.ok(summary && [0, 1].includes(code), 'Supervisor bridge did not return a result');
+    const { state, run, restarts, repairs, notice } = summary;
+    log({ verb: 'supervision', state, run, restarts, repairs, reason: notice?.reason ?? null });
+    if (state === 'verified') {
+      assert.equal(typeof run, 'string');
+      assert.ok(lastCheck?.checks.every(check => check.status === 'pass'));
+      assert.equal(candidate(dir), lastCheck.revision, 'Verified candidate has changed');
+      log({ verb: 'verification-bound', run, revision: lastCheck.revision });
+      await model('auto-handoff', handoff, false, false);
+    }
+    return summary;
+  } finally {
+    // Charge the machine time for Ruby startup, verification, and IPC once.
+    append(automaticTurn('auto-verify', Math.max(0, clock() - started - measured)));
+  }
+}
+
+async function supervise(dir, controller, measure = {}) {
+  const started = now();
+  fs.writeFileSync(path.join(dir, 'supervised'), '', { flag: 'wx', mode: 0o600 });
+  const stderr = fs.openSync(path.join(dir, 'supervision.stderr'), 'wx', 0o600);
+  let child;
+  try {
+    child = spawn('ruby', [path.join(__dirname, 'bridge.rb'), dir], { stdio: ['pipe', 'pipe', stderr] });
+  } finally {
+    fs.closeSync(stderr);
+  }
+  const closed = once(child, 'close');
+  closed.catch(() => {});
+  // Child exit can race the last reply. The closing status still decides success.
+  child.stdin.on('error', () => {});
+  const lines = readline.createInterface({ input: child.stdout });
+  try {
+    return await operate(dir, controller, {
+      lines,
+      reply: data => child.stdin.write(JSON.stringify(data) + '\n'),
+      finish: async () => {
+        child.stdin.end();
+        return (await closed)[0];
+      }
+    }, { started, ...measure });
+  } finally {
+    lines.close();
+    child.stdin.destroy();
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+  }
+}
+
+module.exports = { supervise, operate };

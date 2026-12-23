@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+require 'rbconfig'
+require 'tmpdir'
+require_relative '../../skills/workrelay/scripts/lib/supervised_process'
+
+def assert(condition, description)
+  raise description unless condition
+end
+
+def raises(expected)
+  yield
+rescue expected => error
+  error
+else
+  raise "Expected #{expected}"
+end
+
+ruby = RbConfig.ruby
+Dir.mktmpdir('workrelay-process-') do |workspace|
+  workspace = File.realpath(workspace)
+  runner = WorkRelayProcess.new(workspace, timeout: 5)
+  literal = '$(touch command-was-expanded)'
+  script = 'warn "private stderr"; puts Dir.pwd, ARGV.fetch(0); print STDIN.read; exit 7'
+  status, output = runner.call([ruby, '-e', script, literal], 'private input')
+  assert(status.exitstatus == 7, 'Child exit status was not preserved.')
+  assert(output == "#{workspace}\n#{literal}\nprivate input", 'Child streams, workspace or argv differ.')
+  assert(!File.exist?(File.join(workspace, 'command-was-expanded')), 'An argv element was interpreted as shell.')
+  puts 'PASS: executes argv in the workspace, sends private stdin and suppresses stderr'
+
+  # Both directions must make progress while the other pipe exceeds capacity.
+  script = 'STDOUT.write("x" * 200_000); print STDIN.read.bytesize'
+  status, output = runner.call([ruby, '-e', script], 'a' * 200_000)
+  assert(status.success? && output == ('x' * 200_000) + '200000', 'Concurrent pipe traffic was lost.')
+  status, output = runner.call([ruby, '-e', 'STDIN.close; print "closed"'], 'a' * 200_000)
+  assert(status.success? && output == 'closed', 'Child input close lost remaining stdout.')
+  puts 'PASS: drains stdout while writing stdin and tolerates early stdin closure'
+
+  status, = runner.call([ruby, '-e', 'Process.kill("TERM", Process.pid)'], '')
+  assert(status.signaled? && status.termsig == Signal.list.fetch('TERM'), 'Signal status was lost.')
+  error = raises(WorkRelayProcess::Failed) { runner.call(['private non-existent executable'], '') }
+  assert(!error.message.include?('private') && error.cause.nil?, 'Spawn error exposed private data.')
+  error = raises(WorkRelayProcess::Failed) do
+    runner.call([ruby, '-e', 'loop { STDOUT.write("private" * 16384) }'], '')
+  end
+  assert(!error.message.include?('private'), 'Output limit error exposed child output.')
+  puts 'PASS: preserves signal exits, bounds output and conceals failed child diagnostics'
+
+  deadline_runner = WorkRelayProcess.new(workspace, timeout: 0.3)
+  raises(WorkRelayProcess::TimedOut) { deadline_runner.call([ruby, '-e', 'STDOUT.close; sleep 30'], '') }
+  puts 'PASS: timeout also applies after the child closes stdout'
+
+  started = File.join(workspace, 'started')
+  side_effect = File.join(workspace, 'escaped')
+  script = <<~RUBY
+    child = spawn(RbConfig.ruby, '-e', 'sleep 1; File.write(ARGV.fetch(0), "escaped")', ARGV.fetch(1))
+    File.write(ARGV.fetch(0), Process.pid.to_s)
+    Process.wait(child)
+  RUBY
+  thread = Thread.new do
+    until File.exist?(started)
+      sleep 0.01
+    end
+    runner.cancel!
+  end
+  begin
+    raises(WorkRelayProcess::Cancelled) { runner.call([ruby, '-e', script, started, side_effect], '') }
+  ensure
+    thread.kill
+    thread.join
+  end
+  assert(runner.cancelled?, 'Cancellation was not latched.')
+  raises(Errno::ESRCH) { Process.kill(0, Integer(File.read(started))) }
+  sleep 1.1
+  assert(!File.exist?(side_effect), 'Cancellation left a descendant running.')
+  raises(WorkRelayProcess::Cancelled) { runner.call([ruby, '-e', 'raise "should not start"'], '') }
+  puts 'PASS: cancellation reaps the child, terminates its group and prevents another launch'
+end

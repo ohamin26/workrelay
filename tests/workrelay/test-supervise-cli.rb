@@ -1,0 +1,143 @@
+# frozen_string_literal: true
+
+require_relative 'test-pr-handoff'
+require_relative '../../skills/workrelay/scripts/verify'
+
+class SuperviseCliTest < PullRequestHandoffTest
+  AGENT = <<~'RUBY'
+    require 'json'
+
+    provider = File.basename($PROGRAM_NAME)
+    abort 'wrong provider' unless provider == ENV.fetch('SUPERVISE_FIXTURE_PROVIDER')
+    abort 'wrong workspace' unless Dir.pwd == ENV.fetch('SUPERVISE_FIXTURE_WORK')
+    abort 'expected noninteractive provider options' unless ARGV.include?('--json') || ARGV.include?('--print')
+
+    prompt = STDIN.read
+    stage = prompt[/^Stage: (work|recover|repair)\./, 1]
+    payload = JSON.parse(prompt.lines.last)
+    abort 'invalid original request' unless payload.fetch('request') == "Document to review.\n"
+    abort 'missing checkpoint' unless payload.dig('notes', 'decisions') == ['Preserve partial work']
+    File.open(ENV.fetch('SUPERVISE_FIXTURE_TRACE'), 'a') { |io| io.puts("#{provider}:#{stage}") }
+    case stage
+    when 'work'
+      File.write('report.md', 'partial')
+      Process.kill('TERM', Process.pid)
+    when 'recover'
+      abort 'lost partial work' unless File.read('report.md') == 'partial'
+    when 'repair'
+      abort 'wrong failed criteria' unless payload.fetch('failures').map { |row| row.fetch('id') } == ['report']
+      File.write('report.md', 'corrected')
+    else
+      abort 'unknown stage'
+    end
+
+    if provider == 'codex'
+      puts JSON.generate(type: 'item.completed', item: { type: 'agent_message', text: 'WORKRELAY_DONE' })
+      puts JSON.generate(type: 'turn.completed')
+    else
+      puts JSON.generate(type: 'result', subtype: 'success', is_error: false, result: 'WORKRELAY_DONE')
+    end
+  RUBY
+
+  VALIDATOR = <<~'RUBY'
+    require 'json'
+
+    abort 'wrong workspace' unless Dir.pwd == ENV.fetch('SUPERVISE_FIXTURE_WORK')
+    plan = JSON.parse(STDIN.read)
+    abort 'missing candidate revision' unless /\A[0-9a-f]{64}\z/.match?(plan.fetch('revision'))
+    abort 'missing plan revision' unless /\A[0-9a-f]{64}\z/.match?(plan.fetch('planSha256'))
+    correct = File.read('report.md') == 'corrected'
+    File.open(ENV.fetch('SUPERVISE_FIXTURE_TRACE'), 'a') { |io| io.puts('verify') }
+    puts JSON.generate(plan.fetch('criteria').map do |criterion|
+      id = criterion.fetch('id')
+      { id: id, status: id == 'report' && !correct ? 'fail' : 'pass', evidence: 'Checked locally.' }
+    end)
+  RUBY
+
+  def prepare_verified_task
+    @request = File.join(@inbox, 'report.md')
+    intake(TASK, workspace: { 'mode' => 'directory', 'path' => @repo })
+    prepare('route.rb', '--intake', @intake)
+    json_write(@criteria, [
+      { 'id' => 'report', 'kind' => 'behavior', 'required' => true,
+        'method' => 'Read report', 'outcome' => 'Report is corrected' },
+      { 'id' => 'scope', 'kind' => 'scope', 'required' => true,
+        'method' => 'Review scope', 'outcome' => 'Only report changed' }
+    ])
+    prepare('verify.rb', 'plan', '--intake', @intake, '--criteria', @criteria)
+    notes = File.join(@root, 'notes.json')
+    json_write(notes, 'task' => TASK, 'decisions' => ['Preserve partial work'], 'failures' => [],
+                      'remaining' => [], 'additionalRequirements' => [], 'lastCheck' => 'No checks yet',
+                      'lastRun' => nil, 'nextAction' => 'Update report')
+    prepare('checkpoint.rb', 'save', '--intake', @intake, '--notes', notes)
+    @validator = File.join(@root, 'trusted validator')
+    @trace = File.join(@root, 'trace')
+    executable(@validator, VALIDATOR)
+    @env.merge!('SUPERVISE_FIXTURE_WORK' => @repo, 'SUPERVISE_FIXTURE_TRACE' => @trace)
+  end
+
+  def executable(path, code)
+    File.write(path, "#!#{RbConfig.ruby}\n#{code}")
+    File.chmod(0o700, path)
+  end
+
+  def supervise_args(provider, validator = @validator)
+    ['supervise.rb', 'run', '--intake', @intake, '--request', @request, '--provider', provider,
+     '--validator', validator, '--access', 'allowed', '--timeout', '10']
+  end
+
+  def supervisor_status
+    prepare('supervise.rb', 'status', '--intake', @intake)
+  end
+
+  def wait_until_verified
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
+    loop do
+      result = supervisor_status
+      return result if %w[verified needs_input cancelled].include?(result['state'])
+
+      raise 'Background supervision did not terminate.' if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+
+      sleep 0.05
+    end
+  end
+
+  def run_provider(provider, background:)
+    executable(File.join(@bin, provider), AGENT)
+    @env['SUPERVISE_FIXTURE_PROVIDER'] = provider
+    assert(supervisor_status['state'] == 'idle', 'Fresh task is not idle.')
+    args = supervise_args(provider)
+    args << '--background' if background
+    stdout, stderr, status = cli(*args)
+    assert(status.success? && stderr.empty?, "Supervision failed or produced an unsolicited notice: #{stderr}")
+    state = JSON.parse(stdout)
+    assert(state['state'] == (background ? 'launched' : 'verified'), 'Unexpected launch state.')
+    evidence = wait_until_verified
+    assert(evidence.values_at('state', 'provider', 'restarts', 'repairs', 'notice') ==
+      ['verified', provider, 1, 1, nil], "Unexpected final supervisor state: #{evidence.inspect}")
+    assert(File.readlines(@trace, chomp: true) == ["#{provider}:work", "#{provider}:recover", 'verify',
+                                                "#{provider}:repair", 'verify'], 'Unexpected operation order.')
+    intake = WorkRelayVerify.intake_snapshot(@intake)
+    run = WorkRelayVerify.read_run(intake, evidence.fetch('run'))
+    assert(run['state'] == 'completed', 'Final verification was not recorded.')
+    assert(run.fetch('checks').all? { |check| check['status'] == 'pass' }, 'Final check did not pass.')
+    assert(File.read(File.join(@repo, 'report.md')) == 'corrected' && git('rev-parse', 'HEAD').strip == @sha,
+           'Corrected report or unchanged Git commit was lost.')
+
+    untrusted = File.join(@repo, 'validator')
+    executable(untrusted, VALIDATOR)
+    _, _, status = cli(*supervise_args(provider, untrusted))
+    assert(status.exitstatus == 64, 'A validator inside the checkout was accepted.')
+    File.write(@request, "Changed source\n")
+    _, stderr, status = cli(*supervise_args(provider))
+    assert(!status.success? && JSON.parse(stderr)['reason'] == 'binding_changed', 'Changed source was accepted.')
+    assert(File.readlines(@trace).size == 5, 'Invalid input launched an agent or validator.')
+  end
+end
+
+{ 'codex' => false, 'claude' => true }.each do |provider, background|
+  Dir.mktmpdir('workrelay-supervise-cli-') do |tmp|
+    SuperviseCliTest.new(File.realpath(tmp)).run_provider(provider, background: background)
+    puts "PASS: #{provider} #{background ? 'background' : 'foreground'} CLI recovery, repair and verification"
+  end
+end
