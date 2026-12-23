@@ -157,10 +157,10 @@ class WorkRelayProcess
     remaining_time(@conversation_deadline) if @conversation_deadline
   end
 
-  def call(argv, input, snapshot: nil)
+  def call(argv, input, snapshot: nil, environment: nil)
     raise Failed, 'Expected process input.' unless input.is_a?(String)
 
-    with_child(argv, snapshot: snapshot) do |reader, writer, deadline, poll|
+    with_child(argv, snapshot: snapshot, environment: environment) do |reader, writer, deadline, poll|
       stdout = pump(reader, writer, input, deadline, &poll)
       [poll.call, stdout]
     end
@@ -181,7 +181,7 @@ class WorkRelayProcess
 
   private
 
-  def with_child(argv, snapshot: nil)
+  def with_child(argv, snapshot: nil, environment: nil)
     unless argv.is_a?(Array) && !argv.empty? && argv.all? { |arg| arg.is_a?(String) } && !argv.first.empty?
       raise Failed, 'Expected an executable and arguments.'
     end
@@ -199,7 +199,9 @@ class WorkRelayProcess
     guard_input.close
     executable, *args = argv
     # Do not let an inherited Git worktree or index redirect a snapshot check.
-    env = if snapshot
+    env = if environment
+            environment
+          elsif snapshot
             ENV.keys.grep(/\AGIT_/).to_h { |name| [name, nil] }.merge(
               'PWD' => snapshot, 'OLDPWD' => nil, 'GIT_OPTIONAL_LOCKS' => '0',
               'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_ALLOW_PROTOCOL' => ''
@@ -207,7 +209,8 @@ class WorkRelayProcess
           else
             {}
           end
-    pid = Process.spawn(env, [executable, executable], *args, chdir: snapshot || @workspace, pgroup: group, close_others: true,
+    pid = Process.spawn(env, [executable, executable], *args, chdir: snapshot || @workspace, pgroup: group,
+                        close_others: true, unsetenv_others: !environment.nil?,
                         in: child_input, out: child_output, err: File::NULL)
     child_input.close
     child_output.close

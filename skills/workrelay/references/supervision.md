@@ -15,7 +15,7 @@ ruby "$SKILL_DIR/scripts/supervise.rb" run --intake "$INTAKE" --request "$ORIGIN
   --provider codex --validator "$VALIDATOR" --access allowed
 # Select --provider claude for Claude Code. Optional flags follow.
 # --verify-first checks the existing work before dispatching an agent.
-# --live-verification returns independent feedback during work and recovery.
+# --live-verification=auto|on|off defaults to auto.
 # --background detaches the supervisor on systems supporting fork.
 # --timeout SECONDS limits each child process (default 1800).
 ruby "$SKILL_DIR/scripts/supervise.rb" status --intake "$INTAKE"
@@ -25,15 +25,23 @@ The foreground command exits 0 after verification, 1 when supervision stops, or 
 
 ## Receive feedback during a turn
 
-With `--live-verification`, the model can pause edits and request one independent check during a work or recovery turn. Codex uses the app-server tool `workrelay_verify`. Claude Code uses `mcp__workrelay__verify`. Neither accepts arguments. The supervisor controls the command, workspace, criteria and access. It sends the full plan to the existing validator and returns eligible failures and repair guidance to the model. In-turn repairs count against the same budget. Repeated failures, incomplete evidence and invalid requests stop supervision.
+With in-turn verification enabled, the model can pause edits and request one independent check during a work or recovery turn. Codex uses the app-server tool `workrelay_verify`. Claude Code uses `mcp__workrelay__verify`. Neither accepts arguments. The supervisor controls the command, workspace, criteria and access. It sends the full plan to the existing validator and returns eligible failures and repair guidance to the model. In-turn repairs count against the same budget. Repeated failures, incomplete evidence and invalid requests stop supervision.
 
 A provisional pass creates no success record and cannot authorize handoff. After terminating the managed provider process, the supervisor checks the same revision again against the entire plan. Repairs receive a full check on the repaired candidate. Skipping the tool still requires final validation. Any further repair uses the usual separate turn. The model and nested check share a timeout. A first-pass success can take longer because validation runs twice.
 
-**The option defaults to off.** Without it, checks run in the original workspace after the provider exits. With it, only the intermediate check runs in a separate read-only copy. The supervisor copies the working files, Git HEAD and index, local branches and tags. It checks file content and metadata in both trees before and after validation and stops on drift. Read files relative to the current directory and use a separate temporary location for outputs. The copy excludes local Git configuration, remotes and hooks.
+**The default is `--live-verification=auto`.** Existing validators keep the post-exit check unless all these conditions hold.
+
+- The Git checkout is supported and the macOS `/usr/bin/sandbox-exec` probe confirms file and network restrictions.
+- The CLI reports the tested Codex CLI 0.179.0 or Claude Code 2.1.357 version.
+- A trusted, repeatable validator declares compatibility. Use `#!/usr/bin/env ruby`, the absolute supervisor Ruby interpreter or `#!/bin/sh` as its shebang. Set line two to exactly `# workrelay: isolated-v1` only after confirming the script works under these restrictions.
+
+Use `--live-verification=off` to disable intermediate checks. Both `--live-verification=on` and the original bare flag assert compatibility explicitly, so they skip the declaration and version list. They stop before dispatch if isolation or workspace checks fail. `--verify-first` starts with full verification of existing work. The launch or foreground result reports the selected mode as `liveVerification`. The model chooses whether to request an intermediate check.
+
+Intermediate checks use a read-only copy of working files, Git HEAD and index, local branches and tags. Local Git configuration, remotes and hooks are omitted. The host compares file content and metadata in both trees before and after validation. Drift or isolation failure during execution stops supervision.
 
 Unsupported cases include symlinks, hard-linked working files, submodules, shallow clones, linked worktrees, split indexes, hidden index changes and a different list of untracked files due to local exclusions. Checks on the copy allow up to 512 MiB including Git metadata, 100,000 entries and 64 levels. Copy errors and drift stop supervision without running the intermediate check on the live workspace.
 
-The protocols were tested with Codex CLI 0.179.0 and Claude Code 2.1.357. Use trusted CLI installations and a repeatable validator. Read-only permissions and drift checks cannot confine code running as the same OS user. If the validator runs checkout code, separately isolate it from the original workspace, private records, credentials and network. Keep secrets out of diagnostics.
+The macOS policy confines the intermediate validator and its children to the approved executables, runtime files, snapshot and private scratch space. Check `WORKRELAY_ISOLATED=1` and write temporary output under `TMPDIR`. Do not rely on inherited settings, network access, the original workspace or private records. The copy can include ignored files. Keep secrets and records outside the checkout and permitted runtime paths. The existing post-exit validator runs on the original workspace outside this intermediate sandbox. Isolate that validator separately if it executes checkout code.
 
 ## Validator protocol
 
@@ -67,6 +75,7 @@ The original array format still works. When a trusted validator compares the sam
 `baseline` covers the original package before the feature, `candidate` the current failing version and `control` the same candidate with only the confirmed cause restored under identical conditions. Use `pass`, `fail` or `unknown`. Treat timeouts and execution errors as `unknown`. Only the combination above supports a finding that the existing test caught the defect. A passing baseline or failing control calls for a coverage or test review. Required changes and demonstrated gaps still need attention. Omitting the evidence skips classification. This guidance cannot grant a pass or authorize automatic rollback.
 
 If an approved repair leaves the same HEAD with a clean index and worktree, the supervisor performs a fresh full check without a new commit. A successful foreground response includes `reverifiedCommit` for that case. The supervisor never resets files or commits changes.
+For a proven single-file control, optionally supply `regression.repair` with `path`, `head` (40-digit commit), `candidateSha256` and `controlSha256` (SHA-256 over the exact bytes compared). The supervisor checks the failure evidence, current file and HEAD content and looks for other changes before offering a `verifiedRepair` reference. Full verification determines the verdict. The model is asked to return only `WORKRELAY_DONE` or `WORKRELAY_NEEDS_INPUT`.
 
 ## Recovery and decisions
 

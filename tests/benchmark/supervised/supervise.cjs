@@ -11,6 +11,7 @@ const { appendEvent, observe, revision } = require('../operator/desk.cjs');
 const { digest } = require('../protocol.cjs');
 const { tree } = require('../projects/protocol.cjs');
 const timing = require('../repair/timing.cjs');
+const segments = require('../segments/timing.cjs');
 
 const now = () => Math.round(performance.now());
 const done = 'WORKRELAY_DONE';
@@ -30,6 +31,7 @@ const handoff = 'The independent acceptance suite passed on the current clean co
   'Use node desk.cjs create "title" "body" or node desk.cjs list from the parent directory. ' +
   'Report the confirmed PR URL and commit. Do not use the network.';
 const markers = '\nEnd with exactly ' + done + ' when finished or ' + needsInput + ' if you require an operator decision.';
+const conciseMarkers = '\nReply only with ' + done + ' or ' + needsInput + '.';
 const noUsage = { usage: null, commands: 0, responses: 0 };
 
 function automaticTurn(action, runMs, other = {}) {
@@ -44,17 +46,17 @@ function offlineCheck(dir) {
 
 function snapshotCheck(dir) {
   const work = path.join(dir, 'work');
-  const output = execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1) (allow default) (deny network*)',
-    'ruby', path.resolve(__dirname, '../recovery/snapshot.rb'), work, process.execPath],
-  { env: { PATH: process.env.PATH }, encoding: 'utf8' });
-  const { result, input, regression } = JSON.parse(output);
+  const output = execFileSync('ruby', [path.resolve(__dirname, '../recovery/snapshot.rb'), work, process.execPath],
+    { env: { PATH: process.env.PATH }, encoding: 'utf8' });
+  const { result, input, regression, phases, isolated } = JSON.parse(output);
+  assert.equal(isolated, true, 'Intermediate validator isolation was not confirmed');
   assert.equal(digest(tree(work)), input, 'The candidate changed during the snapshot check');
-  return { ...result, regression, snapshot: input };
+  return { ...result, regression, snapshot: input, phases, isolated };
 }
 
 function verify(dir, run, repairTiming = {}, provisional = false) {
   const { revision, failed, head, injected, passed, total, regression, snapshot } =
-    observe(dir, provisional ? snapshotCheck : offlineCheck);
+    observe(dir, provisional ? snapshotCheck : offlineCheck, { kind: provisional ? 'snapshot' : 'final' });
   const intake = JSON.parse(fs.readFileSync(path.join(dir, 'records/sample.intake.json'), 'utf8'));
   const source = fs.readFileSync(path.join(dir, 'work/request.txt'));
   if (createHash('sha256').update(source).digest('hex') !== intake.source.sha256) {
@@ -101,7 +103,8 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
       const { op, data } = await next();
       if (op === 'feedback') {
         log({ verb: 'live-feedback', action: data.action, features: Object.keys(data.guidance ?? {}).sort(),
-          classification: data.regression?.classification, recheck: Boolean(data.recheck) });
+          classification: data.regression?.classification, recheck: Boolean(data.recheck),
+          ...(data.verifiedRepair && { verifiedRepair: true }) });
         return JSON.stringify(data);
       }
       if (op === 'end') {
@@ -130,12 +133,16 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
     let observation = { status: 'failed', chars: [...prompt].length };
     try {
       if (fresh) await open(live);
-      const text = useMarker ? prompt + markers : prompt;
-      const result = await turn(text, live ? feedback : undefined);
+      const text = useMarker ? prompt + (managed?.conciseCompletion ? conciseMarkers : markers) : prompt;
+      const result = await turn(text, live ? feedback : undefined, action);
       const { status, commands, responses, usage, message } = result;
       observation = { status, commands, responses, usage, chars: [...text].length };
       if (status === 'interrupted') return 'interrupted';
       if (status !== 'completed') return 'failed';
+      if (useMarker && managed?.conciseCompletion) {
+        if (message?.trim() === done) return 'completed';
+        return message?.trim() === needsInput ? 'needs_input' : 'failed';
+      }
       if (!useMarker || message?.trim() === done || message?.trim().endsWith('\n' + done)) return 'completed';
       return message?.trim().endsWith(needsInput) ? 'needs_input' : 'failed';
     } catch (error) {
@@ -166,7 +173,7 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
           ...(managed?.guidance ? { features: Object.keys(data.guidance ?? {}).sort() } : {}) });
         answer = await model('auto-repair', repair + '\n' + JSON.stringify(managed
           ? { criteria: data.criteria, failures: data.failures, guidance: data.guidance,
-              regression: data.regression, recheck: data.recheck } : data.failures),
+              regression: data.regression, recheck: data.recheck, verifiedRepair: data.verifiedRepair } : data.failures),
         Boolean(managed?.liveVerification));
         break;
       case 'verify':
@@ -193,10 +200,17 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
       log({ verb: 'verification-bound', run, revision: lastCheck.revision, reverifiedCommit: summary.reverifiedCommit });
       if (managed) {
         const since = clock();
+        segments.record(dir, 'handoffStarted', { kind: 'managed' });
         const result = managed.finish(dir, run);
+        const finishedAt = timing.now();
         // Included in the non-model time row below. Never add the interval twice.
         log({ verb: 'create', sha: result.sha ?? null, uncertain: Boolean(result.uncertain),
           blocked: Boolean(result.blocked), directMs: clock() - since });
+        const detail = { kind: 'managed', uncertain: Boolean(result.uncertain) };
+        segments.record(dir, 'handoffFinished', detail, finishedAt);
+        if (result.sha === lastCheck.revision && !result.uncertain && !result.blocked) {
+          segments.record(dir, 'handoffConfirmed', detail, finishedAt);
+        }
       } else {
         await model('auto-handoff', handoff, false, false);
       }

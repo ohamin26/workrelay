@@ -17,6 +17,14 @@ class WorkRelayVerificationSnapshot
     new(workspace, process, tick).with(&verify)
   end
 
+  # A read-only eligibility check. The full copy, revision checks and content
+  # comparison remain mandatory once the provider requests verification.
+  def self.supported?(workspace, process: nil)
+    new(workspace, process, nil).supported?
+  rescue Failure, WorkRelayProcess::TimedOut, IOError, SystemCallError, ArgumentError
+    false
+  end
+
   def self.hidden_entries?(tracked)
     tracked.b.split("\0").any? { |entry| /\A[a-zS] /.match?(entry) }
   end
@@ -25,6 +33,9 @@ class WorkRelayVerificationSnapshot
     @workspace = File.realpath(workspace)
     @process = process || WorkRelayProcess.new(@workspace)
     @tick = tick
+    path = ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).select { |part| part.start_with?('/') }.join(File::PATH_SEPARATOR)
+    @git_env = ['env', '-i', "PATH=#{path}", 'LC_ALL=C', 'GIT_CONFIG_NOSYSTEM=1', 'GIT_CONFIG_GLOBAL=/dev/null',
+                'GIT_OPTIONAL_LOCKS=0', 'GIT_NO_REPLACE_OBJECTS=1', 'GIT_NO_LAZY_FETCH=1', 'GIT_ALLOW_PROTOCOL=']
   rescue SystemCallError, ArgumentError
     raise Failure, 'Cannot open verification workspace.', cause: nil
   end
@@ -36,8 +47,9 @@ class WorkRelayVerificationSnapshot
 
       snapshot = File.join(directory, 'work')
       Dir.mkdir(snapshot, 0o700)
-      git_directory = verified_git_directory(@workspace)
-      state = git_state(@workspace)
+      layout = git_layout(@workspace)
+      git_directory = verified_git_directory(@workspace, layout.fetch(:gitdir))
+      state = git_state(@workspace, layout)
       source = scan(@workspace, copy_to: snapshot)
       import_git(snapshot, state)
       reject! unless git_state(snapshot) == state
@@ -59,6 +71,31 @@ class WorkRelayVerificationSnapshot
     raise Failure, 'Cannot copy or verify a stable workspace snapshot.', cause: nil
   end
 
+  def supported?
+    temporary_root = File.realpath(Dir.tmpdir)
+    return false if temporary_root == @workspace || temporary_root.start_with?(@workspace + '/')
+
+    layout = git_layout(@workspace)
+    # Reserve space for local history as well as the candidate. The exported
+    # pack can differ in size, so the sealed-copy limit is still authoritative.
+    bytes = entries = 0
+    account = lambda do |stat|
+      entries += 1
+      bytes += stat.size if stat.file?
+      reject! if entries > MAX_PATHS || bytes > MAX_BYTES
+    end
+    verified_git_directory(@workspace, layout.fetch(:gitdir), &account)
+    account.call(File.lstat(layout.fetch(:index)))
+    state = git_state(@workspace, layout)
+    # The copy omits source-local excludes. Check scope parity without
+    # creating a clone by asking Git to use only worktree .gitignore files.
+    return false unless state[:untracked] == git(@workspace, 'ls-files', '--others',
+                                                '--exclude-per-directory=.gitignore', '-z')
+
+    walk_tree(@workspace, git_metadata: false) { |_path, _name, stat| account.call(stat) }
+    true
+  end
+
   private
 
   def reject!
@@ -67,41 +104,45 @@ class WorkRelayVerificationSnapshot
 
   def git(directory, *args, input: '', allow_one: false)
     @tick&.call
-    path = ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).select { |part| part.start_with?('/') }.join(File::PATH_SEPARATOR)
-    env = ['env', '-i', "PATH=#{path}", 'LC_ALL=C', 'GIT_CONFIG_NOSYSTEM=1', 'GIT_CONFIG_GLOBAL=/dev/null',
-           'GIT_OPTIONAL_LOCKS=0', 'GIT_NO_REPLACE_OBJECTS=1', 'GIT_NO_LAZY_FETCH=1', 'GIT_ALLOW_PROTOCOL=']
-    status, output = @process.call([*env, 'git', '-C', directory, '-c', 'core.fsmonitor=false',
+    status, output = @process.call([*@git_env, 'git', '-C', directory, '-c', 'core.fsmonitor=false',
                                     '-c', 'core.hooksPath=/dev/null', *args], input)
     reject! unless status.success? || (allow_one && status.exitstatus == 1)
     status.success? ? output.b : nil
   end
 
-  def git_state(directory)
-    reject! unless git(directory, 'rev-parse', '--show-toplevel').chomp == directory.b
-    reject! unless git(directory, 'rev-parse', '--is-shallow-repository').chomp == 'false'
-    reject! unless git(directory, 'rev-parse', '--shared-index-path').strip.empty?
-    format = git(directory, 'rev-parse', '--show-object-format').chomp
-    reject! unless %w[sha1 sha256].include?(format)
+  def git_layout(directory)
+    output = git(directory, 'rev-parse', '--path-format=absolute', '--show-toplevel', '--is-shallow-repository',
+                 '--show-object-format', '--git-path', 'index', '--absolute-git-dir', '--shared-index-path')
+    prefix = "#{directory}\nfalse\n".b
+    reject! unless output.start_with?(prefix)
+
+    lines = output.delete_prefix(prefix).lines(chomp: true)
+    format, index, gitdir = lines
+    reject! unless lines.size == 3 && %w[sha1 sha256].include?(format) && index == File.join(gitdir, 'index')
+
+    { format: format, index: index, gitdir: gitdir }
+  end
+
+  def git_state(directory, layout = git_layout(directory))
+    format = layout.fetch(:format)
 
     head = git(directory, 'rev-parse', '--verify', 'HEAD^{commit}').chomp
     branch = git(directory, 'symbolic-ref', '-q', 'HEAD', allow_one: true)&.chomp
     reject! if branch && !branch.start_with?('refs/heads/')
     refs = git(directory, 'for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/tags')
-    stages = git(directory, 'ls-files', '--stage', '-z')
-    tracked = git(directory, 'ls-files', '-v', '-z')
+    tracked = git(directory, 'ls-files', '-v', '--stage', '-z')
     reject! if self.class.hidden_entries?(tracked)
     oid = format == 'sha1' ? /\A[0-9a-f]{40}\z/ : /\A[0-9a-f]{64}\z/
-    blobs = stages.split("\0").map do |entry|
-      fields, name = entry.split("\t", 2)
+    blobs = tracked.split("\0").map do |entry|
+      fields, name = entry.byteslice(2..).split("\t", 2)
       mode, object, stage = fields.split(' ')
       reject! unless name && %w[100644 100755].include?(mode) && oid.match?(object.to_s) && %w[0 1 2 3].include?(stage)
 
       object
     end
-    index = git(directory, 'rev-parse', '--path-format=absolute', '--git-path', 'index').chomp
     {
-      format: format, head: head, branch: branch, refs: refs, stages: stages, blobs: blobs,
-      index: read_index(index),
+      format: format, head: head, branch: branch, refs: refs, tracked: tracked, blobs: blobs,
+      index: read_index(layout.fetch(:index)),
       untracked: git(directory, 'ls-files', '--others', '--exclude-standard', '-z')
     }
   end
@@ -113,7 +154,10 @@ class WorkRelayVerificationSnapshot
     pack = File.join(directory, '.git', 'objects', 'pack', 'pack')
     git(@workspace, 'pack-objects', '--quiet', '--revs', pack, input: roots.join("\n") + "\n")
     # Git recognizes any index and pack with the same basename.
-    refs.each { |id, ref| git(directory, 'update-ref', ref, id) }
+    unless refs.empty?
+      updates = refs.map { |id, ref| "create #{ref}\0#{id}\0" }.join
+      git(directory, 'update-ref', '--stdin', '-z', input: updates)
+    end
     if state[:branch]
       git(directory, 'symbolic-ref', 'HEAD', state.fetch(:branch))
     else
@@ -130,12 +174,11 @@ class WorkRelayVerificationSnapshot
     read_stable(path, before) { |file| file.read(before.size + 1) }
   end
 
-  def verified_git_directory(workspace)
+  def verified_git_directory(workspace, gitdir)
     marker = File.join(workspace, '.git')
     entry = File.lstat(marker)
     reject! unless entry.directory? || (entry.file? && entry.nlink == 1)
 
-    gitdir = git(workspace, 'rev-parse', '--absolute-git-dir').chomp
     stat = File.lstat(gitdir)
     ancestor = File.dirname(workspace)
     allowed = ancestor == '/' || gitdir.start_with?(ancestor + '/')
@@ -144,7 +187,8 @@ class WorkRelayVerificationSnapshot
     reject! unless allowed && stat.directory? && File.realpath(gitdir) == gitdir
     entries = 0
     %w[objects refs].each do |name|
-      traverse(File.join(gitdir, name)) do |_, _, _|
+      traverse(File.join(gitdir, name)) do |_, _, child|
+        yield child if block_given?
         @tick&.call
         entries += 1
         reject! if entries > MAX_PATHS
@@ -159,8 +203,9 @@ class WorkRelayVerificationSnapshot
   end
 
   def unchanged?(files, state, git_directory)
-    verified_git_directory(@workspace) == git_directory &&
-      scan(@workspace) == files && git_state(@workspace) == state
+    layout = git_layout(@workspace)
+    verified_git_directory(@workspace, layout.fetch(:gitdir)) == git_directory &&
+      scan(@workspace) == files && git_state(@workspace, layout) == state
   end
 
   def logical_tree(manifest)
@@ -178,24 +223,34 @@ class WorkRelayVerificationSnapshot
 
   def scan(root, copy_to: nil, git_metadata: false)
     manifest = {}
-    bytes = 0
-    traverse(root, git_metadata: git_metadata) do |path, name, stat|
-      @tick&.call
-      reject! if manifest.size >= MAX_PATHS
+    walk_tree(root, git_metadata: git_metadata) do |path, name, stat|
       target = File.join(copy_to, name) if copy_to
       digest = if stat.directory?
                  Dir.mkdir(target, 0o700) if target && !name.empty?
                  nil
                else
-                 reject! unless stat.file? && stat.nlink == 1
-                 bytes += stat.size
-                 reject! if bytes > MAX_BYTES
-
                  digest_file(path, stat, target)
                end
       manifest[name] = [stamp(stat), digest]
     end
     manifest
+  end
+
+  def walk_tree(root, git_metadata:)
+    entries = 0
+    bytes = 0
+    traverse(root, git_metadata: git_metadata) do |path, name, stat|
+      @tick&.call
+      entries += 1
+      reject! if entries > MAX_PATHS
+      unless stat.directory?
+        reject! unless stat.file? && stat.nlink == 1
+        bytes += stat.size
+        reject! if bytes > MAX_BYTES
+      end
+
+      yield path, name, stat
+    end
   end
 
   def traverse(root, parent = '', depth = 0, git_metadata: true, &visit)

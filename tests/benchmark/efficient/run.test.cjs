@@ -40,6 +40,16 @@ test('a change that differs from the operator approval is refused before revisin
   assert.deepEqual(events(dir), [{ verb: 'intake' }]);
 });
 
+test('the optimized live intake refers to the same approved requirement files', t => {
+  const dir = setup(t);
+  const prompt = managedRequest(dir, 'change', '', 112);
+  assert.match(prompt, /requirements in change\.txt/);
+  assert.match(prompt, /run exactly cd work && node readiness\.cjs/);
+  assert.ok(!prompt.includes(task.revised.policy));
+  assert.ok(fs.readFileSync(path.join(dir, 'change.txt'), 'utf8').includes(task.revised.policy));
+  assert.deepEqual(events(dir).map(event => event.verb), ['intake', 'revise']);
+});
+
 test('real host management and verified direct handoff retain all checks and only two post-interruption model turns', async t => {
   const dir = setup(t);
   assert.ok(managedRequest(dir, 'change').includes(task.revised.policy));
@@ -83,10 +93,13 @@ test('real host management and verified direct handoff retain all checks and onl
   assert.equal(events(dir).at(-1).sha, final.sha);
 });
 
-for (const scenario of ['repair', 'provisional', 'invalid']) {
+for (const scenario of ['repair', 'provisional', 'invalid', 'extra prose', 'changed requirements file']) {
   test('in-turn ' + scenario + ' preserves the separate final gate', async t => {
     const dir = setup(t);
-    managedRequest(dir, 'change', '', 104);
+    managedRequest(dir, 'change', '', 112);
+    if (scenario === 'changed requirements file') {
+      fs.appendFileSync(path.join(dir, 'change.txt'), 'Unapproved guidance.');
+    }
     const original = revision(dir);
     const injected = path.join(dir, 'work', 'temporary-defect.txt');
     fs.writeFileSync(path.join(dir, 'time-repairs'), '');
@@ -97,9 +110,17 @@ for (const scenario of ['repair', 'provisional', 'invalid']) {
       close: async () => phases.push('close'),
       turn: async (prompt, check) => {
         assert.match(prompt, /workrelay_verify/);
+        assert.equal(prompt.match(/WORKRELAY_DONE/g)?.length, 1);
+        if (scenario === 'changed requirements file') {
+          assert.ok(prompt.includes(task.revised.policy));
+          assert.ok(!prompt.includes('Unapproved guidance.'));
+        } else {
+          assert.match(prompt, /Read the approved requirements in change\.txt/);
+          assert.ok(!prompt.includes(task.revised.policy));
+        }
         phases.push('turn');
         const feedback = JSON.parse(await check());
-        assert.equal(feedback.action, scenario);
+        assert.equal(feedback.action, ['extra prose', 'changed requirements file'].includes(scenario) ? 'provisional' : scenario);
         assert.equal(feedback.notes, undefined);
         assert.equal(feedback.criteria, undefined);
         if (scenario === 'repair') {
@@ -110,7 +131,8 @@ for (const scenario of ['repair', 'provisional', 'invalid']) {
           fs.unlinkSync(injected);
         }
         phases.push('feedback');
-        return { message: 'WORKRELAY_DONE', status: 'completed', commands: 1, responses: 1,
+        const message = scenario === 'extra prose' ? 'Summary of the changes\nWORKRELAY_DONE' : 'WORKRELAY_DONE';
+        return { message, status: 'completed', commands: 1, responses: 1,
           usage: { inputTokens: 100, cachedInputTokens: 40, outputTokens: 10 } };
       },
       append: row => turns.push(row)
@@ -135,6 +157,12 @@ for (const scenario of ['repair', 'provisional', 'invalid']) {
       assert.equal(result.state, 'needs_input');
       assert.deepEqual(phases, ['turn', 'verify', 'close']);
       assert.ok(!events(dir).some(e => e.verb === 'create' || e.verb === 'live-feedback'));
+      return;
+    }
+    if (scenario === 'extra prose') {
+      assert.equal(result.state, 'needs_input');
+      assert.deepEqual(phases, ['turn', 'verify', 'feedback', 'close']);
+      assert.ok(!events(dir).some(e => e.verb === 'create'));
       return;
     }
     assert.deepEqual(phases, ['turn', 'verify', 'feedback', 'close', 'verify']);

@@ -61,6 +61,9 @@ module VerificationSnapshotTest
       File.write(File.join(work, 'untracked.txt'), 'new')
       File.write(File.join(work, 'generated.txt'), 'ignored')
       git(work, 'config', 'remote.fixture.url', 'https://example.invalid/remote')
+      git(work, 'branch', 'feature/other', 'main')
+      git(work, 'tag', '-a', '-m', 'Fixture reference', 'checkpoint', 'main')
+      assert(Snapshot.supported?(work), 'Eligible separate Git directory was rejected')
       tick_count = 0
       pathname = nil
       output = Snapshot.with(work, tick: -> { tick_count += 1 }) do |copy|
@@ -75,6 +78,10 @@ module VerificationSnapshotTest
         assert(git(copy, 'diff', '--name-only', 'main', '--') == git(work, 'diff', '--name-only', 'main', '--'),
                'Main ref or tree lost')
         assert(git(copy, 'symbolic-ref', 'HEAD') == 'refs/heads/feature/recovery', 'Branch was not copied')
+        args = ['for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/tags']
+        assert(git(copy, *args) == git(work, *args), 'Copy lost branches or annotated tags')
+        assert(git(copy, 'rev-parse', 'checkpoint^{commit}') == git(work, 'rev-parse', 'main'),
+               'Tagged target could not be resolved in the independent copy')
         assert(git(copy, 'remote').empty?, 'Source remotes copied to the snapshot')
         assert((File.stat(File.join(copy, 'ready.sh')).mode & 0o777) == 0o511, 'Executable mode changed')
         assert((File.stat(copy).mode & 0o777) == 0o500, 'Snapshot directory is writable')
@@ -105,6 +112,7 @@ module VerificationSnapshotTest
       unsafe = File.join(work, 'unsafe')
       [-> { File.symlink(outside, unsafe) }, -> { File.link(outside, unsafe) }, -> { File.mkfifo(unsafe) }].each do |create|
         create.call
+        assert(!Snapshot.supported?(work), 'Unsafe topology reported as eligible')
         rejects { Snapshot.with(work) { raise 'Validator saw unsafe file' } }
         File.unlink(unsafe)
       end
@@ -162,10 +170,12 @@ module VerificationSnapshotTest
       File.write(excluded, 'excluded locally')
       File.write(exclude_file, "local-only.txt\n")
       assert(git(work, 'ls-files', '--others', '--exclude-standard').empty?, 'Fixture path was not excluded')
+      assert(!Snapshot.supported?(work), 'Preflight ignored source-local exclusions')
       rejects { Snapshot.with(work) { raise 'Locally excluded file became untracked' } }
       File.unlink(excluded)
       %w[assume-unchanged skip-worktree].each do |flag|
         git(work, 'update-index', "--#{flag}", '--', 'code.txt')
+        assert(!Snapshot.supported?(work), 'Hidden tracked file reported as eligible')
         rejects { Snapshot.with(work) { raise 'A hidden tracked file was accepted' } }
         git(work, 'update-index', "--no-#{flag}", '--', 'code.txt')
       end
@@ -182,6 +192,38 @@ module VerificationSnapshotTest
     end
     puts 'PASS: snapshot refuses Git scope mismatches, hidden index entries and linked metadata trees'
   end
+
+  def preflight
+    candidate do |work, root|
+      index = File.join(work, '.git', 'index')
+      index_stamp = File.stat(index).mtime
+      assert(Snapshot.supported?(work), 'Eligible Git directory was rejected')
+      assert(File.stat(index).mtime == index_stamp, 'Preflight changed the index')
+      slow = Object.new
+      slow.define_singleton_method(:call) { |*| raise WorkRelayProcess::TimedOut }
+      assert(!Snapshot.supported?(work, process: slow), 'Preflight timeout was not handled')
+      large = File.join(work, '.git', 'objects', 'info', 'size-fixture')
+      File.open(large, 'wb') { |file| file.truncate(Snapshot::MAX_BYTES) }
+      assert(!Snapshot.supported?(work), 'Preflight ignored the Git object store in the size limit')
+      File.unlink(large)
+
+      git(work, 'update-index', '--split-index')
+      assert(!Snapshot.supported?(work), 'Split index reported as eligible')
+      rejects { Snapshot.with(work) { raise 'Split index reached the validator' } }
+      git(work, 'update-index', '--no-split-index')
+
+      linked = File.join(root, 'linked')
+      git(work, 'worktree', 'add', '--quiet', '--detach', linked)
+      assert(!Snapshot.supported?(linked), 'Linked worktree reported as eligible')
+      rejects { Snapshot.with(linked) { raise 'Linked worktree reached the validator' } }
+
+      shallow = File.join(root, 'shallow')
+      git(work, 'clone', '--quiet', '--depth=1', '--no-local', work, shallow)
+      assert(!Snapshot.supported?(shallow), 'Shallow repository reported as eligible')
+      rejects { Snapshot.with(shallow) { raise 'Shallow history reached the validator' } }
+    end
+    puts 'PASS: read-only eligibility check rejects shallow, linked and split-index layouts'
+  end
 end
 
 VerificationSnapshotTest.preserves_candidate
@@ -189,3 +231,4 @@ VerificationSnapshotTest.detached
 VerificationSnapshotTest.unsafe_files
 VerificationSnapshotTest.drift
 VerificationSnapshotTest.scope_parity
+VerificationSnapshotTest.preflight
