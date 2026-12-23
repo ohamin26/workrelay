@@ -112,3 +112,51 @@ Dir.mktmpdir('workrelay-repair-guidance-') do |dir|
   assert(capped['diagnostics']['failedCriteria'] == %w[policy cli], 'Fallback should preserve failed criteria')
   puts 'PASS: oversized Git metadata falls back to verified failure IDs'
 end
+
+Dir.mktmpdir('workrelay-proven-repair-') do |dir|
+  repo = File.realpath(dir)
+  path = 'settings.json'
+  current = File.join(repo, path)
+  prior = '{"mode":"valid"}'
+  failed = '{"mode":"stale"}'
+  other = File.join(repo, 'other.txt')
+  git(repo, 'init', '-q')
+  File.write(current, prior)
+  File.write(other, 'keep')
+  git(repo, 'add', '.')
+  git(repo, '-c', 'user.name=WorkRelay Test', '-c', 'user.email=workrelay@example.invalid', 'commit', '-qm', 'Fixture')
+  head = GUIDANCE.git_read(repo, 'rev-parse', 'HEAD').strip
+  File.write(current, failed)
+  proof = { 'path' => path, 'head' => head, 'candidateSha256' => Digest::SHA256.hexdigest(failed),
+            'controlSha256' => Digest::SHA256.hexdigest(prior) }
+  observation = { 'criterion' => 'tests', 'baseline' => 'fail', 'candidate' => 'fail', 'control' => 'pass',
+                  'repair' => proof }
+  input = { 'criteria' => [{ 'id' => 'tests' }], 'regression' => observation, 'action' => 'repair',
+            'failures' => [{ 'id' => 'tests', 'status' => 'fail', 'evidence' => "Inspect #{path}." }] }
+  live = ->(data = input) { WorkRelayTaskContext.live_result(data, workspace: repo) }
+  result = live.call
+  assert(result.dig('verifiedRepair', 'reference') == "#{head}:#{path}", 'Confirmed repair lost its tested reference.')
+  assert(result.dig('verifiedRepair', 'path') == path, 'Confirmed repair lost its scoped path.')
+  assert(result['guidance'].keys == ['diagnostics'], 'The confirmed repair retained redundant guidance.')
+  assert(File.read(current) == failed, 'Repair guidance modified the source.')
+  [
+    observation.merge('control' => 'unknown'),
+    observation.merge('repair' => proof.merge('head' => 'f' * 40)),
+    observation.merge('repair' => proof.merge('candidateSha256' => 'a' * 64)),
+    observation.merge('repair' => proof.merge('controlSha256' => 'a' * 64))
+  ].each do |mismatched|
+    assert(!live.call(input.merge('regression' => mismatched)).key?('verifiedRepair'), 'Unverified evidence triggered a targeted repair.')
+  end
+  unrelated = input.merge('failures' => [input.fetch('failures').first.merge('evidence' => 'Different failure')])
+  assert(!live.call(unrelated).key?('verifiedRepair'), 'A path outside the current failure received a direction.')
+  git(repo, 'add', '--', path)
+  assert(!live.call.key?('verifiedRepair'), 'Existing staged edits would have been overwritten.')
+  git(repo, 'restore', '--staged', '--', path)
+  File.write(File.join(repo, 'untracked.txt'), 'other work')
+  assert(!live.call.key?('verifiedRepair'), 'Untracked work was overlooked.')
+  File.unlink(File.join(repo, 'untracked.txt'))
+  File.write(other, 'unrelated edit')
+  assert(!live.call.key?('verifiedRepair'), 'An unrelated worktree edit was overlooked.')
+  assert(File.read(current) == failed && File.read(other) == 'unrelated edit', 'Unrelated work was modified.')
+  puts 'PASS: targeted guidance requires matching proof and a sole tracked worktree change'
+end

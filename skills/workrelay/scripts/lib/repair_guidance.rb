@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'timeout'
 
 # Supplement the repair prompt with observations. The acceptance plan, failure
@@ -15,7 +16,7 @@ module WorkRelayRepairGuidance
     (?:\A|[/._-])(?:secrets?|credentials?|tokens?|passwords?|private[-_]?(?:key|data)|env|id_(?:rsa|ed25519|ecdsa))
     (?=[/._-]|\z)|\.(?:pem|key|p12|pfx)\z
   }ix
-  INDEX_STAT = /\G([^\0]+)\0  ctime: \d+:\d+\n  mtime: (\d+):(\d+)\n  dev: \d+\tino: \d+\n  uid: \d+\tgid: \d+\n  size: (\d+)\tflags: ([0-9a-f]+)\n/
+  INDEX_STAT = /\G([^\0]+)\0  ctime: (\d+):(\d+)\n  mtime: (\d+):(\d+)\n  dev: \d+\tino: \d+\n  uid: \d+\tgid: \d+\n  size: (\d+)\tflags: ([0-9a-f]+)\n/
   OUTPUT_LIMIT = 256 * 1024
   MAX_ITEMS = 8
   GIT_ENV = {
@@ -41,17 +42,92 @@ module WorkRelayRepairGuidance
       guidance['causes'] = causes unless causes.empty?
     end
     if features.include?('diagnostics')
-      notes = data['notes']
-      diagnostics = { 'failedCriteria' => failures.keys.first(MAX_ITEMS) }
-      if notes.is_a?(Hash)
-        run = notes['lastRun']
-        diagnostics['lastRun'] = run if id?(run)
-        diagnostics['priorFailedApproaches'] = notes['failures'].length if notes['failures'].is_a?(Array)
-      end
+      diagnostics = diagnostic_summary(data, failures.keys)
       diagnostics['trackedPaths'] = changes.first(MAX_ITEMS) unless changes.empty?
       guidance['diagnostics'] = diagnostics
     end
     guidance
+  end
+
+  def diagnostic_summary(data, failed_ids)
+    diagnostics = { 'failedCriteria' => failed_ids.first(MAX_ITEMS) }
+    notes = data['notes']
+    if notes.is_a?(Hash)
+      run = notes['lastRun']
+      diagnostics['lastRun'] = run if id?(run)
+      diagnostics['priorFailedApproaches'] = notes['failures'].length if notes['failures'].is_a?(Array) && !notes['failures'].empty?
+    end
+    diagnostics
+  end
+
+  # The validator ran a one-file control. Check that its working file and
+  # committed reference still match before presenting its specific direction.
+  def proven_repair(proof, data, workspace:)
+    return unless proof
+    return unless failed_criteria(data).values.any? { |evidence| mentions_path?(evidence, proof['path']) }
+
+    root = File.realpath(workspace)
+    path, head, candidate, control = proof.values_at('path', 'head', 'candidateSha256', 'controlSha256')
+    return unless git_read(root, 'rev-parse', '--show-toplevel', '--verify', 'HEAD') == "#{root}\n#{head}\n".b
+    return unless git_read(root, 'ls-files', '--others', '--exclude-standard', '-z') == ''.b
+
+    staged = git_read(root, 'diff-index', '--cached', '--name-only', '--no-renames',
+                      '--no-ext-diff', '--no-textconv', '--ignore-submodules=none', '-z', head, '--')
+    return unless staged == ''.b
+    return unless sole_touched_file?(root, path)
+
+    # Restrict the reference to a regular Git blob and the candidate to a
+    # regular, non-aliased file. Do not read paths outside the workspace.
+    tree = git_read(root, 'ls-tree', '-z', head, '--', path)
+    mode = tree && /\A100(644|755) blob [0-9a-f]+\t/.match(tree)&.[](1)
+    return unless mode
+
+    normal = git_read(root, 'cat-file', 'blob', "#{head}:#{path}")
+    return unless normal && Digest::SHA256.hexdigest(normal) == control
+
+    file = File.join(root, path)
+    return unless File.realpath(file) == file
+
+    File.open(file, File::RDONLY | File::NOFOLLOW | File::NONBLOCK) do |input|
+      stat = input.stat
+      return unless stat.file? && stat.nlink == 1 && stat.size <= OUTPUT_LIMIT
+      return unless (stat.mode & 0o100).zero? == (mode == '644')
+      return unless Digest::SHA256.hexdigest(input.binmode.read(OUTPUT_LIMIT + 1).to_s) == candidate
+    end
+
+    { 'path' => path, 'reference' => "#{head}:#{path}",
+      'advice' => 'If the file still matches the verified failure, restore only its approved content from the reference. ' \
+                  'Keep unrelated work. If the checkout has changed, inspect it before editing.' }
+  rescue SystemCallError, IOError, ArgumentError
+    nil
+  end
+
+  def sole_touched_file?(root, target)
+    index = git_read(root, 'ls-files', '--debug', '-z')
+    return false unless index
+
+    position = 0
+    found = false
+    while (entry = INDEX_STAT.match(index, position))
+      position = entry.end(0)
+      path, cs, cn, ms, mn, size, flags = entry.captures
+      # Unexpected flags include hidden worktree changes and merge stages.
+      return false if flags != '0'
+
+      if path == target
+        return false if found
+
+        found = true
+      else
+        file = File.join(root, path)
+        return false unless File.realpath(file) == file
+
+        stat = File.lstat(file)
+        return false unless stat.file? && [stat.ctime.to_i, stat.ctime.nsec, stat.mtime.to_i,
+                                           stat.mtime.nsec, stat.size] == [cs, cn, ms, mn, size].map(&:to_i)
+      end
+    end
+    found && position == index.bytesize
   end
 
   def id?(value)
@@ -71,9 +147,8 @@ module WorkRelayRepairGuidance
     return [] if failures.length < 2 || changes.length != 1
 
     path = changes.first.fetch('path')
-    reference = %r{(?<![a-zA-Z0-9_./-])#{Regexp.escape(path)}(?![a-zA-Z0-9_/-]|\.[a-zA-Z0-9_.-])}
     ids = failures.each_with_object([]) do |(id, evidence), matches|
-      matches << id if evidence.is_a?(String) && evidence.valid_encoding? && reference.match?(evidence)
+      matches << id if mentions_path?(evidence, path)
     end
     return [] if ids.empty?
 
@@ -81,8 +156,14 @@ module WorkRelayRepairGuidance
        'reason' => 'Git metadata points to this path and it appears in failure evidence. Confirm whether it explains the failures.' }]
   end
 
+  def mentions_path?(evidence, path)
+    return false unless evidence.is_a?(String) && evidence.valid_encoding?
+
+    /(?<![a-zA-Z0-9_.\/-])#{Regexp.escape(path)}(?![a-zA-Z0-9_\/-]|\.[a-zA-Z0-9_.-])/.match?(evidence)
+  end
+
   def shareable_path?(path)
-    path && path.bytesize <= 160 && path.ascii_only? && PATH.match?(path) && !PRIVATE_PATH.match?(path)
+    path.is_a?(String) && path.bytesize <= 160 && path.ascii_only? && PATH.match?(path) && !PRIVATE_PATH.match?(path)
   end
 
   def changes_since_head(workspace)
@@ -103,7 +184,7 @@ module WorkRelayRepairGuidance
     position = 0
     while (entry = INDEX_STAT.match(index, position))
       position = entry.end(0)
-      path, seconds, nanos, size, flags = entry.captures
+      path, _, _, seconds, nanos, size, flags = entry.captures
       next unless flags == '0' && shareable_path?(path)
 
       observation = worktree_observation(root, path, seconds.to_i, nanos.to_i, size.to_i)

@@ -9,6 +9,8 @@ const { session } = require('../long/agent.cjs');
 const { fixture, request, change } = require('./scenario.cjs');
 const { events, readGit } = require('./desk.cjs');
 const { readPR } = require('./pr.cjs');
+const { policyPath } = require('../long/task.cjs');
+const { begin } = require('../segments/timing.cjs');
 
 const now = () => Math.round(performance.now());
 const noResult = { commands: 0, responses: 0, usage: null };
@@ -50,6 +52,7 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
   const id = wave + arm;
   const dir = path.join(base, id);
   const input = fixture(dir, arm, arm === 'C' && Boolean(managedRequest));
+  const phases = begin(dir, policyPath);
   const endChecks = require('./check.cjs').serve(dir);
   const turns = [];
   let state = 'waiting';
@@ -64,6 +67,7 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
     state = 'done';
     endChecks();
     await client?.close();
+    phases?.finish();
     let final = null;
     try {
       final = grade(dir);
@@ -105,13 +109,13 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
         ? managedRequest(dir, action, message) : request(arm, action, message);
       turn.chars = [...prompt].length;
       if (!client) {
-        client = await session(dir);
+        client = await session(dir, { trace: phases?.record });
         assert.notEqual(client.threadId, previous);
         previous = client.threadId;
       }
       const interrupt = turns.some(t => t.action === 'change') && !turns.some(t => t.status === 'interrupted');
       const { status, commands, responses, usage, message: answer, sent: signal } =
-        await client.turn(prompt, undefined, interrupt);
+        await client.turn(prompt, undefined, interrupt, undefined, action);
       Object.assign(turn, { status, commands, responses, usage });
       fs.writeFileSync(path.join(dir, 'turn-' + turns.length + '.txt'), prompt + '\n---\n' + (answer || ''), { mode: 0o600 });
       if (signal) {
@@ -130,7 +134,7 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
           },
           open: async (liveVerification = false) => {
             await client?.close();
-            client = await session(dir, { liveVerification });
+            client = await session(dir, { liveVerification, trace: phases?.record });
             assert.notEqual(client.threadId, previous);
             previous = client.threadId;
           },
@@ -138,8 +142,9 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
             await client?.close();
             client = null;
           },
-          turn: async (prompt, verify) => {
-            const result = await client.turn(prompt, undefined, false, verify);
+          turn: async (prompt, verify, automaticAction) => {
+            const result = await client.turn(prompt, undefined, false, verify, automaticAction);
+            phases?.sample();
             fs.writeFileSync(path.join(dir, 'turn-' + (turns.length + 1) + '.txt'),
               prompt + '\n---\n' + (result.message || ''), { mode: 0o600 });
             return result;

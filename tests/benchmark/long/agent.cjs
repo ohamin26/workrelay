@@ -30,7 +30,7 @@ function delta(before, after) {
 }
 
 // Keep an ephemeral conversation alive across stages, then interrupt an actual running turn.
-async function session(cwd, { liveVerification = false } = {}) {
+async function session(cwd, { liveVerification = false, trace } = {}) {
   const flags = ['hooks', 'apps', 'plugins', 'multi_agent', 'multi_agent_v2', 'memories']
     .flatMap(name => ['--disable', name]);
   const proc = spawn('codex', ['app-server', '--stdio', ...flags, '-c', 'project_doc_max_bytes=0',
@@ -43,6 +43,7 @@ async function session(cwd, { liveVerification = false } = {}) {
   let threadId;
   let failure;
   let closing;
+  let lastAction;
   const exited = new Promise(resolve => {
     proc.once('exit', resolve);
     proc.once('error', resolve);
@@ -94,10 +95,15 @@ async function session(cwd, { liveVerification = false } = {}) {
     }
     t.verificationRequested = true;
     t.verificationPending = true;
+    trace?.('liveVerifyRequested', { action: t.action });
     const text = await t.verify();
     if (typeof text !== 'string' || !text.length) throw new Error('Missing independent verification feedback');
     if (current === t) {
       send({ id, result: { success: true, contentItems: [{ type: 'inputText', text }] } });
+      if (trace) {
+        const { action } = JSON.parse(text);
+        trace(action === 'repair' ? 'failureFeedbackSent' : 'passFeedbackSent', { kind: 'snapshot', action: t.action });
+      }
       t.verificationPending = false;
     }
   }
@@ -153,7 +159,10 @@ async function session(cwd, { liveVerification = false } = {}) {
         total = params.tokenUsage.total;
         t.measured = true;
       }
-      if (method === 'item/started' && params.item.type === 'commandExecution') t.commands++;
+      if (method === 'item/started' && params.item.type === 'commandExecution') {
+        t.commands++;
+        trace?.('commandStarted', { action: t.action });
+      }
       if (method === 'item/completed' && params.item.type === 'agentMessage') t.message = params.item.text;
       if (method === 'item/started' && params.item.type === 'commandExecution' &&
           t.interrupt && !t.sent && params.item.command.includes('readiness.cjs')) {
@@ -169,6 +178,7 @@ async function session(cwd, { liveVerification = false } = {}) {
           failed(new Error('Codex turn completed while independent verification was pending'));
           return;
         }
+        trace?.('turnCompleted', { action: t.action, status: params.turn.status });
         const outcome = { status: params.turn.status, sent: Boolean(t.sent), message: t.message,
           commands: t.commands, responses: t.responses, usage: t.measured ? delta(t.before, total) : null };
         clearTimeout(t.timer);
@@ -185,6 +195,7 @@ async function session(cwd, { liveVerification = false } = {}) {
       const kill = setTimeout(() => proc.kill('SIGKILL'), 4000);
       try {
         await exited;
+        trace?.('providerClosed', { action: lastAction });
       } finally {
         clearTimeout(stop);
         clearTimeout(kill);
@@ -202,15 +213,17 @@ async function session(cwd, { liveVerification = false } = {}) {
       ...(liveVerification && { dynamicTools: [verificationTool] }) });
     assert.equal(init.model, model);
     threadId = init.thread.id;
-    async function turn(text, outputSchema, interrupt = false, verify) {
+    async function turn(text, outputSchema, interrupt = false, verify, action) {
       if (failure) throw failure;
       assert.ok(!current);
       assert.ok(verify === undefined || (liveVerification && typeof verify === 'function'));
       const result = new Promise((resolve, reject) => {
-        current = { resolve, reject, before: total, interrupt, commands: 0, responses: 0, verify,
+        current = { resolve, reject, before: total, interrupt, commands: 0, responses: 0, verify, action,
           earlyMessages: [] };
       });
       const t = current;
+      lastAction = action;
+      trace?.('turnStarted', { action });
       const start = request('turn/start', { threadId, effort: 'low', model, approvalPolicy: 'never',
         sandboxPolicy: { type: 'workspaceWrite', writableRoots: [cwd], networkAccess: false,
           excludeTmpdirEnvVar: true, excludeSlashTmp: true },
@@ -220,6 +233,7 @@ async function session(cwd, { liveVerification = false } = {}) {
         failed(error);
         throw error;
       });
+      if (action === 'auto-repair') trace?.('failureFeedbackSent', { kind: 'repair-turn', action });
       const [, outcome] = await Promise.all([start, result]);
       return outcome;
     }

@@ -65,19 +65,19 @@ function grade(version, work, extra) {
   return JSON.parse(isolated(process.execPath, ['-e', code, version, work, extra ? 'extra' : ''], work));
 }
 
-function compareContracts(baseline, current, suites) {
+function compareContracts(baseline, current, suites, runCurrentContract) {
+  const run = (dir, suite) => isolated('ruby', [path.join(dir, 'tests/workrelay', suite)], dir, { PATH: process.env.PATH });
+  const cases = stdout => stdout.split('\n').filter(line => line.startsWith('PASS: ')).sort();
   return suites.map(suite => {
-    const run = dir => isolated('ruby', [path.join(dir, 'tests/workrelay', suite)], dir, { PATH: process.env.PATH })
-      .split('\n').filter(line => line.startsWith('PASS: ')).sort();
-    const before = run(baseline);
-    const after = run(current);
+    const before = cases(run(baseline, suite));
+    const after = cases(runCurrentContract ? runCurrentContract(current, suite, run) : run(current, suite));
     assert.ok(before.length > 0, 'Expected named assertions in ' + suite);
     for (const label of before) assert.ok(after.includes(label), 'Missing case ' + label);
     return { suite, baselineCases: before.length, currentCases: after.length };
   });
 }
 
-function compareBundles(bundles, baseline, { baselineRef, observations, suites, gradeSnapshot }) {
+function compareBundles(bundles, baseline, { baselineRef, observations, suites, gradeSnapshot, runCurrentContract }) {
   assert.equal(process.platform, 'darwin');
   const sourceTree = source('semver');
   const rows = validate(fs.readFileSync(observations, 'utf8')
@@ -133,14 +133,15 @@ function compareBundles(bundles, baseline, { baselineRef, observations, suites, 
       fs.rmSync(work, { recursive: true, force: true });
     }
   }
-  return { reference: baselineRef, trials, contracts: compareContracts(baseline, root, suites) };
+  return { reference: baselineRef, trials, contracts: compareContracts(baseline, root, suites, runCurrentContract) };
 }
 
 function run(bundles, {
   baselineRef = reference,
   observations = path.join(root, 'docs/benchmark/supervised.jsonl'),
   extraSuites = [],
-  gradeSnapshot
+  gradeSnapshot,
+  runCurrentContract
 } = {}) {
   assert.match(baselineRef, /^[a-f0-9]{40}$/);
   const baseline = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-baseline-'));
@@ -150,7 +151,7 @@ function run(bundles, {
     });
     execFileSync('tar', ['-xf', '-', '-C', baseline], { input: archive });
     return compareBundles(bundles, baseline,
-      { baselineRef, observations, gradeSnapshot, suites: [...contractSuites, ...extraSuites] });
+      { baselineRef, observations, gradeSnapshot, runCurrentContract, suites: [...contractSuites, ...extraSuites] });
   } finally {
     fs.rmSync(baseline, { recursive: true, force: true });
   }

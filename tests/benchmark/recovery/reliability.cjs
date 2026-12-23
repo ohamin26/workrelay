@@ -7,9 +7,8 @@ const path = require('node:path');
 const { run } = require('../efficient/reliability.cjs');
 
 function gradeSnapshot(work) {
-  const output = execFileSync('/usr/bin/sandbox-exec', [
-    '-p', '(version 1) (allow default) (deny network*)',
-    'ruby', path.join(__dirname, 'snapshot.rb'), work, process.execPath
+  const output = execFileSync('ruby', [
+    path.join(__dirname, 'snapshot.rb'), work, process.execPath
   ], { cwd: work, env: { PATH: process.env.PATH }, encoding: 'utf8', timeout: 120_000 });
   const { result, input } = JSON.parse(output);
   return { acceptance: result, input };

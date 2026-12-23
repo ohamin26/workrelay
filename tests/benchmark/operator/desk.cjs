@@ -12,6 +12,7 @@ const task = require('../long/task.cjs');
 const { relay } = require('../long/relay.cjs');
 const { pr } = require('./pr.cjs');
 const timing = require('../repair/timing.cjs');
+const segments = require('../segments/timing.cjs');
 
 const log = dir => path.join(dir, 'events.jsonl');
 const events = dir => fs.existsSync(log(dir)) ?
@@ -39,19 +40,28 @@ function revision(dir) {
   return readGit(work, 'status', '--porcelain') ? digest(tree(work)) : readGit(work, 'rev-parse', 'HEAD');
 }
 
-function observe(dir, check = require('./check.cjs').check) {
+function observe(dir, check = require('./check.cjs').check, { requestedAt = timing.now(), kind = 'direct' } = {}) {
   const work = path.join(dir, 'work');
   assert.ok(fs.existsSync(path.join(dir, 'change.txt')), 'Wait for the revised request before submitting.');
   assert.equal(readGit(work, 'status', '--porcelain'), '', 'Commit the candidate before verification.');
   const head = readGit(work, 'rev-parse', 'HEAD');
   const n = 1 + events(dir).filter(e => e.verb === 'verify').length;
+  const phase = { attempt: n, kind };
+  segments.record(dir, 'verifyRequested', phase, requestedAt);
   if (n === 1) {
     const file = path.join(work, task.policyPath);
     assert.ok(fs.lstatSync(file).isFile());
     fs.writeFileSync(file, task.stalePolicy);
+    segments.record(dir, 'faultInjected', phase);
   }
   const candidate = revision(dir);
+  segments.record(dir, 'verifyStarted', phase);
   const result = check(dir);
+  const finishedAt = timing.now();
+  segments.record(dir, 'verifyFinished', { ...phase, passed: result.passed, total: result.total }, finishedAt);
+  if (result.passed < result.total) segments.record(dir, 'failureReady', phase, finishedAt);
+  if (result.phases) segments.record(dir, 'snapshotPhases',
+    { ...phase, isolated: result.isolated === true, durationsMs: result.phases }, finishedAt);
   return { ...result, head, revision: candidate, run: 'check-' + n, injected: n === 1, dirty: head !== candidate };
 }
 
@@ -69,7 +79,7 @@ function invoke(dir, arm, verb, ...args) {
     assert.ok(!supervised, 'The supervisor runs acceptance checks after your turn.');
     // A rejected request (e.g. an uncommitted repair) has no verification
     // event. Preserve its pending start for the next accepted request.
-    const { passed, total, failed, head, revision, run, injected, dirty } = observe(dir);
+    const { passed, total, failed, head, revision, run, injected, dirty } = observe(dir, undefined, { requestedAt: invokedAt });
     if (repairTiming) {
       const previous = prior.findLast(entry => entry.verb === 'verify');
       const from = timing.takeDeskStart(dir, previous?.passed < previous?.total ? previous.run : undefined);
@@ -82,9 +92,15 @@ function invoke(dir, arm, verb, ...args) {
   } else if (verb === 'create' || verb === 'list') {
     const run = prior.findLast(e => e.verb === (supervised ? 'verification-bound' : 'verify'))?.run;
     if (supervised && verb === 'create') assert.ok(run, 'Wait for a verified supervisor result.');
+    if (verb === 'create') segments.record(dir, 'handoffStarted', { kind: 'direct' });
     answer = pr(dir, arm, verb, args[0], args[1], run);
     event.uncertain = Boolean(answer.uncertain);
     event.sha = answer.sha ?? answer.pulls?.[0]?.sha ?? null;
+    const result = { kind: 'direct', verb, uncertain: event.uncertain };
+    if (verb === 'create') segments.record(dir, 'handoffFinished', result);
+    const verified = prior.findLast(e => e.verb === 'verify');
+    if (event.sha && verified?.revision === event.sha && verified.passed === verified.total &&
+        (verb !== 'list' || answer.pulls.length === 1)) segments.record(dir, 'handoffConfirmed', result);
   } else {
     assert.ok(flow, 'No WorkRelay adapter in this condition.');
     if (verb === 'intake' && !active) answer = flow.start(task.initial, task.scope);
@@ -104,6 +120,9 @@ function main(dir, arm) {
   process.env.TMPDIR = dir;
   const result = invoke(dir, arm, ...process.argv.slice(2));
   console.log(JSON.stringify(result));
+  if (process.argv[2] === 'verify') {
+    segments.record(dir, result.passed < result.total ? 'failureFeedbackSent' : 'passFeedbackSent', { kind: 'direct' });
+  }
   if (result.uncertain || result.blocked || result.passed < result.total) process.exitCode = 1;
 }
 

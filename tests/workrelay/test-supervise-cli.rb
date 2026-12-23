@@ -2,6 +2,7 @@
 
 require_relative 'test-pr-handoff'
 require_relative '../../skills/workrelay/scripts/verify'
+require_relative '../../skills/workrelay/scripts/lib/validator_isolation'
 
 class SuperviseCliTest < PullRequestHandoffTest
   AGENT = <<~'RUBY'
@@ -13,8 +14,8 @@ class SuperviseCliTest < PullRequestHandoffTest
     abort 'expected noninteractive provider options' unless ARGV.include?('--json') || ARGV.include?('--print')
 
     prompt = STDIN.read
-    stage = prompt[/^Stage: (work|recover|repair)\./, 1]
     payload = JSON.parse(prompt.lines.last)
+    stage = payload.fetch('stage')
     abort 'invalid original request' unless payload.fetch('request') == "Document to review.\n"
     abort 'missing checkpoint' unless payload.dig('notes', 'decisions') == ['Preserve partial work']
     abort 'guidance leaked into initial work or recovery' if stage != 'repair' && payload.key?('guidance')
@@ -64,6 +65,10 @@ class SuperviseCliTest < PullRequestHandoffTest
 
   LIVE_AGENT = <<~'RUBY'
     require 'json'
+    if ARGV == ['--version']
+      puts File.basename($PROGRAM_NAME) == 'codex' ? 'codex-cli 0.179.0' : '2.1.357 (Claude Code)'
+      exit
+    end
 
     def receive
       JSON.parse(STDIN.readline)
@@ -155,37 +160,43 @@ class SuperviseCliTest < PullRequestHandoffTest
   RUBY
 
   LIVE_VALIDATOR = <<~'RUBY'
+    # workrelay: isolated-v1
     require 'json'
-    STDERR.reopen(ENV.fetch('SUPERVISE_FIXTURE_TRACE') + '.error', 'a')
 
     plan = JSON.parse(STDIN.read)
-    original = ENV.fetch('SUPERVISE_FIXTURE_WORK')
-    head = ENV.fetch('SUPERVISE_FIXTURE_HEAD')
+    head = 'EXPECTED_HEAD'
     abort 'wrong candidate HEAD' unless IO.popen(['git', 'rev-parse', 'HEAD'], &:read).strip == head
-    snapshot = Dir.pwd != original
+    snapshot = ENV['WORKRELAY_ISOLATED'] == '1'
     if snapshot
+      abort 'ambient settings leaked' if ENV.key?('SUPERVISE_FIXTURE_WORK') || ENV.key?('SUPERVISE_FIXTURE_TRACE')
       abort 'snapshot workspace writable' unless (File.stat('report.md').mode & 0o222).zero?
       abort 'wrong snapshot content' unless File.binread('report.md') == 'stale report'
-      abort 'independent file required' if File.identical?('report.md', File.join(original, 'report.md'))
+      abort 'original file was used' if File.stat('report.md').ino == EXPECTED_INODE
       abort 'expected working-tree revision' unless /\A[0-9a-f]{64}\z/.match?(plan.fetch('revision'))
     else
+      abort 'wrong original workspace' unless Dir.pwd == ENV.fetch('SUPERVISE_FIXTURE_WORK')
       abort 'final check must use the original commit' unless plan.fetch('revision') == head
       abort 'final candidate differs from the commit' unless File.binread('report.md') == IO.popen(['git', 'show', 'HEAD:report.md'], &:read)
+      File.open(ENV.fetch('SUPERVISE_FIXTURE_TRACE'), 'a') { |io| io.puts('final verify') }
     end
     ids = plan.fetch('criteria').map { |criterion| criterion['id'] }.sort
     abort "unexpected independent criteria: #{ids.inspect}" unless ids == %w[profile-1 report scope]
-    File.open(ENV.fetch('SUPERVISE_FIXTURE_TRACE'), 'a') { |io| io.puts(snapshot ? 'snapshot verify' : 'final verify') }
     checks = plan.fetch('criteria').map do |criterion|
       id = criterion.fetch('id')
       { id: id, status: snapshot && id == 'report' ? 'fail' : 'pass', evidence: 'Checked independently.' }
     end
-    if snapshot && !ENV['SUPERVISE_FIXTURE_LEGACY']
-      id = ENV['SUPERVISE_FIXTURE_INVALID'] ? 'scope' : 'report'
+    if snapshot && !LEGACY_OUTPUT
+      id = INVALID_CRITERION ? 'scope' : 'report'
       puts JSON.generate(checks: checks, regression: { criterion: id, baseline: 'fail', candidate: 'fail', control: 'pass' })
     else
       puts JSON.generate(checks)
     end
   RUBY
+
+  def live_validator(invalid: false, legacy: false)
+    LIVE_VALIDATOR.sub('EXPECTED_HEAD', @sha).sub('EXPECTED_INODE', File.stat(File.join(@repo, 'report.md')).ino.to_s)
+                  .sub('LEGACY_OUTPUT', legacy.to_s).sub('INVALID_CRITERION', invalid.to_s)
+  end
 
   def prepare_verified_task
     @request = File.join(@inbox, 'report.md')
@@ -270,6 +281,7 @@ class SuperviseCliTest < PullRequestHandoffTest
     stdout, stderr, status = cli(*args)
     assert(status.success? && stderr.empty?, "Supervision failed or produced an unsolicited notice: #{stderr}")
     state = JSON.parse(stdout)
+    assert(state['liveVerification'] == false, 'An undeclared validator was enabled automatically.')
     assert(state['state'] == (background ? 'launched' : 'verified'), 'Unexpected launch state.')
     evidence = wait_until_verified
     assert(evidence.values_at('state', 'provider', 'restarts', 'repairs', 'notice') ==
@@ -296,28 +308,75 @@ class SuperviseCliTest < PullRequestHandoffTest
     assert(File.readlines(@trace).size == 5, 'Invalid input launched an agent or validator.')
   end
 
-  def live_repair(provider, invalid: false, legacy: false)
-    @env['SUPERVISE_FIXTURE_HEAD'] = @sha
-    @env['SUPERVISE_FIXTURE_INVALID'] = '1' if invalid
+  def mode_selection
+    executable(@validator, live_validator)
+    args = supervise_args('codex')
+    executable(File.join(@bin, 'codex'), <<~'RUBY')
+      abort if ARGV.include?('app-server')
+      if ARGV == ['--version']
+        puts 'unsupported client'
+        exit
+      end
+      STDIN.read
+      require 'json'
+      puts JSON.generate(type: 'item.completed', item: { type: 'agent_message', text: 'WORKRELAY_NEEDS_INPUT' })
+      puts JSON.generate(type: 'turn.completed')
+    RUBY
+    [['--live-verification=invalid'], ['--live-verification=off', '--live-verification']].each do |flags|
+      _, _, status = cli(*args, *flags)
+      assert(status.exitstatus == 64, 'Ambiguous or invalid option accepted.')
+    end
+    File.symlink('report.md', File.join(@repo, 'unsupported'))
+    _, _, status = cli(*args, '--live-verification=on')
+    assert(status.exitstatus == 64 && supervisor_status['state'] == 'idle', 'Forced live ran in an unsafe checkout.')
+    %w[auto off auto].each do |mode|
+      File.unlink(File.join(@repo, 'unsupported')) if mode == 'off'
+      out, _, status = cli(*args, "--live-verification=#{mode}")
+      result = JSON.parse(out)
+      assert(!status.success? && result.values_at('liveVerification', 'reason') == [false, 'needs_input'],
+             "Unsafe mode decision for #{mode}: #{out}")
+    end
+  end
+
+  def live_repair(provider, invalid: false, legacy: false, flags: [])
     @env['SUPERVISE_FIXTURE_LEGACY'] = '1' if legacy
     executable(File.join(@bin, provider), LIVE_AGENT)
-    executable(@validator, LIVE_VALIDATOR)
-    stdout, stderr, status = cli(*supervise_args(provider), '--live-verification')
+    executable(@validator, live_validator(invalid: invalid, legacy: legacy))
+    # Keep both protocol paths covered on non-macOS CI. Only the fixture copy
+    # of the skill receives a test adapter. Native policy tests run separately.
+    unless WorkRelayValidatorIsolation.available?(@validator)
+      File.write(File.join(@skill, 'scripts/lib/validator_isolation.rb'), <<~'RUBY')
+        module WorkRelayValidatorIsolation
+          def self.available?(_validator)
+            true
+          end
+
+          def self.run(process, argv, input, snapshot:)
+            env = { 'PATH' => ENV.fetch('PATH'), 'WORKRELAY_ISOLATED' => '1', 'GIT_OPTIONAL_LOCKS' => '0' }
+            process.call(argv, input, snapshot: snapshot, environment: env)
+          end
+        end
+      RUBY
+      puts 'CLI protocol fixture uses a test isolation adapter on this host.'
+    end
+    stdout, stderr, status = cli(*supervise_args(provider), *flags)
     trace = File.exist?(@trace) ? File.readlines(@trace, chomp: true) : []
+    assert(!stdout.empty?, "Missing CLI output: #{stderr}")
     result = JSON.parse(stdout)
+    assert(result['liveVerification'] == true, 'Expected live verification.')
     intake = WorkRelayVerify.intake_snapshot(@intake)
     run_ids = WorkRelayVerify.task_run_ids(intake)
     if invalid
       assert(!status.success? && result.values_at('state', 'reason') == %w[needs_input validation_failed],
              "Mismatched regression evidence reached the model: #{stdout} #{stderr}")
-      assert(trace == ['snapshot verify'] && run_ids.empty?, 'Invalid evidence caused repair or final verification.')
+      assert(trace.empty? && run_ids.empty?, 'Invalid evidence caused repair or final verification.')
       return
     end
 
     diagnostic = File.exist?(@trace + '.error') ? File.read(@trace + '.error') : ''
     assert(status.success? && stderr.empty?, "Live supervision failed: #{stdout} #{stderr} #{trace.inspect} #{diagnostic}")
     assert(result.values_at('state', 'provider', 'restarts', 'repairs') == ['verified', provider, 0, 1], 'Unexpected final state.')
-    assert(trace == ['snapshot verify', 'in-turn restore', 'final verify'], 'The final check did not follow the repair.')
+    assert(trace == ['in-turn restore', 'final verify'], 'The final check did not follow the repair.')
     assert(result['reverifiedCommit'] == @sha, 'Missing fresh verification of the original clean commit.')
     assert(run_ids.size == 2 && run_ids.include?(result.fetch('run')), 'Missing independent post-repair run.')
     final = WorkRelayVerify.read_run(intake, result.fetch('run'))
@@ -342,18 +401,23 @@ end
 end
 
 Dir.mktmpdir('workrelay-supervise-live-invalid-') do |tmp|
-  SuperviseCliTest.new(File.realpath(tmp)).live_repair('codex', invalid: true)
+  SuperviseCliTest.new(File.realpath(tmp)).live_repair('codex', invalid: true, flags: ['--live-verification=on'])
   puts 'PASS: mismatched independent regression evidence blocks same-turn repair'
 end
 
 Dir.mktmpdir('workrelay-supervise-live-legacy-') do |tmp|
-  SuperviseCliTest.new(File.realpath(tmp)).live_repair('codex', legacy: true)
+  SuperviseCliTest.new(File.realpath(tmp)).live_repair('codex', legacy: true, flags: ['--live-verification'])
   puts 'PASS: live snapshot verification accepts the original validator array format'
 end
 
 Dir.mktmpdir('workrelay-supervise-index-') do |tmp|
   SuperviseCliTest.new(File.realpath(tmp)).index_drift
   puts 'PASS: changing only the Git index invalidates verification'
+end
+
+Dir.mktmpdir('workrelay-supervise-mode-') do |tmp|
+  SuperviseCliTest.new(File.realpath(tmp)).mode_selection
+  puts 'PASS: auto preflights the checkout, off skips live, and unsupported forced verification stops before launch'
 end
 
 { 'codex' => false, 'claude' => true }.each do |provider, background|

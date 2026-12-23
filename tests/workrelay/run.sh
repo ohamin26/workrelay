@@ -14,6 +14,7 @@ for suite in \
   test-live-claude.rb \
   test-live-codex.rb \
   test-verification-snapshot.rb \
+  test-validator-isolation.rb \
   test-regression-evidence.rb \
   test-supervisor.rb \
   test-repair-guidance.rb \
