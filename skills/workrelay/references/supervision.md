@@ -44,3 +44,32 @@ On an interrupted child, the supervisor validates the request, plan, workspace, 
 Progress and completed verification are queryable in `TASK.supervisor-status.json` beside the intake. Only a `needs_input` transition emits a `workrelay_decision_required` notice on stderr. The notice contains a reason and next action, and repeated identical notices are suppressed. Inspect the private task records, resolve the decision, and explicitly start again when authorized. Never treat a notice as authorization to expand scope.
 
 The CLI runs with the selected provider's local policy. Codex uses workspace-write with network disabled. Claude uses restricted tools with no shell tool, so work requiring shell commands may need a separately authorized workflow. The supervisor does not commit, push, publish a PR or merge. Use the separate [handoff](../SKILL.md) and merge procedures after confirming the verified commit and destination.
+
+## Host commands for Codex and Claude Code
+
+An authorized host can use these commands without asking the model to run them. Start from a reviewed file intake and a native profile. Pass the same additional criteria array as for `verify.rb plan`. Omit both destination flags if no PR is intended. Use the receipt path returned by `prepare` as `INTAKE`. Keep output private, including the notes and active plan returned by `recover`. Use the [checkpoint format](execution.md#task-checkpoints) for `NOTES`.
+
+```sh
+ruby "$SKILL_DIR/scripts/manage.rb" prepare --profile "$PROFILE" --task "$TASK" --file "$ORIGINAL" \
+  --target "$TARGET" --base "$BASE" --criteria "$CRITERIA" --record
+ruby "$SKILL_DIR/scripts/manage.rb" save --intake "$INTAKE" --request "$ORIGINAL" --notes "$NOTES"
+ruby "$SKILL_DIR/scripts/manage.rb" recover --intake "$INTAKE" --request "$ORIGINAL"
+```
+
+For a change, preview it with `verify.rb propose` first. Supply the digest of the exact approved proposal, its approval reference and updated notes. A preview alone grants no approval. Stop on mismatched records and inspect the current plan before retrying.
+
+```sh
+ruby "$SKILL_DIR/scripts/manage.rb" change --intake "$INTAKE" --request "$ORIGINAL" \
+  --change "$PROPOSAL" --approve-change "$APPROVED_DIGEST" --approval-ref "$APPROVAL_REF" --notes "$NOTES"
+```
+
+Run the supervisor as described above. Repair prompts contain the active criteria and failure evidence. Identical fields shared with a criterion appear once, linked by ID. The stored evidence, repair decision and full recheck stay unchanged.
+
+After the supervisor exits, use its verified run ID and matching provider (`codex` or `claude`). The separate handoff rechecks the evidence, clean commit, published branch and destination.
+
+```sh
+ruby "$SKILL_DIR/scripts/finish.rb" --intake "$INTAKE" --provider "$PROVIDER" --run "$RUN" \
+  --checkout "$CHECKOUT" --branch "$BRANCH"
+```
+
+The default only looks for a matching PR. Add `--publish --title "$TITLE" --body-file "$BODY"` only with explicit publication authority and reviewed text. Store the private body file outside the records directory. The command never pushes or merges.

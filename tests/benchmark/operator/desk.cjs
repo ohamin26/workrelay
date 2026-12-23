@@ -15,7 +15,7 @@ const { pr } = require('./pr.cjs');
 const log = dir => path.join(dir, 'events.jsonl');
 const events = dir => fs.existsSync(log(dir)) ?
   fs.readFileSync(log(dir), 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
-const readGit = (work, ...args) => execFileSync('git', args,
+const readGit = (work, ...args) => execFileSync('git', ['-c', 'core.fsmonitor=false', ...args],
   { cwd: work, encoding: 'utf8', env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trim();
 
 function assess(work, stage) {

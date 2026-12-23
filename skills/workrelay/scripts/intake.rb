@@ -230,9 +230,9 @@ module WorkRelayIntake
     raise RecordError, 'Cannot safely save an intake record in the chosen directory.'
   end
 
-  def run(args)
+  def run(args, output: $stdout)
     if args == ['--help'] || args == ['-h']
-      puts USAGE
+      output.puts USAGE
       return 0
     end
 
@@ -268,7 +268,7 @@ module WorkRelayIntake
     data['implementationMethod'] = profile['implementationMethod'] if profile.key?('implementationMethod')
     snapshot = JSON.pretty_generate(data) + "\n"
     save_snapshot(snapshot, profile.fetch('recordsDir'), task) if options['--record']
-    print snapshot
+    output.print snapshot
     0
   rescue InvalidInput => e
     warn "Error: #{e.message}"

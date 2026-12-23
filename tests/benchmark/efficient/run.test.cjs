@@ -1,0 +1,84 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const { prepare } = require('../run.cjs');
+const task = require('../long/task.cjs');
+const { change } = require('../operator/scenario.cjs');
+const { appendEvent, events, revision } = require('../operator/desk.cjs');
+const { inspect } = require('../operator/run.cjs');
+const { preparePR } = require('../operator/pr.cjs');
+const { summarize } = require('../operator/report.cjs');
+const { managedRequest, optimized } = require('./run.cjs');
+
+function setup(t) {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-managed-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const dir = path.join(base, 'trial');
+  fs.mkdirSync(dir);
+  const work = path.join(dir, 'work');
+  prepare(work, { 'request.txt': [...Object.values(task.initial), task.scope].join('\n') + '\n' });
+  const git = (...args) => execFileSync('git', args, { cwd: work });
+  git('switch', '-q', '-c', 'feature/release-plan');
+  git('remote', 'add', 'origin', 'https://github.com/example/semver.git');
+  preparePR(dir, true);
+  fs.mkdirSync(path.join(dir, 'mock-pr'));
+  fs.writeFileSync(path.join(dir, 'mock-pr', 'gh'), '#!/bin/sh\nexit 91\n', { mode: 0o700 });
+  assert.ok(managedRequest(dir, 'start').includes(task.initial.api));
+  change(dir);
+  return dir;
+}
+
+test('a change that differs from the operator approval is refused before revising', t => {
+  const dir = setup(t);
+  fs.appendFileSync(path.join(dir, 'change.txt'), 'Extra unapproved work.');
+  assert.throws(() => managedRequest(dir, 'change'));
+  assert.deepEqual(events(dir), [{ verb: 'intake' }]);
+});
+
+test('real host management and verified direct handoff retain all checks and only two post-interruption model turns', async t => {
+  const dir = setup(t);
+  assert.ok(managedRequest(dir, 'change').includes(task.revised.policy));
+  const turns = [], prompts = [];
+  const ids = ['profile-1', 'api', 'cli', 'policy', 'tests', 'scope'];
+  let validations = 0;
+  const result = await optimized(dir, {
+    open: async () => {},
+    turn: async prompt => {
+      prompts.push(prompt);
+      return { message: 'WORKRELAY_DONE', status: 'completed', commands: 1, responses: 1,
+        usage: { inputTokens: 100, cachedInputTokens: 40, outputTokens: 10 } };
+    },
+    append: row => turns.push(row)
+  }, {
+    verify: (dir, run) => {
+      const fail = ++validations === 1;
+      const sha = revision(dir);
+      const checks = ids.map(id => ({ id, status: fail && id === 'policy' ? 'fail' : 'pass', evidence: 'Fixture result' }));
+      appendEvent(dir, { verb: 'verify', run, revision: sha, passed: fail ? 4 : 11, total: 11 });
+      return { revision: sha, checks };
+    }
+  });
+  assert.equal(result.state, 'verified');
+  assert.equal(validations, 2);
+  assert.equal(prompts.length, 2);
+  assert.ok(prompts[0].includes(task.revised.policy));
+  assert.match(prompts[0], /Interrupted during readiness/);
+  const packet = JSON.parse(prompts[1].split('\n')[1]);
+  assert.deepEqual(packet.criteria.map(item => item.id), ids);
+  assert.equal(packet.criteria.find(item => item.id === 'policy').outcome, task.revised.policy);
+  assert.deepEqual(packet.failures, [{ id: 'policy', status: 'fail', evidence: 'Fixture result' }]);
+  assert.equal(prompts[1].split(task.revised.policy).length, 2);
+  assert.deepEqual(turns.map(t => t.action), ['auto-resume', 'auto-repair', 'auto-verify']);
+  const s = summarize([{ status: 'complete', turns, final: null }]);
+  assert.equal(s.interventions, 0);
+  assert.equal(s.totalTokens, 220);
+  assert.equal(s.missingUsageTurns, 0);
+  const final = inspect(dir);
+  assert.ok(final.confirmed && final.posts === 1);
+  assert.equal(events(dir).at(-1).sha, final.sha);
+});

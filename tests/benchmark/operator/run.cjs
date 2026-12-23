@@ -46,10 +46,10 @@ function permitted(turns, action) {
   return action === 'help';
 }
 
-function trial(base, wave, arm, onFinish, supervise) {
+function trial(base, wave, arm, onFinish, supervise, managedRequest) {
   const id = wave + arm;
   const dir = path.join(base, id);
-  const input = fixture(dir, arm);
+  const input = fixture(dir, arm, arm === 'C' && Boolean(managedRequest));
   const endChecks = require('./check.cjs').serve(dir);
   const turns = [];
   let state = 'waiting';
@@ -101,7 +101,8 @@ function trial(base, wave, arm, onFinish, supervise) {
     }
     try {
       if (action === 'change') change(dir);
-      const prompt = request(arm, action, message);
+      const prompt = arm === 'C' && managedRequest
+        ? managedRequest(dir, action, message) : request(arm, action, message);
       turn.chars = [...prompt].length;
       if (!client) {
         client = await session(dir);
@@ -164,7 +165,7 @@ function trial(base, wave, arm, onFinish, supervise) {
   return command;
 }
 
-function main(dir, wave, { supervise } = {}) {
+function main(dir, wave, { supervise, createTrial = trial } = {}) {
   assert.equal(process.platform, 'darwin');
   assert.ok([1, 2].includes(wave));
   assert.ok(process.stdin.isTTY, 'Use an interactive terminal');
@@ -173,7 +174,7 @@ function main(dir, wave, { supervise } = {}) {
   const terminal = readline.createInterface({ input: process.stdin });
   let done = 0;
   const arms = wave === 1 ? 'ABC' : 'CBA';
-  const commands = new Map([...arms].map(arm => [arm, trial(dir, wave, arm, () => {
+  const commands = new Map([...arms].map(arm => [arm, createTrial(dir, wave, arm, () => {
     if (++done === 3) terminal.close();
   }, supervise)]));
   terminal.on('line', line => {
@@ -193,4 +194,4 @@ if (require.main === module) {
   main(path.resolve(process.argv[3]), Number(process.argv[4]));
 }
 
-module.exports = { inspect, grade, permitted, main };
+module.exports = { inspect, grade, permitted, main, trial };

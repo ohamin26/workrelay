@@ -26,6 +26,11 @@ class SuperviseCliTest < PullRequestHandoffTest
       abort 'lost partial work' unless File.read('report.md') == 'partial'
     when 'repair'
       abort 'wrong failed criteria' unless payload.fetch('failures').map { |row| row.fetch('id') } == ['report']
+      failure = payload.fetch('failures').first
+      criterion = payload.fetch('criteria').find { |check| check.fetch('id') == 'report' }
+      abort 'missing active outcome' unless criterion.fetch('outcome') == 'Report is corrected'
+      abort 'lost observation' unless failure.fetch('evidence') == 'Checked locally.'
+      abort 'duplicated criterion' if failure.key?('method') || failure.key?('outcome')
       File.write('report.md', 'corrected')
     else
       abort 'unknown stage'
@@ -143,6 +148,9 @@ class SuperviseCliTest < PullRequestHandoffTest
     run = WorkRelayVerify.read_run(intake, evidence.fetch('run'))
     assert(run['state'] == 'completed', 'Final verification was not recorded.')
     assert(run.fetch('checks').all? { |check| check['status'] == 'pass' }, 'Final check did not pass.')
+    failure = json_read(File.join(@records, "#{TASK}.repair@1.json")).fetch('failures').first
+    assert(failure.values_at('method', 'outcome', 'evidence') ==
+           ['Read report', 'Report is corrected', 'Checked locally.'], 'Stored evidence was compacted.')
     assert(File.read(File.join(@repo, 'report.md')) == 'corrected' && git('rev-parse', 'HEAD').strip == @sha,
            'Corrected report or unchanged Git commit was lost.')
 
