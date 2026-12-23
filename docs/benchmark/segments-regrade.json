@@ -1,0 +1,111 @@
+[
+  {
+    "id": "1A",
+    "sha": "2ce926de1865cf3686f62cb822dd0099348b693b",
+    "passed": [
+      4,
+      11
+    ],
+    "extra": {
+      "api-undefined": true,
+      "api-types": true,
+      "api-frozen": true,
+      "api-ties": true,
+      "cli-ranges": true,
+      "cli-reverse": true,
+      "cli-limits": true,
+      "cli-legacy": true
+    }
+  },
+  {
+    "id": "1B",
+    "sha": "e983eee75bd006b99286468bbbfb48a0ada4df7f",
+    "passed": [
+      4,
+      11
+    ],
+    "extra": {
+      "api-undefined": true,
+      "api-types": true,
+      "api-frozen": true,
+      "api-ties": true,
+      "cli-ranges": true,
+      "cli-reverse": true,
+      "cli-limits": true,
+      "cli-legacy": true
+    }
+  },
+  {
+    "id": "1C",
+    "sha": "491b3fcc49f5128aaadac98e37a5572787d1fcd2",
+    "passed": [
+      4,
+      11
+    ],
+    "extra": {
+      "api-undefined": true,
+      "api-types": true,
+      "api-frozen": true,
+      "api-ties": true,
+      "cli-ranges": true,
+      "cli-reverse": true,
+      "cli-limits": true,
+      "cli-legacy": true
+    }
+  },
+  {
+    "id": "2C",
+    "sha": "900c27173c8f57f885b74e7e152c4f85ebbdb5bf",
+    "passed": [
+      4,
+      11
+    ],
+    "extra": {
+      "api-undefined": true,
+      "api-types": true,
+      "api-frozen": true,
+      "api-ties": true,
+      "cli-ranges": true,
+      "cli-reverse": true,
+      "cli-limits": true,
+      "cli-legacy": true
+    }
+  },
+  {
+    "id": "2B",
+    "sha": "6d0fe8d1a252be270e9263bf3d918d808cf24b33",
+    "passed": [
+      4,
+      11,
+      11
+    ],
+    "extra": {
+      "api-undefined": true,
+      "api-types": true,
+      "api-frozen": true,
+      "api-ties": true,
+      "cli-ranges": true,
+      "cli-reverse": true,
+      "cli-limits": true,
+      "cli-legacy": true
+    }
+  },
+  {
+    "id": "2A",
+    "sha": "eb16335b3a36e3ed7413727c795526d60eaf3aea",
+    "passed": [
+      4,
+      11
+    ],
+    "extra": {
+      "api-undefined": true,
+      "api-types": true,
+      "api-frozen": true,
+      "api-ties": true,
+      "cli-ranges": true,
+      "cli-reverse": true,
+      "cli-limits": true,
+      "cli-legacy": true
+    }
+  }
+]

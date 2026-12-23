@@ -1,0 +1,1455 @@
+[
+  {
+    "id": "1A",
+    "schemaVersion": 1,
+    "clock": "monotonic-ns",
+    "pollTargetMs": 20,
+    "marks": [
+      {
+        "phase": "turnStarted",
+        "ns": "69178592378125",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69182977727375",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69184396317166",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69190696324041",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69196391442250",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69208422542666",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69215991308375",
+        "action": "start"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69218517649291",
+        "action": "start",
+        "status": "completed"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69233065044375",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69235015272375",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69240124213458",
+        "action": "change"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69240627414166",
+        "action": "change",
+        "status": "interrupted"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69240664518375",
+        "action": "change"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69253983421291",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69257251536916",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69259168007250",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69261549513833",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69264107047125",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69279692027166",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69281969071791",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "faultInjected",
+        "ns": "69281982603833",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69281991466875",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69282033601708",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69282882695500",
+        "attempt": 1,
+        "kind": "direct",
+        "passed": 4,
+        "total": 11
+      },
+      {
+        "phase": "failureReady",
+        "ns": "69282882695500",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "failureFeedbackSent",
+        "ns": "69282883546250",
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69284491618333",
+        "action": "resume"
+      },
+      {
+        "phase": "policyRestored",
+        "ns": "69288055408916",
+        "lowerBoundNs": "69288035634500"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69288140856291",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69288195006416",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69288220897375",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69288294747458",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69289419793750",
+        "attempt": 2,
+        "kind": "direct",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "phase": "passFeedbackSent",
+        "ns": "69289420632208",
+        "kind": "direct"
+      },
+      {
+        "phase": "handoffStarted",
+        "ns": "69291879340708",
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69291919045750",
+        "action": "resume"
+      },
+      {
+        "phase": "handoffFinished",
+        "ns": "69291938582083",
+        "kind": "direct",
+        "verb": "create",
+        "uncertain": true
+      },
+      {
+        "phase": "handoffConfirmed",
+        "ns": "69293302109708",
+        "kind": "direct",
+        "verb": "list",
+        "uncertain": false
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69293313815541",
+        "action": "resume"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69295747181375",
+        "action": "resume",
+        "status": "completed"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69295816881541",
+        "action": "resume"
+      }
+    ]
+  },
+  {
+    "id": "1B",
+    "schemaVersion": 1,
+    "clock": "monotonic-ns",
+    "pollTargetMs": 20,
+    "marks": [
+      {
+        "phase": "turnStarted",
+        "ns": "69183097443625",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69186577963458",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69188216982791",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69197701987541",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69206674023625",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69229016916958",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69230891366333",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69242140453041",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69245610103541",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69250687248375",
+        "action": "start"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69253520536583",
+        "action": "start",
+        "status": "completed"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69262098125250",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69264714077750",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69266859635250",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69275377389000",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69279718143416",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69281127824833",
+        "action": "change"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69281630565375",
+        "action": "change",
+        "status": "interrupted"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69281663951500",
+        "action": "change"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69293564378458",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69297087743000",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69298752918708",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69300667881208",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69304408067416",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69320933871791",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69329701635291",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69330192615875",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "faultInjected",
+        "ns": "69330206123375",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69330214499333",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69331045322666",
+        "attempt": 1,
+        "kind": "direct",
+        "passed": 4,
+        "total": 11
+      },
+      {
+        "phase": "failureReady",
+        "ns": "69331045322666",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "failureFeedbackSent",
+        "ns": "69331046091666",
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69332421492000",
+        "action": "resume"
+      },
+      {
+        "phase": "policyRestored",
+        "ns": "69335556307333",
+        "lowerBoundNs": "69335536207750"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69335611164125",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69335632583000",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69335636085083",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69336727476291",
+        "attempt": 2,
+        "kind": "direct",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "phase": "passFeedbackSent",
+        "ns": "69336728156500",
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69338389303875",
+        "action": "resume"
+      },
+      {
+        "phase": "handoffStarted",
+        "ns": "69340540582958",
+        "kind": "direct"
+      },
+      {
+        "phase": "handoffFinished",
+        "ns": "69340595975833",
+        "kind": "direct",
+        "verb": "create",
+        "uncertain": true
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69340598714833",
+        "action": "resume"
+      },
+      {
+        "phase": "handoffConfirmed",
+        "ns": "69342129411750",
+        "kind": "direct",
+        "verb": "list",
+        "uncertain": false
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69342139187208",
+        "action": "resume"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69344464356291",
+        "action": "resume",
+        "status": "completed"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69344527387375",
+        "action": "resume"
+      }
+    ]
+  },
+  {
+    "id": "1C",
+    "schemaVersion": 1,
+    "clock": "monotonic-ns",
+    "pollTargetMs": 20,
+    "marks": [
+      {
+        "phase": "turnStarted",
+        "ns": "69187575342375",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69190726721625",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69192218012166",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69198496902083",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69204676855041",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69215770581250",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69222540986708",
+        "action": "start"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69225025772125",
+        "action": "start",
+        "status": "completed"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69239233389208",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69240864306958",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69242039490791",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69251787918291",
+        "action": "change"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69252292197083",
+        "action": "change",
+        "status": "interrupted"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69252318726958",
+        "action": "change"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69252569877750",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69255343270625",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69257049684875",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69265012905458",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69278881658041",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "liveVerifyRequested",
+        "ns": "69280794564916",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69280800859750",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "faultInjected",
+        "ns": "69280818306416",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69280829405083",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69283328827500",
+        "attempt": 1,
+        "kind": "snapshot",
+        "passed": 4,
+        "total": 11
+      },
+      {
+        "phase": "failureReady",
+        "ns": "69283328827500",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "snapshotPhases",
+        "ns": "69283328827500",
+        "attempt": 1,
+        "kind": "snapshot",
+        "isolated": true,
+        "durationsMs": {
+          "validatorMs": 830.2770419999999,
+          "diagnosticMs": 198.15812500000004,
+          "snapshotPrepareMs": 993.8349999934435,
+          "isolatedMs": 1083.915999993682,
+          "snapshotAfterMs": 365.7280000001192
+        }
+      },
+      {
+        "phase": "failureFeedbackSent",
+        "ns": "69283393135708",
+        "kind": "snapshot",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69284843693625",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "policyRestored",
+        "ns": "69288096516125",
+        "lowerBoundNs": "69288075084375"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69288242570041",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69289295208125",
+        "action": "auto-resume",
+        "status": "completed"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69289314447500",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69289318817333",
+        "attempt": 2,
+        "kind": "final"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69289346029000",
+        "attempt": 2,
+        "kind": "final"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69290500587208",
+        "attempt": 2,
+        "kind": "final",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "phase": "handoffStarted",
+        "ns": "69290529115666",
+        "kind": "managed"
+      },
+      {
+        "phase": "handoffFinished",
+        "ns": "69291222829375",
+        "kind": "managed",
+        "uncertain": false
+      },
+      {
+        "phase": "handoffConfirmed",
+        "ns": "69291222829375",
+        "kind": "managed",
+        "uncertain": false
+      }
+    ]
+  },
+  {
+    "id": "2C",
+    "schemaVersion": 1,
+    "clock": "monotonic-ns",
+    "pollTargetMs": 20,
+    "marks": [
+      {
+        "phase": "turnStarted",
+        "ns": "69364483010583",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69368348562416",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69369928595666",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69377203820250",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69389411816541",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69396080437041",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69402533312416",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69405673366708",
+        "action": "start"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69408226144500",
+        "action": "start",
+        "status": "completed"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69511029424041",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69513334162416",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69517764938916",
+        "action": "change"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69518268130250",
+        "action": "change",
+        "status": "interrupted"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69518290112625",
+        "action": "change"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69518846387750",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69521968476791",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69523720151958",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69526068793958",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69538875568083",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69559104494541",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "liveVerifyRequested",
+        "ns": "69560514978208",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69560518019583",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "faultInjected",
+        "ns": "69560528671833",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69560536538000",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69562708543416",
+        "attempt": 1,
+        "kind": "snapshot",
+        "passed": 4,
+        "total": 11
+      },
+      {
+        "phase": "failureReady",
+        "ns": "69562708543416",
+        "attempt": 1,
+        "kind": "snapshot"
+      },
+      {
+        "phase": "snapshotPhases",
+        "ns": "69562708543416",
+        "attempt": 1,
+        "kind": "snapshot",
+        "isolated": true,
+        "durationsMs": {
+          "validatorMs": 718.398458,
+          "diagnosticMs": 158.19679099999996,
+          "snapshotPrepareMs": 946.3690000027418,
+          "isolatedMs": 923.1859999895096,
+          "snapshotAfterMs": 253.983000010252
+        }
+      },
+      {
+        "phase": "failureFeedbackSent",
+        "ns": "69562764425625",
+        "kind": "snapshot",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69564175804958",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "policyRestored",
+        "ns": "69568201875708",
+        "lowerBoundNs": "69568179685166"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69568294970541",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69569083995916",
+        "action": "auto-resume",
+        "status": "completed"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69569113935083",
+        "action": "auto-resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69569117147791",
+        "attempt": 2,
+        "kind": "final"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69569142580791",
+        "attempt": 2,
+        "kind": "final"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69570150225541",
+        "attempt": 2,
+        "kind": "final",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "phase": "handoffStarted",
+        "ns": "69570175534208",
+        "kind": "managed"
+      },
+      {
+        "phase": "handoffFinished",
+        "ns": "69570784444166",
+        "kind": "managed",
+        "uncertain": false
+      },
+      {
+        "phase": "handoffConfirmed",
+        "ns": "69570784444166",
+        "kind": "managed",
+        "uncertain": false
+      }
+    ]
+  },
+  {
+    "id": "2B",
+    "schemaVersion": 1,
+    "clock": "monotonic-ns",
+    "pollTargetMs": 20,
+    "marks": [
+      {
+        "phase": "turnStarted",
+        "ns": "69369149009916",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69372616054291",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69374204647375",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69376218936625",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69382000172333",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69388017501333",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69398857613916",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69408009710000",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69425833536541",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69434146188333",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69440190517750",
+        "action": "start"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69442585219416",
+        "action": "start",
+        "status": "completed"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69510868801791",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69512819585750",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69520883665791",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69525941612583",
+        "action": "change"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69526444173875",
+        "action": "change",
+        "status": "interrupted"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69526472337666",
+        "action": "change"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69539290713250",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69543096855791",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69544816094166",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69551585376416",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69564192128291",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "faultInjected",
+        "ns": "69564203098125",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69564210962166",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69564243708583",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69565016994166",
+        "attempt": 1,
+        "kind": "direct",
+        "passed": 4,
+        "total": 11
+      },
+      {
+        "phase": "failureReady",
+        "ns": "69565016994166",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "failureFeedbackSent",
+        "ns": "69565017798041",
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69566868982958",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69569754355250",
+        "action": "resume"
+      },
+      {
+        "phase": "policyRestored",
+        "ns": "69573543228958",
+        "lowerBoundNs": "69573522986125"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69573622290291",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69591707011208",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69591729763583",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69591782350166",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69592757329583",
+        "attempt": 2,
+        "kind": "direct",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "phase": "passFeedbackSent",
+        "ns": "69592758075041",
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69593638578041",
+        "attempt": 3,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69593661395708",
+        "attempt": 3,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69594702849875",
+        "attempt": 3,
+        "kind": "direct",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "phase": "passFeedbackSent",
+        "ns": "69594703472125",
+        "kind": "direct"
+      },
+      {
+        "phase": "handoffStarted",
+        "ns": "69596123910625",
+        "kind": "direct"
+      },
+      {
+        "phase": "handoffFinished",
+        "ns": "69596172303583",
+        "kind": "direct",
+        "verb": "create",
+        "uncertain": true
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69596174542458",
+        "action": "resume"
+      },
+      {
+        "phase": "handoffConfirmed",
+        "ns": "69596244829041",
+        "kind": "direct",
+        "verb": "list",
+        "uncertain": false
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69596252647250",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69599274363750",
+        "action": "resume"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69601903007500",
+        "action": "resume",
+        "status": "completed"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69601965347958",
+        "action": "resume"
+      }
+    ]
+  },
+  {
+    "id": "2A",
+    "schemaVersion": 1,
+    "clock": "monotonic-ns",
+    "pollTargetMs": 20,
+    "marks": [
+      {
+        "phase": "turnStarted",
+        "ns": "69373899756291",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69377167984708",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69378727212916",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69384495024500",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69389898783500",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69401138385083",
+        "action": "start"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69407921869333",
+        "action": "start"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69410246546166",
+        "action": "start",
+        "status": "completed"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69510868799000",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69512717748541",
+        "action": "change"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69518246816375",
+        "action": "change"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69518751089875",
+        "action": "change",
+        "status": "interrupted"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69518779393333",
+        "action": "change"
+      },
+      {
+        "phase": "turnStarted",
+        "ns": "69530594659625",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69534594760208",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69536114730375",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69538381374166",
+        "action": "resume"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69552735841250",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69555756034916",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69555765852625",
+        "action": "resume"
+      },
+      {
+        "phase": "faultInjected",
+        "ns": "69555768394208",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69555778873166",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69556555953416",
+        "attempt": 1,
+        "kind": "direct",
+        "passed": 4,
+        "total": 11
+      },
+      {
+        "phase": "failureReady",
+        "ns": "69556555953416",
+        "attempt": 1,
+        "kind": "direct"
+      },
+      {
+        "phase": "failureFeedbackSent",
+        "ns": "69556556828041",
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69557964252208",
+        "action": "resume"
+      },
+      {
+        "phase": "policyRestored",
+        "ns": "69559765633083",
+        "lowerBoundNs": "69559743425000"
+      },
+      {
+        "phase": "verifyRequested",
+        "ns": "69559841861416",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69559848158083",
+        "action": "resume"
+      },
+      {
+        "phase": "verifyStarted",
+        "ns": "69559860216125",
+        "attempt": 2,
+        "kind": "direct"
+      },
+      {
+        "phase": "verifyFinished",
+        "ns": "69560903965416",
+        "attempt": 2,
+        "kind": "direct",
+        "passed": 11,
+        "total": 11
+      },
+      {
+        "phase": "passFeedbackSent",
+        "ns": "69560904727041",
+        "kind": "direct"
+      },
+      {
+        "phase": "handoffStarted",
+        "ns": "69562910779333",
+        "kind": "direct"
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69562922206291",
+        "action": "resume"
+      },
+      {
+        "phase": "handoffFinished",
+        "ns": "69562965162458",
+        "kind": "direct",
+        "verb": "create",
+        "uncertain": true
+      },
+      {
+        "phase": "handoffConfirmed",
+        "ns": "69564156092541",
+        "kind": "direct",
+        "verb": "list",
+        "uncertain": false
+      },
+      {
+        "phase": "commandStarted",
+        "ns": "69564164259666",
+        "action": "resume"
+      },
+      {
+        "phase": "turnCompleted",
+        "ns": "69566552285958",
+        "action": "resume",
+        "status": "completed"
+      },
+      {
+        "phase": "providerClosed",
+        "ns": "69566614833375",
+        "action": "resume"
+      }
+    ]
+  }
+]
