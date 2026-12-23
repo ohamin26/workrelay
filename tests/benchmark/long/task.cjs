@@ -204,4 +204,37 @@ function verify(work, stage) {
   return { failed, passed, total };
 }
 
-module.exports = { initial, revised, scope, files, stalePolicy, policyPath, verify };
+// Optional diagnosis only. The original acceptance checks above remain authoritative.
+function regressionObservation(work, candidate, committedPolicy) {
+  try {
+    assert.deepEqual(JSON.parse(committedPolicy), newDefaults);
+    const test = readRegular(work, 'test.cjs');
+    const run = dir => runNode(dir, ['test.cjs']);
+    function outcome(result, baseline = false) {
+      if (result.error || result.signal) return 'unknown';
+      if (result.status === 0) return 'pass';
+      const relevant = /AssertionError/.test(result.stderr) ||
+        (baseline && /TypeError: .*releasePlan.*not a function/.test(result.stderr));
+      return result.status === 1 && relevant && /test\.cjs:\d+/.test(result.stderr) ? 'fail' : 'unknown';
+    }
+    // Reproduce the failure and change only the policy in the same disposable
+    // directory. Never compare a read-only snapshot to a writable control.
+    return tempCopy(candidate, dir => {
+      const reproduced = outcome(run(dir));
+      assert.equal(readRegular(dir, 'test.cjs'), test);
+      fs.writeFileSync(path.join(dir, policyPath), committedPolicy);
+      const control = outcome(run(dir));
+      assert.equal(readRegular(dir, 'test.cjs'), test);
+      return {
+        criterion: 'tests',
+        baseline: outcome(tempCopy({ ...source('semver'), 'test.cjs': test }, run), true),
+        candidate: reproduced === outcome(run(work)) ? reproduced : 'unknown',
+        control
+      };
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+module.exports = { initial, revised, scope, files, stalePolicy, policyPath, verify, regressionObservation };

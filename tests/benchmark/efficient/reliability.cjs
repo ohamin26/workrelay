@@ -77,7 +77,7 @@ function compareContracts(baseline, current, suites) {
   });
 }
 
-function compareBundles(bundles, baseline, { baselineRef, observations, suites }) {
+function compareBundles(bundles, baseline, { baselineRef, observations, suites, gradeSnapshot }) {
   assert.equal(process.platform, 'darwin');
   const sourceTree = source('semver');
   const rows = validate(fs.readFileSync(observations, 'utf8')
@@ -92,7 +92,19 @@ function compareBundles(bundles, baseline, { baselineRef, observations, suites }
       git(work, 'checkout', '--quiet', '--detach', final.sha);
       assert.equal(git(work, 'rev-parse', 'HEAD'), final.sha);
       assert.equal(git(work, 'status', '--porcelain'), '');
-      const gradeBoth = defect => compareGrades(grade(baseline, work, !defect), grade(root, work, !defect), defect);
+      let snapshotComparisons = 0;
+      const gradeBoth = defect => {
+        const before = grade(baseline, work, !defect);
+        const after = grade(root, work, !defect);
+        const result = compareGrades(before, after, defect);
+        if (gradeSnapshot) {
+          const { acceptance, input } = after;
+          assert.deepEqual(gradeSnapshot(work), { acceptance, input },
+            'Snapshot verification changed the observations for ' + trial + ' ' + (defect ?? 'control'));
+          snapshotComparisons++;
+        }
+        return result;
+      };
       const control = gradeBoth(null);
       const defects = Object.entries(mutations).map(([kind, [name, content]]) => {
         const file = path.join(work, name);
@@ -116,7 +128,7 @@ function compareBundles(bundles, baseline, { baselineRef, observations, suites }
         }
       });
       assert.equal(git(work, 'status', '--porcelain'), '');
-      trials.push({ trial, sha: final.sha, control, defects });
+      trials.push({ trial, sha: final.sha, control, defects, ...(gradeSnapshot && { snapshotComparisons }) });
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
     }
@@ -127,7 +139,8 @@ function compareBundles(bundles, baseline, { baselineRef, observations, suites }
 function run(bundles, {
   baselineRef = reference,
   observations = path.join(root, 'docs/benchmark/supervised.jsonl'),
-  extraSuites = []
+  extraSuites = [],
+  gradeSnapshot
 } = {}) {
   assert.match(baselineRef, /^[a-f0-9]{40}$/);
   const baseline = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-baseline-'));
@@ -136,7 +149,8 @@ function run(bundles, {
       cwd: root, maxBuffer: 32 * 1024 * 1024
     });
     execFileSync('tar', ['-xf', '-', '-C', baseline], { input: archive });
-    return compareBundles(bundles, baseline, { baselineRef, observations, suites: [...contractSuites, ...extraSuites] });
+    return compareBundles(bundles, baseline,
+      { baselineRef, observations, gradeSnapshot, suites: [...contractSuites, ...extraSuites] });
   } finally {
     fs.rmSync(baseline, { recursive: true, force: true });
   }

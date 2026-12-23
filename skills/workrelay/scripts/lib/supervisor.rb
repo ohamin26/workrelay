@@ -6,6 +6,7 @@ require_relative '../request'
 require_relative '../feedback'
 require_relative 'decision_notice'
 require_relative 'supervised_process'
+require_relative 'regression_evidence'
 
 # One explicit invocation owns one task. Embedded hosts use the same transitions
 # as the local CLI. Only the host observes process exits and runs trusted checks.
@@ -141,7 +142,9 @@ class WorkRelaySupervisor
       when 'repair'
         @repairs += 1
         action = :repair
-      when 'handoff_ready', 'local_verified' then return update('verified', 'verified')
+      when 'handoff_ready', 'local_verified'
+        status = update('verified', 'verified')
+        return @reverified_commit ? status.merge('reverifiedCommit' => @reverified_commit) : status
       else return stop(decision['reason'])
       end
     end
@@ -160,6 +163,7 @@ class WorkRelaySupervisor
     update({ work: 'running', recover: 'restarting', repair: 'repairing' }.fetch(action))
     @failure = 'agent_failed'
     packet = { 'request' => @original, 'criteria' => @criteria, 'notes' => @notes, 'failures' => failures }
+    packet.merge!(repair_context) if action == :repair
     return @host.call(action, packet) unless @live_verification && action != :repair
 
     # Only the current work/recovery turn may request this early observation.
@@ -191,11 +195,22 @@ class WorkRelaySupervisor
       @repairs += 1
       update('repairing')
       @failure = 'agent_failed'
-      { 'action' => 'repair', 'criteria' => @criteria, 'failures' => failures, 'notes' => @notes }
+      repair_context.merge('action' => 'repair', 'criteria' => @criteria, 'failures' => failures, 'notes' => @notes)
     else
       @failure = decision.fetch('reason')
       raise Invalid
     end
+  end
+
+  def repair_context
+    context = {}
+    context['regression'] = @regression if @regression
+    if @repair_head && @repair_head != @verified_revision
+      context['recheck'] = 'The checkout differed from HEAD during verification. Inspect the diff and preserve unrelated work. ' \
+                           'If the approved fix leaves the same HEAD, index and worktree clean, finish for full ' \
+                           'reverification without creating a commit. Never discard changes just to get a clean tree.'
+    end
+    context
   end
 
   def verify(provisional: false)
@@ -203,13 +218,21 @@ class WorkRelaySupervisor
     update('verifying')
     @failure = 'validation_failed'
     run = "supervised-#{SecureRandom.hex(10)}"
-    result = @host.call(:verify, { 'run' => run, 'criteria' => @criteria, 'planSha256' => @plan })
-    WorkRelayIntake.object(result, %w[revision checks], 'Validation')
+    request = { 'run' => run, 'criteria' => @criteria, 'planSha256' => @plan }
+    request['provisional'] = true if provisional
+    result = @host.call(:verify, request)
+    WorkRelayIntake.object(result, %w[revision checks], 'Validation', %w[head regression])
     revision = result.fetch('revision')
     raise Invalid unless revision.is_a?(String) && Verify::REVISION.match?(revision)
+    head = result['head']
+    if result.key?('head')
+      raise Invalid unless head.is_a?(String) && Verify::REVISION.match?(head)
+      raise Invalid if revision.size == 40 && head != revision
+    end
     raise Invalid if @provisional_revision && revision != @provisional_revision
     checks = result.fetch('checks')
     observed = Verify.checked_outcomes(@criteria, checks, intake: @intake, plan_sha: @plan, revision: revision)
+    @regression = WorkRelayRegressionEvidence.validate(result['regression'], observed.select { |row| row['required'] })
     blocked = observed.any? { |check| check['required'] && check['status'] != 'pass' }
     # Existing verification records have second precision. A tie must never
     # make two records eligible for handoff.
@@ -230,6 +253,11 @@ class WorkRelaySupervisor
         return [{ 'action' => 'provisional' }, []]
       end
       record(run, revision, checks, blocked)
+      # Only a fresh, complete check on a clean checkout can verify a reused HEAD.
+      @reverified_commit = if !blocked && !provisional && head && head == @repair_head && revision == head
+                             revision
+                           end
+      @repair_head = blocked ? head : nil
       @verified_revision = revision
       @run = run
       save_progress(run)

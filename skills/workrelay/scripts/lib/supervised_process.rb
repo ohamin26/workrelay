@@ -151,10 +151,16 @@ class WorkRelayProcess
     @cancelled
   end
 
-  def call(argv, input)
+  def check_deadline!
+    raise Cancelled if cancelled?
+
+    remaining_time(@conversation_deadline) if @conversation_deadline
+  end
+
+  def call(argv, input, snapshot: nil)
     raise Failed, 'Expected process input.' unless input.is_a?(String)
 
-    with_child(argv) do |reader, writer, deadline, poll|
+    with_child(argv, snapshot: snapshot) do |reader, writer, deadline, poll|
       stdout = pump(reader, writer, input, deadline, &poll)
       [poll.call, stdout]
     end
@@ -175,7 +181,7 @@ class WorkRelayProcess
 
   private
 
-  def with_child(argv)
+  def with_child(argv, snapshot: nil)
     unless argv.is_a?(Array) && !argv.empty? && argv.all? { |arg| arg.is_a?(String) } && !argv.first.empty?
       raise Failed, 'Expected an executable and arguments.'
     end
@@ -192,7 +198,16 @@ class WorkRelayProcess
                           in: guard_input, out: File::NULL, err: File::NULL, pgroup: true, close_others: true)
     guard_input.close
     executable, *args = argv
-    pid = Process.spawn([executable, executable], *args, chdir: @workspace, pgroup: group, close_others: true,
+    # Do not let an inherited Git worktree or index redirect a snapshot check.
+    env = if snapshot
+            ENV.keys.grep(/\AGIT_/).to_h { |name| [name, nil] }.merge(
+              'PWD' => snapshot, 'OLDPWD' => nil, 'GIT_OPTIONAL_LOCKS' => '0',
+              'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_ALLOW_PROTOCOL' => ''
+            )
+          else
+            {}
+          end
+    pid = Process.spawn(env, [executable, executable], *args, chdir: snapshot || @workspace, pgroup: group, close_others: true,
                         in: child_input, out: child_output, err: File::NULL)
     child_input.close
     child_output.close
