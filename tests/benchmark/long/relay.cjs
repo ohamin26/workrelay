@@ -84,19 +84,20 @@ function relay(dir) {
     return outcomes(plan);
   }
 
-  function revise(requirements, scope) {
+  function revise(requirements, scope, issue = 77) {
+    assert.ok([77, 79].includes(issue));
     const previous = verify('current');
     const change = write('change-' + previous.planVersion, {
       previousPlanSha256: previous.planSha256,
       summary: 'Apply the scripted benchmark requirement change.',
-      reason: 'Issue 77 supplies updated acceptance criteria at the change stage.',
+      reason: 'Issue ' + issue + ' supplies updated acceptance criteria at the change stage.',
       criteria: criteria(requirements, scope)
     });
     const proposal = verify('propose', '--change', change);
     // The benchmark script plays the same requestor in all three conditions.
     // This reference is specific to the fixture's explicit approval event.
     const plan = verify('revise', '--change', change, '--approve-change', proposal.proposalSha256,
-      '--approval-ref', 'issue-77-scripted-change');
+      '--approval-ref', issue === 79 ? 'issue-79-operator-change' : 'issue-77-scripted-change');
     return outcomes(plan);
   }
 
@@ -126,7 +127,7 @@ function relay(dir) {
   }
 
   function record(run, sha, failedIds) {
-    assert.match(sha, /^[a-f0-9]{40}$/);
+    assert.match(sha, /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
     assert.match(run, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     assert.ok(Object.keys(failedIds).every(id => criterionIds.includes(id)));
     const plan = verify('current');

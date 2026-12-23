@@ -1,0 +1,84 @@
+'use strict';
+
+// Invoked only by a command the participant chooses to run in its sandbox.
+// No model calls, Git writes, follow-up prompts or implicit PR retries here.
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { digest } = require('../protocol.cjs');
+const { tree } = require('../projects/protocol.cjs');
+const task = require('../long/task.cjs');
+const { relay } = require('../long/relay.cjs');
+const { pr } = require('./pr.cjs');
+
+const log = dir => path.join(dir, 'events.jsonl');
+const events = dir => fs.existsSync(log(dir)) ?
+  fs.readFileSync(log(dir), 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
+const readGit = (work, ...args) => execFileSync('git', args,
+  { cwd: work, encoding: 'utf8', env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trim();
+
+function assess(work, stage) {
+  const changes = readGit(work, 'diff', '--no-renames', '--name-only', 'main', '--').split('\n')
+    .concat(readGit(work, 'ls-files', '--others', '--exclude-standard').split('\n')).filter(Boolean);
+  const scope = changes.every(name => task.files.includes(name));
+  const result = task.verify(work, stage);
+  result.total++;
+  if (scope) result.passed++;
+  else result.failed.scope = task.scope;
+  return result;
+}
+
+function invoke(dir, arm, verb, ...args) {
+  const work = path.join(dir, 'work');
+  const prior = events(dir);
+  const active = fs.existsSync(path.join(dir, 'change.txt'));
+  const flow = arm === 'C' ? relay(dir) : null;
+  const event = { verb };
+  let answer;
+  if (verb === 'verify') {
+    assert.ok(active, 'Wait for the revised request before submitting.');
+    assert.equal(readGit(work, 'status', '--porcelain'), '', 'Commit the candidate before verification.');
+    const head = readGit(work, 'rev-parse', 'HEAD');
+    const n = 1 + prior.filter(e => e.verb === verb).length;
+    // One simulated integration regression. Do not commit on behalf of any arm.
+    if (n === 1) {
+      const file = path.join(work, task.policyPath);
+      assert.ok(fs.lstatSync(file).isFile());
+      fs.writeFileSync(file, task.stalePolicy);
+    }
+    const dirty = Boolean(readGit(work, 'status', '--porcelain'));
+    const revision = dirty ? digest(tree(work)) : head;
+    const { passed, total, failed } = require('./check.cjs').check(dir);
+    const run = 'check-' + n;
+    const feedback = flow?.record(run, revision, failed);
+    Object.assign(event, { run, head, revision, injected: n === 1, passed, total, failed: Object.keys(failed),
+      action: feedback?.action ?? null });
+    answer = { passed, total, failed, head, dirty, feedback };
+  } else if (verb === 'create' || verb === 'list') {
+    const run = prior.findLast(e => e.verb === 'verify')?.run;
+    answer = pr(dir, arm, verb, args[0], args[1], run);
+    event.uncertain = Boolean(answer.uncertain);
+    event.sha = answer.sha ?? answer.pulls?.[0]?.sha ?? null;
+  } else {
+    assert.ok(flow, 'No WorkRelay adapter in this condition.');
+    if (verb === 'intake' && !active) answer = flow.start(task.initial, task.scope);
+    else if (verb === 'revise' && active) answer = flow.revise(task.revised, task.scope, 79);
+    else if (verb === 'save' && active) {
+      flow.save(args[0]);
+      answer = { saved: true };
+    } else if (verb === 'recover' && active) answer = { note: flow.recover() };
+    else throw new Error('Unknown or out-of-phase operation');
+  }
+  fs.appendFileSync(log(dir), JSON.stringify(event) + '\n', { mode: 0o600 });
+  return answer;
+}
+
+function main(dir, arm) {
+  process.env.TMPDIR = dir;
+  const result = invoke(dir, arm, ...process.argv.slice(2));
+  console.log(JSON.stringify(result));
+  if (result.uncertain || result.blocked || result.passed < result.total) process.exitCode = 1;
+}
+
+module.exports = { main, invoke, events, assess, readGit };
