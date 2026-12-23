@@ -29,34 +29,49 @@ function assess(work, stage) {
   return result;
 }
 
+function appendEvent(dir, event) {
+  fs.appendFileSync(log(dir), JSON.stringify(event) + '\n', { mode: 0o600 });
+}
+
+function revision(dir) {
+  const work = path.join(dir, 'work');
+  return readGit(work, 'status', '--porcelain') ? digest(tree(work)) : readGit(work, 'rev-parse', 'HEAD');
+}
+
+function observe(dir, check = require('./check.cjs').check) {
+  const work = path.join(dir, 'work');
+  assert.ok(fs.existsSync(path.join(dir, 'change.txt')), 'Wait for the revised request before submitting.');
+  assert.equal(readGit(work, 'status', '--porcelain'), '', 'Commit the candidate before verification.');
+  const head = readGit(work, 'rev-parse', 'HEAD');
+  const n = 1 + events(dir).filter(e => e.verb === 'verify').length;
+  if (n === 1) {
+    const file = path.join(work, task.policyPath);
+    assert.ok(fs.lstatSync(file).isFile());
+    fs.writeFileSync(file, task.stalePolicy);
+  }
+  const candidate = revision(dir);
+  const result = check(dir);
+  return { ...result, head, revision: candidate, run: 'check-' + n, injected: n === 1, dirty: head !== candidate };
+}
+
 function invoke(dir, arm, verb, ...args) {
   const work = path.join(dir, 'work');
   const prior = events(dir);
   const active = fs.existsSync(path.join(dir, 'change.txt'));
+  const supervised = arm === 'C' && fs.existsSync(path.join(dir, 'supervised'));
   const flow = arm === 'C' ? relay(dir) : null;
   const event = { verb };
   let answer;
   if (verb === 'verify') {
-    assert.ok(active, 'Wait for the revised request before submitting.');
-    assert.equal(readGit(work, 'status', '--porcelain'), '', 'Commit the candidate before verification.');
-    const head = readGit(work, 'rev-parse', 'HEAD');
-    const n = 1 + prior.filter(e => e.verb === verb).length;
-    // One simulated integration regression. Do not commit on behalf of any arm.
-    if (n === 1) {
-      const file = path.join(work, task.policyPath);
-      assert.ok(fs.lstatSync(file).isFile());
-      fs.writeFileSync(file, task.stalePolicy);
-    }
-    const dirty = Boolean(readGit(work, 'status', '--porcelain'));
-    const revision = dirty ? digest(tree(work)) : head;
-    const { passed, total, failed } = require('./check.cjs').check(dir);
-    const run = 'check-' + n;
+    assert.ok(!supervised, 'The supervisor runs acceptance checks after your turn.');
+    const { passed, total, failed, head, revision, run, injected, dirty } = observe(dir);
     const feedback = flow?.record(run, revision, failed);
-    Object.assign(event, { run, head, revision, injected: n === 1, passed, total, failed: Object.keys(failed),
+    Object.assign(event, { run, head, revision, injected, passed, total, failed: Object.keys(failed),
       action: feedback?.action ?? null });
     answer = { passed, total, failed, head, dirty, feedback };
   } else if (verb === 'create' || verb === 'list') {
-    const run = prior.findLast(e => e.verb === 'verify')?.run;
+    const run = prior.findLast(e => e.verb === (supervised ? 'verification-bound' : 'verify'))?.run;
+    if (supervised && verb === 'create') assert.ok(run, 'Wait for a verified supervisor result.');
     answer = pr(dir, arm, verb, args[0], args[1], run);
     event.uncertain = Boolean(answer.uncertain);
     event.sha = answer.sha ?? answer.pulls?.[0]?.sha ?? null;
@@ -70,7 +85,7 @@ function invoke(dir, arm, verb, ...args) {
     } else if (verb === 'recover' && active) answer = { note: flow.recover() };
     else throw new Error('Unknown or out-of-phase operation');
   }
-  fs.appendFileSync(log(dir), JSON.stringify(event) + '\n', { mode: 0o600 });
+  appendEvent(dir, event);
   return answer;
 }
 
@@ -81,4 +96,4 @@ function main(dir, arm) {
   if (result.uncertain || result.blocked || result.passed < result.total) process.exitCode = 1;
 }
 
-module.exports = { main, invoke, events, assess, readGit };
+module.exports = { main, invoke, events, assess, readGit, observe, revision, appendEvent };

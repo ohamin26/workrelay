@@ -27,6 +27,8 @@ ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADA
 - Example: if status reports `route=unsealed`, rerun the same `route.rb` command, including the same `--session` or pstack options; after it seals successfully, record a fresh verification run such as `review-2` (only if unused). A standalone legacy session runner is not a WorkRelay handoff.
 - `ready` means the route was checked. It does not mean a process is running, or that implementation, verification, or PR handoff is complete. Routing identifies the owner; it neither launches an agent nor locks work across processes. Standard output containing local paths and `<task>.execution.json` are private. An implementation owner receives no integration authority. Verification and PR handoff are separate steps with separate authorization.
 
+For explicitly authorized local Codex or Claude Code execution, [optional supervision](supervision.md) can restart an interrupted native child with the same provider after validating the checkpoint. The supervisor must be started separately. Normal routing never launches a process.
+
 ## Request recovery
 
 Intake stores only a fingerprint by default. **Only if the user permits retention** and the initial request is safe to store, pass exactly those bytes again, including line endings. Never retain a conversation, credentials, terminal logs or sensitive material. Do not put the request in shell arguments. If retention is inappropriate, skip this step.

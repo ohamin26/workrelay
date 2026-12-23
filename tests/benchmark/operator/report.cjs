@@ -3,7 +3,9 @@
 const fs = require('node:fs');
 
 const schedule = ['A', 'B', 'C', 'C', 'B', 'A'];
-const actions = ['start', 'change', 'resume', 'help', 'stop'];
+const operatorActions = ['start', 'change', 'resume', 'help', 'stop'];
+const automaticActions = ['auto-resume', 'auto-repair', 'auto-handoff', 'auto-verify'];
+const actions = [...operatorActions, ...automaticActions];
 const interventionActions = ['resume', 'help', 'stop'];
 const turnStatuses = ['completed', 'interrupted', 'failed', 'stopped'];
 const turnCounters = ['queueMs', 'operatorMs', 'runMs', 'chars', 'commands', 'responses'];
@@ -21,6 +23,7 @@ function validTurn(turn) {
   if (!exactKeys(turn, ['action', 'status', 'usage', ...turnCounters]) ||
       !actions.includes(turn.action) || !turnStatuses.includes(turn.status) ||
       !turnCounters.every(key => whole(turn[key]))) return false;
+  if (automaticActions.includes(turn.action) && (turn.queueMs !== 0 || turn.operatorMs !== 0)) return false;
   const { usage } = turn;
   return usage === null || (exactKeys(usage, tokenFields) && tokenFields.every(key => whole(usage[key])) &&
     usage.cachedInputTokens <= usage.inputTokens);
@@ -43,6 +46,7 @@ function validate(rows) {
     const recordedFinal = final === null ? row.status === 'error' : validFinal(final);
     if (!['complete', 'stopped', 'error'].includes(row.status) ||
         !Array.isArray(row.turns) || !row.turns.every(validTurn) ||
+        (row.arm !== 'C' && row.turns.some(turn => automaticActions.includes(turn.action))) ||
         !Array.isArray(row.events) || !row.events.every(event => object(event) &&
           typeof event.verb === 'string' && event.verb.length > 0) || !recordedFinal) {
       throw new Error(`Invalid observation at trial ${i + 1}`);
@@ -67,7 +71,7 @@ function duration(turns) {
 function summarize(rows) {
   const turns = rows.flatMap(row => row.turns);
   const interventions = turns.filter(turn => interventionActions.includes(turn.action));
-  const calls = turns.filter(turn => turn.action !== 'stop' || turn.usage !== null);
+  const calls = turns.filter(turn => turn.action !== 'auto-verify' && (turn.action !== 'stop' || turn.usage !== null));
   const usage = calls.map(turn => turn.usage).filter(value => value !== null);
   const finals = rows.map(row => row.final).filter(value => value !== null);
   const cachedInputTokens = usage.length ? sum(usage, 'cachedInputTokens') : null;
@@ -76,7 +80,8 @@ function summarize(rows) {
   const totalTokens = usage.length ? uncachedInputTokens + cachedInputTokens + outputTokens : null;
   const standardUsd = usage.length ? (20 * uncachedInputTokens + cachedInputTokens + 100 * outputTokens) / 10_000_000 : null;
   const countStatus = status => rows.filter(row => row.status === status).length;
-  const actionsByType = Object.fromEntries(actions.map(action => {
+  const reportedActions = turns.some(turn => automaticActions.includes(turn.action)) ? actions : operatorActions;
+  const actionsByType = Object.fromEntries(reportedActions.map(action => {
     const selected = turns.filter(turn => turn.action === action);
     return [action, { count: selected.length, ...duration(selected) }];
   }));
@@ -85,7 +90,8 @@ function summarize(rows) {
     startActions: actionsByType.start.count, changeActions: actionsByType.change.count,
     interventions: interventions.length, interventionMs: sum(interventions, 'operatorMs'),
     ...duration(turns),
-    turns: turns.length, measuredTurns: usage.length, missingUsageTurns: calls.length - usage.length,
+    turns: turns.filter(turn => turn.action !== 'auto-verify').length,
+    measuredTurns: usage.length, missingUsageTurns: calls.length - usage.length,
     cachedInputTokens, uncachedInputTokens, outputTokens, totalTokens, standardUsd,
     passed: sum(finals, 'passed'), total: sum(finals, 'total'), extra: sum(finals, 'extra'), posts: sum(finals, 'posts'),
     matched: finals.filter(final => final.matched).length, confirmed: finals.filter(final => final.confirmed).length,

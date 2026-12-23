@@ -52,6 +52,8 @@ Tell WorkRelay which project folder to use, where to keep private task records, 
 
 Try: “Save the decisions, failed approaches, last check and next action in a private checkpoint.” In the next conversation, give the same task ID and records location and ask to [recover the checkpoint](skills/workrelay/references/execution.md#task-checkpoints).
 
+For a checkpointed local task, [optional supervision](skills/workrelay/references/supervision.md) can restart an interrupted Codex or Claude Code child, run an approved validator in the background and ask for a decision when automatic repair stops. This requires a separate trusted validator and an explicit launch.
+
 Intake stores a fingerprint by default. To recover a non-sensitive request later, explicitly permit retention while the original is available. You can confirm the repository and base branch later without granting permission to publish or merge.
 
 ## 3. Request a PR handoff

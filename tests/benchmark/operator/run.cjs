@@ -46,7 +46,7 @@ function permitted(turns, action) {
   return action === 'help';
 }
 
-function trial(base, wave, arm, onFinish) {
+function trial(base, wave, arm, onFinish, supervise) {
   const id = wave + arm;
   const dir = path.join(base, id);
   const input = fixture(dir, arm);
@@ -120,6 +120,33 @@ function trial(base, wave, arm, onFinish) {
       } else assert.equal(status, 'completed');
       since = now();
       turn.runMs = since - sent;
+      if (signal && supervise && arm === 'C') {
+        log(action, status, turn.runMs, 'ms', commands, 'commands', 'supervising');
+        const supervised = await supervise(dir, {
+          append: observation => {
+            turns.push(observation);
+            log(observation.action, observation.status, observation.runMs, 'ms', observation.commands, 'commands');
+          },
+          open: async () => {
+            await client?.close();
+            client = await session(dir);
+            assert.notEqual(client.threadId, previous);
+            previous = client.threadId;
+          },
+          turn: async prompt => {
+            const result = await client.turn(prompt);
+            fs.writeFileSync(path.join(dir, 'turn-' + (turns.length + 1) + '.txt'),
+              prompt + '\n---\n' + (result.message || ''), { mode: 0o600 });
+            return result;
+          }
+        });
+        since = now();
+        if (supervised.state === 'verified' && inspect(dir).confirmed) return finish('complete');
+        output = JSON.stringify({ supervision: supervised, events: events(dir) });
+        state = 'waiting';
+        log('WAITING');
+        return;
+      }
       const { posts, confirmed } = inspect(dir);
       log(action, status, turn.runMs, 'ms', commands, 'commands');
       if (confirmed && turns.some(t => t.status === 'interrupted')) return finish('complete');
@@ -128,7 +155,7 @@ function trial(base, wave, arm, onFinish) {
       state = 'waiting';
       log('WAITING');
     } catch (error) {
-      turn.runMs = now() - sent;
+      if (turn.runMs === 0) turn.runMs = now() - sent;
       fs.writeFileSync(path.join(dir, 'failure.log'), error.stack || String(error));
       return finish('error');
     }
@@ -137,7 +164,7 @@ function trial(base, wave, arm, onFinish) {
   return command;
 }
 
-function main(dir, wave) {
+function main(dir, wave, { supervise } = {}) {
   assert.equal(process.platform, 'darwin');
   assert.ok([1, 2].includes(wave));
   assert.ok(process.stdin.isTTY, 'Use an interactive terminal');
@@ -148,7 +175,7 @@ function main(dir, wave) {
   const arms = wave === 1 ? 'ABC' : 'CBA';
   const commands = new Map([...arms].map(arm => [arm, trial(dir, wave, arm, () => {
     if (++done === 3) terminal.close();
-  })]));
+  }, supervise)]));
   terminal.on('line', line => {
     const [arm, action, ...words] = line.trim().split(/ +/);
     commands.get(arm)?.(action, words.join(' '));
@@ -166,4 +193,4 @@ if (require.main === module) {
   main(path.resolve(process.argv[3]), Number(process.argv[4]));
 }
 
-module.exports = { inspect, grade, permitted };
+module.exports = { inspect, grade, permitted, main };

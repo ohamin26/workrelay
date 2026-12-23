@@ -15,11 +15,14 @@ const payloadFiles = [
   'LICENSE', 'SKILL.md', 'SKILL.ko.md', 'VERSION',
   'assets/development.example.json', 'assets/document-review.example.json', 'assets/verification-criteria.example.json',
   'references/execution.md', 'references/execution.ko.md', 'references/merge.md', 'references/merge.ko.md',
+  'references/supervision.md', 'references/supervision.ko.md',
   'references/verification.md', 'references/verification.ko.md',
   'scripts/checkpoint.rb', 'scripts/destination.rb', 'scripts/feedback.rb', 'scripts/handoff.rb', 'scripts/intake.rb', 'scripts/merge.rb',
-  'scripts/request.rb', 'scripts/route.rb', 'scripts/status.rb', 'scripts/verify.rb',
+  'scripts/request.rb', 'scripts/route.rb', 'scripts/status.rb', 'scripts/supervise.rb', 'scripts/verify.rb',
+  'scripts/lib/decision_notice.rb',
   'scripts/lib/destination.rb', 'scripts/lib/execution_binding.rb', 'scripts/lib/github_merge.rb', 'scripts/lib/github_pull_request.rb',
-  'scripts/lib/plan_revisions.rb', 'scripts/lib/registered_session.rb'
+  'scripts/lib/plan_revisions.rb', 'scripts/lib/registered_session.rb',
+  'scripts/lib/supervised_agent.rb', 'scripts/lib/supervised_process.rb', 'scripts/lib/supervisor.rb'
 ];
 
 function parseArgs(args) {

@@ -8,6 +8,11 @@ for suite in \
   test-verification-evidence.rb \
   test-pr-handoff.rb \
   test-feedback.rb \
+  test-decision-notice.rb \
+  test-supervised-agent.rb \
+  test-supervised-process.rb \
+  test-supervisor.rb \
+  test-supervise-cli.rb \
   test-execution-routing.rb \
   test-workflow-status.rb \
   test-verified-merge.rb

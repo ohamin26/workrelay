@@ -219,7 +219,7 @@ function assertNearTopLink(markdown, label, target, document) {
     `${document} is missing its near-top ${label} link to ${target}`);
 }
 
-for (const base of ['SKILL', 'references/execution', 'references/merge', 'references/verification']) {
+for (const base of ['SKILL', 'references/execution', 'references/merge', 'references/supervision', 'references/verification']) {
   test(`the packed ${base} documentation has both editions and reciprocal local links`, () => {
     const english = readPackageFile(`skills/workrelay/${base}.md`);
     const korean = readPackageFile(`skills/workrelay/${base}.ko.md`);

@@ -25,6 +25,8 @@ ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADA
 - 예: status가 `route=unsealed`라면 동일한 `route.rb` 명령을 `--session` 또는 pstack 옵션까지 포함해 다시 실행한다. seal된 뒤 사용되지 않은 `review-2` 같은 새 ID로 검증 결과를 기록한다. 독립 실행형 레거시 세션 러너는 WorkRelay 인계가 아니다.
 - `ready`는 경로를 확인했다는 뜻이다. 프로세스 실행 중, 구현 완료, 검증 통과, PR 인계 완료를 의미하지 않는다. 경로 지정은 담당자만 식별하며 에이전트를 실행하거나 프로세스 간 작업을 잠그지 않는다. 로컬 경로가 포함된 표준 출력과 `<task>.execution.json`은 비공개다. 구현 담당자는 통합 권한을 받지 않는다. 검증 및 PR 인계는 별도 권한을 사용하는 별도 단계다.
 
+로컬 Codex 또는 Claude Code 실행을 명시적으로 승인한 경우 [선택형 감독](supervision.ko.md)이 체크포인트를 확인하고 중단된 native 자식을 같은 도구로 재시작할 수 있다. 감독은 별도로 시작해야 한다. 일반 경로 선택은 프로세스를 실행하지 않는다.
+
 <a id="request-recovery"></a>
 
 ## 원본 요청 복구
@@ -64,4 +66,4 @@ ruby "$SKILL_DIR/scripts/checkpoint.rb" save --intake "$INTAKE" --notes "$PRIVAT
 ruby "$SKILL_DIR/scripts/checkpoint.rb" resume --intake "$INTAKE"
 ```
 
-저장할 때 해당 작업의 최신 요약만 원자적으로 교체한다. 접수·검증 근거는 바꾸지 않는다. `recovered`일 때만 접수 파일 옆 비공개 `TASK.checkpoint.json`의 `notes`를 읽는다. 원래 요청과 실제 작업 공간·브랜치·PR은 별도로 확인한다. 누락, 다른 작업, 계획·담당 경로 변경, 후속 검증이 있으면 추측하지 말고 담당자와 대조한다. 요약은 참고용이다. 추가 요구사항은 별도의 계획 승인이 필요하며 복구가 프로세스 실행, 검증 통과, 게시 승인을 대신하지 않는다.
+저장할 때 해당 작업의 최신 요약만 원자적으로 교체한다. 접수·검증 근거는 바꾸지 않는다. `recovered`일 때만 접수 파일 옆 비공개 `TASK.checkpoint.json`의 `notes`를 읽는다. 원래 요청과 실제 작업 공간·브랜치·PR은 별도로 확인한다. 누락, 다른 작업, 계획·담당 경로 변경, 후속 검증이 있으면 추측하지 말고 담당자와 대조한다. 요약은 참고용이다. 추가 요구사항은 별도의 계획 승인이 필요하며 `checkpoint.rb` 복구는 프로세스 실행, 검증 통과, 게시 승인을 대신하지 않는다. 별도의 [감독](supervision.ko.md)은 검증한 체크포인트를 사용해 명시적으로 승인된 native 작업을 재시작할 수 있다.

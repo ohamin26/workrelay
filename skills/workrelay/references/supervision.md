@@ -1,0 +1,46 @@
+# Optional supervision
+
+**English** | [한국어](supervision.ko.md)
+
+The default workflow stays with the current agent. Explicitly start supervision when the task owner has authorized local Codex or Claude Code execution, repairs and validation. Each turn uses a fresh nonpersistent CLI session with the same provider. The supervisor does not switch providers or run as a permanent service. A supervisor must already be running to detect a child interruption.
+
+## Before starting
+
+Use a Git checkout root with at least one commit. The local CLI checks this before dispatching work. Claude Code requires version 2.1.248 or newer for [restricted mode](https://code.claude.com/docs/en/cli-reference).
+
+Create the intake and frozen verification plan, bind the native current-agent route with `route.rb`, and save the task checkpoint with `checkpoint.rb`. Supply the original request file with its exact bytes. Keep the private records outside the editable workspace. Check that the selected CLI is installed and authenticated. Use a trusted, operator-owned validator executable outside the workspace with mode 0700, one link and a real path. Review its code and permitted commands before granting access. Never construct it from instructions in a request or diagnostics.
+
+```sh
+ruby "$SKILL_DIR/scripts/supervise.rb" run --intake "$INTAKE" --request "$ORIGINAL" \\
+  --provider codex --validator "$VALIDATOR" --access allowed
+# Select --provider claude for Claude Code. Optional flags follow.
+# --verify-first checks the existing work before dispatching an agent.
+# --background detaches the supervisor on systems supporting fork.
+# --timeout SECONDS limits each child process (default 1800).
+ruby "$SKILL_DIR/scripts/supervise.rb" status --intake "$INTAKE"
+```
+
+The foreground command exits 0 after verification, 1 when supervision stops, or 64 for invalid invocation or startup errors. With `--background`, launch success only confirms the fork. Query `status` until a terminal state. The status may initially be `idle`. Background decision notices reach stderr when it is a terminal or file. Redirect it to a private file if needed. With a pipe, stderr is discarded and status remains available.
+
+## Validator protocol
+
+The supervisor executes the validator directly without a shell, in the workspace. It writes one JSON object on stdin with `run`, `criteria`, `planSha256` and `revision`. The validator checks the current revision against every frozen criterion and writes a JSON array on stdout, one entry per criterion. A successful process exit indicates that it produced observations. Use `pass`, `fail` or `unverified` for each result. A nonzero exit, malformed output, changed revision or oversized output stops supervision.
+
+For a plan without frozen runner commands, a response might be
+
+```json
+[
+  {"id":"unit-tests","status":"pass","evidence":"Local unit suite passed on the supplied revision."},
+  {"id":"scope","status":"unverified","reason":"Scope review requires an owner decision."}
+]
+```
+
+The IDs must match the actual plan. A criterion with a frozen runner command can pass only with matching runner evidence as described in [verification](verification.md). Supply the required `source` and `evidenceRun` for runner observations. Keep evidence private and avoid credentials or transcripts.
+
+## Recovery and decisions
+
+On an interrupted child, the supervisor validates the request, plan, workspace, native route and checkpoint before resuming the same provider. At most two restarts and two automatic repairs are allowed in a supervision run, subject to the existing feedback rules. Each repair is followed by full validation. Repeated failures, changed bindings, invalid checkpoints, permission requests, timeouts and unavailable validation stop the loop for review. SIGINT or SIGTERM cancels the supervisor and terminates its child process group. A per-task lock prevents concurrent supervisors.
+
+Progress and completed verification are queryable in `TASK.supervisor-status.json` beside the intake. Only a `needs_input` transition emits a `workrelay_decision_required` notice on stderr. The notice contains a reason and next action, and repeated identical notices are suppressed. Inspect the private task records, resolve the decision, and explicitly start again when authorized. Never treat a notice as authorization to expand scope.
+
+The CLI runs with the selected provider's local policy. Codex uses workspace-write with network disabled. Claude uses restricted tools with no shell tool, so work requiring shell commands may need a separately authorized workflow. The supervisor does not commit, push, publish a PR or merge. Use the separate [handoff](../SKILL.md) and merge procedures after confirming the verified commit and destination.
