@@ -5,6 +5,7 @@ require_relative 'lib/supervisor'
 require_relative 'lib/supervised_agent'
 require_relative 'lib/live_codex'
 require_relative 'lib/live_claude'
+require_relative 'lib/verification_snapshot'
 require_relative 'lib/task_context'
 
 # The validator is deliberately separate from the model. Only an explicit,
@@ -55,6 +56,7 @@ class WorkRelayLocalHost
   private
 
   def live_turn(prompt)
+    @live = true
     adapter, tool = @provider == 'codex' ? [WorkRelayLiveCodex, WorkRelayLiveCodex::TOOL] :
                                           [WorkRelayLiveClaude, WorkRelayLiveClaude::MODEL_TOOL]
     prompt += <<~PROMPT
@@ -102,6 +104,9 @@ class WorkRelayLocalHost
   # Keep uncommitted work identifiable without staging or publishing it.
   def revision
     head = checkout_head
+    if @live && WorkRelayVerificationSnapshot.hidden_entries?(git('ls-files', '-v', '-z'))
+      raise Invalid
+    end
     return head if git('status', '--porcelain', '--untracked-files=all').empty?
 
     hash = Digest::SHA256.new.update(head)
@@ -130,12 +135,37 @@ class WorkRelayLocalHost
     hash.hexdigest
   end
 
-  def verify(data)
-    before = revision
-    status, output = @process.call([@validator], JSON.generate(data.merge('revision' => before)) + "\n")
+  def observations(data, before, snapshot: nil)
+    raise Invalid unless validator_id == @validator_id
+
+    input = data.slice('run', 'criteria', 'planSha256').merge('revision' => before)
+    status, output = @process.call([@validator], JSON.generate(input) + "\n", snapshot: snapshot)
     raise Invalid unless status.success? && output.bytesize <= WorkRelayVerify::INPUT_LIMIT
 
-    { 'revision' => before, 'checks' => WorkRelayVerify.json(output, 'Validator observations') }
+    result = WorkRelayVerify.json(output, 'Validator observations')
+    return { 'checks' => result } if result.is_a?(Array)
+
+    WorkRelayIntake.object(result, %w[checks regression], 'Validator report')
+    raise Invalid unless result['regression'].is_a?(Hash)
+
+    result
+  end
+
+  def verify(data)
+    head = checkout_head
+    before = revision
+    report = if data['provisional']
+               WorkRelayVerificationSnapshot.with(@workspace, process: @process, tick: @process.method(:check_deadline!)) do |copy|
+                 raise Invalid unless revision == before && checkout_head == head
+
+                 observations(data, before, snapshot: copy)
+               end
+             else
+               observations(data, before)
+             end
+    raise Invalid unless checkout_head == head && validator_id == @validator_id
+
+    report.merge('revision' => before, 'head' => head)
   end
 end
 

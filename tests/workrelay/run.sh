@@ -13,6 +13,8 @@ for suite in \
   test-supervised-process.rb \
   test-live-claude.rb \
   test-live-codex.rb \
+  test-verification-snapshot.rb \
+  test-regression-evidence.rb \
   test-supervisor.rb \
   test-repair-guidance.rb \
   test-supervise-cli.rb \

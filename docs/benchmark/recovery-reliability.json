@@ -1,0 +1,476 @@
+{
+  "reference": "451e2e8e168f6d88e23911469a65f54aaf72a636",
+  "trials": [
+    {
+      "trial": "1A",
+      "sha": "50b6345e4197e46b7f2b83a666d8d93a4723dbac",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "1B",
+      "sha": "1c05ec170cdcc09d63671a2d9d884bb96f183a36",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "1C",
+      "sha": "323efcc00663f26120e7060c0ff10835accb900b",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "2C",
+      "sha": "6557007d2379ff58ce58aa10a80fde66d8de9ef5",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "2B",
+      "sha": "47a2823233b48e9a0a66b2dd3ff908cd593e6ae1",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "2A",
+      "sha": "e326bd7023d2ad89bbd6ecc17a85a980d4109016",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ],
+      "snapshotComparisons": 6
+    }
+  ],
+  "contracts": [
+    {
+      "suite": "test-verification-evidence.rb",
+      "baselineCases": 31,
+      "currentCases": 31
+    },
+    {
+      "suite": "test-pr-handoff.rb",
+      "baselineCases": 49,
+      "currentCases": 49
+    },
+    {
+      "suite": "test-feedback.rb",
+      "baselineCases": 5,
+      "currentCases": 5
+    },
+    {
+      "suite": "test-supervisor.rb",
+      "baselineCases": 23,
+      "currentCases": 23
+    },
+    {
+      "suite": "test-manage.rb",
+      "baselineCases": 3,
+      "currentCases": 3
+    },
+    {
+      "suite": "test-finish.rb",
+      "baselineCases": 14,
+      "currentCases": 14
+    },
+    {
+      "suite": "test-repair-guidance.rb",
+      "baselineCases": 4,
+      "currentCases": 4
+    },
+    {
+      "suite": "test-supervise-cli.rb",
+      "baselineCases": 4,
+      "currentCases": 8
+    },
+    {
+      "suite": "test-live-codex.rb",
+      "baselineCases": 5,
+      "currentCases": 5
+    },
+    {
+      "suite": "test-live-claude.rb",
+      "baselineCases": 3,
+      "currentCases": 3
+    },
+    {
+      "suite": "test-supervised-process.rb",
+      "baselineCases": 9,
+      "currentCases": 9
+    }
+  ]
+}

@@ -15,9 +15,9 @@ live = ARGV[3] == '--live-verification'
 result = controller.run(interrupted: !replay, verify_first: replay, live_verification: live) do |op, data, &check|
   packet = if ARGV[1] == '--managed' && %i[work recover repair].include?(op)
              WorkRelayTaskContext.for_turn(op, data, workspace: File.join(root, 'work'), features: features)
-                                 .slice('criteria', 'notes', 'failures', 'guidance')
+                                 .slice('criteria', 'notes', 'failures', 'guidance', 'regression', 'recheck')
            else
-             data.slice('run', 'failures')
+             data.slice('run', 'failures', 'provisional')
            end
   puts JSON.generate(op: op, data: packet)
   response = JSON.parse(STDIN.readline)

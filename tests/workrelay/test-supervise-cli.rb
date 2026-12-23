@@ -62,6 +62,131 @@ class SuperviseCliTest < PullRequestHandoffTest
     end)
   RUBY
 
+  LIVE_AGENT = <<~'RUBY'
+    require 'json'
+
+    def receive
+      JSON.parse(STDIN.readline)
+    end
+
+    def send_frame(message)
+      puts JSON.generate(message)
+    end
+
+    def rpc_reply(method, result = {})
+      input = receive
+      abort "wrong request" unless input['method'] == method
+      send_frame(id: input.fetch('id'), result: result)
+      input.fetch('params')
+    end
+
+    def mcp_request(id, method, params)
+      send_frame(type: 'control_request', request_id: id, request: {
+        subtype: 'mcp_message', server_name: 'workrelay', message: {
+          jsonrpc: '2.0', id: id, method: method, params: params
+        }
+      })
+      response = receive.fetch('response')
+      abort 'wrong MCP reply' unless response.values_at('request_id', 'subtype') == [id, 'success']
+
+      response.dig('response', 'mcp_response', 'result')
+    end
+
+    STDOUT.sync = true
+    abort 'wrong original workspace' unless Dir.pwd == ENV.fetch('SUPERVISE_FIXTURE_WORK')
+    approved = File.binread('report.md')
+    File.binwrite('report.md', 'stale report')
+    if File.basename($PROGRAM_NAME) == 'codex'
+      abort 'expected private app server' unless (['app-server', '--stdio'] - ARGV).empty?
+      rpc_reply('initialize')
+      abort 'expected initialization notification' unless receive.fetch('method') == 'initialized'
+      rpc_reply('config/read', config: {})
+      sandbox = { type: 'workspaceWrite', writableRoots: [Dir.pwd], networkAccess: false,
+                  excludeTmpdirEnvVar: true, excludeSlashTmp: true }
+      params = rpc_reply('thread/start', thread: { id: 'thread', cwd: Dir.pwd, ephemeral: true },
+                         sandbox: sandbox, approvalPolicy: 'never', modelProvider: 'openai',
+                         runtimeWorkspaceRoots: [Dir.pwd])
+      abort 'unexpected tool list' unless params.fetch('dynamicTools').map { |tool| tool['name'] } == ['workrelay_verify']
+      turn = rpc_reply('turn/start', turn: { id: 'turn' })
+      abort 'unsafe sandbox' unless turn['approvalPolicy'] == 'never' && turn['sandboxPolicy'] == JSON.parse(JSON.generate(sandbox))
+      send_frame(id: 'check', method: 'item/tool/call', params: {
+        threadId: 'thread', turnId: 'turn', callId: 'call', tool: 'workrelay_verify', namespace: nil, arguments: {}
+      })
+      response = receive
+      abort 'wrong tool reply' unless response['id'] == 'check'
+      feedback = response.dig('result', 'contentItems', 0, 'text')
+    else
+      abort 'unexpected Claude privileges' unless (%w[--restricted --strict-mcp-config dontAsk] - ARGV).empty?
+      init = receive
+      abort 'unexpected SDK servers' unless init.dig('request', 'sdkMcpServers') == ['workrelay']
+      mcp_request('mcp-init', 'initialize', protocolVersion: '2025-11-25')
+      send_frame(type: 'control_response', response: { subtype: 'success', request_id: init.fetch('request_id') })
+      abort 'missing task prompt' unless receive['type'] == 'user'
+      tools = mcp_request('list', 'tools/list', {}).fetch('tools')
+      abort 'unexpected tool list' unless tools.map { |tool| tool['name'] } == ['verify']
+      send_frame(type: 'system', subtype: 'init', cwd: Dir.pwd, session_id: 'session', permissionMode: 'dontAsk',
+                 tools: %w[Read Glob Grep Edit Write mcp__workrelay__verify],
+                 mcp_servers: [{ name: 'workrelay', status: 'connected', source: 'sdk' }])
+      response = mcp_request('check', 'tools/call', name: 'verify', arguments: {})
+      feedback = response.dig('content', 0, 'text')
+    end
+
+    repair = JSON.parse(feedback)
+    abort 'wrong failures' unless repair['action'] == 'repair' && repair.fetch('failures').map { |row| row['id'] } == ['report']
+    abort 'missing unchanged-commit guidance' unless repair['recheck'].is_a?(String) && !repair['recheck'].empty?
+    if ENV['SUPERVISE_FIXTURE_LEGACY']
+      abort 'unexpected diagnosis' if repair.key?('regression')
+    else
+      diagnosis = repair.fetch('regression')
+      abort 'incorrect diagnosis' unless diagnosis.values_at('criterion', 'classification') == ['report', 'detected_regression']
+      abort 'existing test should be reused' unless diagnosis.fetch('advice').include?('existing tests unchanged')
+    end
+    File.binwrite('report.md', approved)
+    File.open(ENV.fetch('SUPERVISE_FIXTURE_TRACE'), 'a') { |io| io.puts('in-turn restore') }
+    if File.basename($PROGRAM_NAME) == 'codex'
+      send_frame(method: 'item/completed', params: {
+        threadId: 'thread', turnId: 'turn', item: { type: 'agentMessage', text: 'WORKRELAY_DONE' }
+      })
+      send_frame(method: 'turn/completed', params: { threadId: 'thread', turn: { id: 'turn', status: 'completed' } })
+    else
+      send_frame(type: 'result', session_id: 'session', subtype: 'success', is_error: false,
+                 permission_denials: [], result: 'WORKRELAY_DONE')
+    end
+  RUBY
+
+  LIVE_VALIDATOR = <<~'RUBY'
+    require 'json'
+    STDERR.reopen(ENV.fetch('SUPERVISE_FIXTURE_TRACE') + '.error', 'a')
+
+    plan = JSON.parse(STDIN.read)
+    original = ENV.fetch('SUPERVISE_FIXTURE_WORK')
+    head = ENV.fetch('SUPERVISE_FIXTURE_HEAD')
+    abort 'wrong candidate HEAD' unless IO.popen(['git', 'rev-parse', 'HEAD'], &:read).strip == head
+    snapshot = Dir.pwd != original
+    if snapshot
+      abort 'snapshot workspace writable' unless (File.stat('report.md').mode & 0o222).zero?
+      abort 'wrong snapshot content' unless File.binread('report.md') == 'stale report'
+      abort 'independent file required' if File.identical?('report.md', File.join(original, 'report.md'))
+      abort 'expected working-tree revision' unless /\A[0-9a-f]{64}\z/.match?(plan.fetch('revision'))
+    else
+      abort 'final check must use the original commit' unless plan.fetch('revision') == head
+      abort 'final candidate differs from the commit' unless File.binread('report.md') == IO.popen(['git', 'show', 'HEAD:report.md'], &:read)
+    end
+    ids = plan.fetch('criteria').map { |criterion| criterion['id'] }.sort
+    abort "unexpected independent criteria: #{ids.inspect}" unless ids == %w[profile-1 report scope]
+    File.open(ENV.fetch('SUPERVISE_FIXTURE_TRACE'), 'a') { |io| io.puts(snapshot ? 'snapshot verify' : 'final verify') }
+    checks = plan.fetch('criteria').map do |criterion|
+      id = criterion.fetch('id')
+      { id: id, status: snapshot && id == 'report' ? 'fail' : 'pass', evidence: 'Checked independently.' }
+    end
+    if snapshot && !ENV['SUPERVISE_FIXTURE_LEGACY']
+      id = ENV['SUPERVISE_FIXTURE_INVALID'] ? 'scope' : 'report'
+      puts JSON.generate(checks: checks, regression: { criterion: id, baseline: 'fail', candidate: 'fail', control: 'pass' })
+    else
+      puts JSON.generate(checks)
+    end
+  RUBY
+
   def prepare_verified_task
     @request = File.join(@inbox, 'report.md')
     intake(TASK, workspace: { 'mode' => 'directory', 'path' => @repo })
@@ -170,11 +295,60 @@ class SuperviseCliTest < PullRequestHandoffTest
     assert(!status.success? && JSON.parse(stderr)['reason'] == 'binding_changed', 'Changed source was accepted.')
     assert(File.readlines(@trace).size == 5, 'Invalid input launched an agent or validator.')
   end
+
+  def live_repair(provider, invalid: false, legacy: false)
+    @env['SUPERVISE_FIXTURE_HEAD'] = @sha
+    @env['SUPERVISE_FIXTURE_INVALID'] = '1' if invalid
+    @env['SUPERVISE_FIXTURE_LEGACY'] = '1' if legacy
+    executable(File.join(@bin, provider), LIVE_AGENT)
+    executable(@validator, LIVE_VALIDATOR)
+    stdout, stderr, status = cli(*supervise_args(provider), '--live-verification')
+    trace = File.exist?(@trace) ? File.readlines(@trace, chomp: true) : []
+    result = JSON.parse(stdout)
+    intake = WorkRelayVerify.intake_snapshot(@intake)
+    run_ids = WorkRelayVerify.task_run_ids(intake)
+    if invalid
+      assert(!status.success? && result.values_at('state', 'reason') == %w[needs_input validation_failed],
+             "Mismatched regression evidence reached the model: #{stdout} #{stderr}")
+      assert(trace == ['snapshot verify'] && run_ids.empty?, 'Invalid evidence caused repair or final verification.')
+      return
+    end
+
+    diagnostic = File.exist?(@trace + '.error') ? File.read(@trace + '.error') : ''
+    assert(status.success? && stderr.empty?, "Live supervision failed: #{stdout} #{stderr} #{trace.inspect} #{diagnostic}")
+    assert(result.values_at('state', 'provider', 'restarts', 'repairs') == ['verified', provider, 0, 1], 'Unexpected final state.')
+    assert(trace == ['snapshot verify', 'in-turn restore', 'final verify'], 'The final check did not follow the repair.')
+    assert(result['reverifiedCommit'] == @sha, 'Missing fresh verification of the original clean commit.')
+    assert(run_ids.size == 2 && run_ids.include?(result.fetch('run')), 'Missing independent post-repair run.')
+    final = WorkRelayVerify.read_run(intake, result.fetch('run'))
+    failed = WorkRelayVerify.read_run(intake, (run_ids - [result.fetch('run')]).fetch(0))
+    assert(final.values_at('state', 'revision') == ['completed', @sha], 'The previous commit was not verified again.')
+    assert(failed['state'] == 'blocked' && failed.fetch('revision').length == 64, 'The failed candidate was not recorded.')
+    assert(git('rev-parse', 'HEAD').strip == @sha && git('status', '--porcelain').empty?,
+           'Repair left new changes or a commit.')
+  end
 end
 
 Dir.mktmpdir('workrelay-supervise-workspace-') do |tmp|
   SuperviseCliTest.new(File.realpath(tmp)).unsupported_checkout
   puts 'PASS: an unsupported workspace cannot dispatch an agent'
+end
+
+%w[codex claude].each do |provider|
+  Dir.mktmpdir('workrelay-supervise-live-') do |tmp|
+    SuperviseCliTest.new(File.realpath(tmp)).live_repair(provider)
+    puts "PASS: #{provider} uses a live snapshot and rechecks the unchanged commit"
+  end
+end
+
+Dir.mktmpdir('workrelay-supervise-live-invalid-') do |tmp|
+  SuperviseCliTest.new(File.realpath(tmp)).live_repair('codex', invalid: true)
+  puts 'PASS: mismatched independent regression evidence blocks same-turn repair'
+end
+
+Dir.mktmpdir('workrelay-supervise-live-legacy-') do |tmp|
+  SuperviseCliTest.new(File.realpath(tmp)).live_repair('codex', legacy: true)
+  puts 'PASS: live snapshot verification accepts the original validator array format'
 end
 
 Dir.mktmpdir('workrelay-supervise-index-') do |tmp|

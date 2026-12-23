@@ -29,11 +29,15 @@ With `--live-verification`, the model can pause edits and request one independen
 
 A provisional pass creates no success record and cannot authorize handoff. After terminating the managed provider process, the supervisor checks the same revision again against the entire plan. Repairs receive a full check on the repaired candidate. Skipping the tool still requires final validation. Any further repair uses the usual separate turn. The model and nested check share a timeout. A first-pass success can take longer because validation runs twice.
 
-The protocols were tested with Codex CLI 0.179.0 and Claude Code 2.1.357. Incompatible responses or permission settings stop supervision. Use trusted CLI installations and configuration. Keep secrets out of diagnostics. In-turn checks cannot rule out concurrent writes. Use a repeatable validator and isolate checkout code from external credentials and private verification records. Keep the default mode when this isolation is unavailable.
+**The option defaults to off.** Without it, checks run in the original workspace after the provider exits. With it, only the intermediate check runs in a separate read-only copy. The supervisor copies the working files, Git HEAD and index, local branches and tags. It checks file content and metadata in both trees before and after validation and stops on drift. Read files relative to the current directory and use a separate temporary location for outputs. The copy excludes local Git configuration, remotes and hooks.
+
+Unsupported cases include symlinks, hard-linked working files, submodules, shallow clones, linked worktrees, split indexes, hidden index changes and a different list of untracked files due to local exclusions. Checks on the copy allow up to 512 MiB including Git metadata, 100,000 entries and 64 levels. Copy errors and drift stop supervision without running the intermediate check on the live workspace.
+
+The protocols were tested with Codex CLI 0.179.0 and Claude Code 2.1.357. Use trusted CLI installations and a repeatable validator. Read-only permissions and drift checks cannot confine code running as the same OS user. If the validator runs checkout code, separately isolate it from the original workspace, private records, credentials and network. Keep secrets out of diagnostics.
 
 ## Validator protocol
 
-The supervisor executes the validator directly without a shell, in the workspace. It writes one JSON object on stdin with `run`, `criteria`, `planSha256` and `revision`. The validator checks the current revision against every frozen criterion and writes a JSON array on stdout, one entry per criterion. A successful process exit indicates that it produced observations. Use `pass`, `fail` or `unverified` for each result. A nonzero exit, malformed output, changed revision or oversized output stops supervision.
+The supervisor executes the validator directly without a shell in the directory being checked. It writes one JSON object on stdin with `run`, `criteria`, `planSha256` and `revision`. The validator checks the current revision against every frozen criterion and writes a JSON array on stdout, one entry per criterion. A successful process exit indicates that it produced observations. Use `pass`, `fail` or `unverified` for each result. A nonzero exit, malformed output, changed revision or oversized output stops supervision.
 
 For a plan without frozen runner commands, a response might be
 
@@ -45,6 +49,24 @@ For a plan without frozen runner commands, a response might be
 ```
 
 The IDs must match the actual plan. A criterion with a frozen runner command can pass only with matching runner evidence as described in [verification](verification.md). Supply the required `source` and `evidenceRun` for runner observations. Keep evidence private and avoid credentials or transcripts.
+
+### Regression observations and existing commits
+
+The original array format still works. When a trusted validator compares the same test across versions for a failed required criterion, it can return the entire array with its observations.
+
+```json
+{
+  "checks": [
+    {"id":"tests","status":"fail","evidence":"Existing test caught the policy change."},
+    {"id":"scope","status":"pass","evidence":"All changes are within scope."}
+  ],
+  "regression":{"criterion":"tests","baseline":"fail","candidate":"fail","control":"pass"}
+}
+```
+
+`baseline` covers the original package before the feature, `candidate` the current failing version and `control` the same candidate with only the confirmed cause restored under identical conditions. Use `pass`, `fail` or `unknown`. Treat timeouts and execution errors as `unknown`. Only the combination above supports a finding that the existing test caught the defect. A passing baseline or failing control calls for a coverage or test review. Required changes and demonstrated gaps still need attention. Omitting the evidence skips classification. This guidance cannot grant a pass or authorize automatic rollback.
+
+If an approved repair leaves the same HEAD with a clean index and worktree, the supervisor performs a fresh full check without a new commit. A successful foreground response includes `reverifiedCommit` for that case. The supervisor never resets files or commits changes.
 
 ## Recovery and decisions
 

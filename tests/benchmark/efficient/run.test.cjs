@@ -86,7 +86,9 @@ test('real host management and verified direct handoff retain all checks and onl
 for (const scenario of ['repair', 'provisional', 'invalid']) {
   test('in-turn ' + scenario + ' preserves the separate final gate', async t => {
     const dir = setup(t);
-    managedRequest(dir, 'change', '', 98);
+    managedRequest(dir, 'change', '', 104);
+    const original = revision(dir);
+    const injected = path.join(dir, 'work', 'temporary-defect.txt');
     fs.writeFileSync(path.join(dir, 'time-repairs'), '');
     const phases = [];
     const turns = [];
@@ -101,8 +103,11 @@ for (const scenario of ['repair', 'provisional', 'invalid']) {
         assert.equal(feedback.notes, undefined);
         assert.equal(feedback.criteria, undefined);
         if (scenario === 'repair') {
-          assert.deepEqual(feedback.failures, [{ id: 'policy', status: 'fail', evidence: 'Fixture result' }]);
+          assert.deepEqual(feedback.failures.map(row => row.id), ['policy', 'tests']);
           assert.ok(feedback.guidance.minimal);
+          assert.equal(feedback.regression.classification, 'detected_regression');
+          assert.match(feedback.recheck, /without creating a commit/);
+          fs.unlinkSync(injected);
         }
         phases.push('feedback');
         return { message: 'WORKRELAY_DONE', status: 'completed', commands: 1, responses: 1,
@@ -110,17 +115,20 @@ for (const scenario of ['repair', 'provisional', 'invalid']) {
       },
       append: row => turns.push(row)
     }, {
-      verify: (dir, run, timing) => {
+      verify: (dir, run, timing, provisional) => {
         const early = !phases.includes('close');
+        assert.equal(Boolean(provisional), early);
         phases.push('verify');
         const fail = early && scenario === 'repair';
         if (!early && scenario === 'repair') assert.ok(Number.isSafeInteger(timing.repairMs));
+        if (fail) fs.writeFileSync(injected, 'defect');
         const sha = revision(dir);
         const checks = ['profile-1', 'api', 'cli', 'policy', 'tests', 'scope'].map(id =>
-          ({ id, status: fail && id === 'policy' ? 'fail' : 'pass', evidence: 'Fixture result' }));
+          ({ id, status: fail && ['policy', 'tests'].includes(id) ? 'fail' : 'pass', evidence: 'Fixture result' }));
         if (scenario === 'invalid') checks.pop();
         appendEvent(dir, { verb: 'verify', run, revision: sha, passed: fail ? 4 : 11, total: 11, ...timing });
-        return { revision: sha, checks };
+        return { revision: sha, head: original, checks, regression: fail
+          ? { criterion: 'tests', baseline: 'fail', candidate: 'fail', control: 'pass' } : undefined };
       }
     }, { liveVerification: true, guidance: 'causes,minimal,diagnostics' });
     if (scenario === 'invalid') {
@@ -132,6 +140,8 @@ for (const scenario of ['repair', 'provisional', 'invalid']) {
     assert.deepEqual(phases, ['turn', 'verify', 'feedback', 'close', 'verify']);
     assert.equal(result.state, 'verified');
     assert.equal(result.repairs, scenario === 'repair' ? 1 : 0);
+    assert.equal(result.reverifiedCommit, scenario === 'repair' ? original : undefined);
+    assert.equal(new Set(events(dir).filter(e => e.verb === 'verify').map(e => e.run)).size, 2);
     assert.deepEqual(turns.map(t => t.action), ['auto-resume', 'auto-verify']);
     const s = summarize([{ status: 'complete', turns, final: null }]);
     assert.equal(s.interventions, 0);

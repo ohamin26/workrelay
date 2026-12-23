@@ -8,6 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { appendEvent, observe, revision } = require('../operator/desk.cjs');
+const { digest } = require('../protocol.cjs');
+const { tree } = require('../projects/protocol.cjs');
 const timing = require('../repair/timing.cjs');
 
 const now = () => Math.round(performance.now());
@@ -40,16 +42,27 @@ function offlineCheck(dir) {
   return JSON.parse(result).result;
 }
 
-function verify(dir, run, repairTiming = {}) {
-  const { revision, failed, head, injected, passed, total } = observe(dir, offlineCheck);
+function snapshotCheck(dir) {
+  const work = path.join(dir, 'work');
+  const output = execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1) (allow default) (deny network*)',
+    'ruby', path.resolve(__dirname, '../recovery/snapshot.rb'), work, process.execPath],
+  { env: { PATH: process.env.PATH }, encoding: 'utf8' });
+  const { result, input, regression } = JSON.parse(output);
+  assert.equal(digest(tree(work)), input, 'The candidate changed during the snapshot check');
+  return { ...result, regression, snapshot: input };
+}
+
+function verify(dir, run, repairTiming = {}, provisional = false) {
+  const { revision, failed, head, injected, passed, total, regression, snapshot } =
+    observe(dir, provisional ? snapshotCheck : offlineCheck);
   const intake = JSON.parse(fs.readFileSync(path.join(dir, 'records/sample.intake.json'), 'utf8'));
   const source = fs.readFileSync(path.join(dir, 'work/request.txt'));
   if (createHash('sha256').update(source).digest('hex') !== intake.source.sha256) {
     failed['profile-1'] = 'The original task request does not match the intake.';
   }
   appendEvent(dir, { verb: 'verify', run: typeof run === 'string' ? run : null,
-    revision, head, injected, passed, total, failed: Object.keys(failed), action: null, ...repairTiming });
-  return { revision, checks: criterionIds.map(id => ({
+    revision, head, injected, passed, total, failed: Object.keys(failed), action: null, ...repairTiming, snapshot, regression });
+  return { revision, head, regression, checks: criterionIds.map(id => ({
     id, status: Object.hasOwn(failed, id) ? 'fail' : 'pass',
     evidence: failed[id] ?? 'The corresponding benchmark check passed.'
   })) };
@@ -77,7 +90,7 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
   function observation(op, data) {
     if (op === 'revision') return candidate(dir);
     assert.equal(op, 'verify');
-    lastCheck = assess(dir, data?.run, repairTiming ? timing.fields(repairStarted, timing.now()) : {});
+    lastCheck = assess(dir, data?.run, repairTiming ? timing.fields(repairStarted, timing.now()) : {}, data?.provisional);
     repairStarted = repairTiming && lastCheck.checks.some(c => c.status !== 'pass') ? timing.now() : undefined;
     return lastCheck;
   }
@@ -87,7 +100,8 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
     for (;;) {
       const { op, data } = await next();
       if (op === 'feedback') {
-        log({ verb: 'live-feedback', action: data.action, features: Object.keys(data.guidance ?? {}).sort() });
+        log({ verb: 'live-feedback', action: data.action, features: Object.keys(data.guidance ?? {}).sort(),
+          classification: data.regression?.classification, recheck: Boolean(data.recheck) });
         return JSON.stringify(data);
       }
       if (op === 'end') {
@@ -151,7 +165,8 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
         log({ verb: 'supervision', action: 'repair',
           ...(managed?.guidance ? { features: Object.keys(data.guidance ?? {}).sort() } : {}) });
         answer = await model('auto-repair', repair + '\n' + JSON.stringify(managed
-          ? { criteria: data.criteria, failures: data.failures, guidance: data.guidance } : data.failures),
+          ? { criteria: data.criteria, failures: data.failures, guidance: data.guidance,
+              regression: data.regression, recheck: data.recheck } : data.failures),
         Boolean(managed?.liveVerification));
         break;
       case 'verify':
@@ -174,7 +189,8 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
       assert.equal(typeof run, 'string');
       assert.ok(lastCheck?.checks.every(check => check.status === 'pass'));
       assert.equal(candidate(dir), lastCheck.revision, 'Verified candidate has changed');
-      log({ verb: 'verification-bound', run, revision: lastCheck.revision });
+      if (summary.reverifiedCommit) assert.equal(summary.reverifiedCommit, lastCheck.revision);
+      log({ verb: 'verification-bound', run, revision: lastCheck.revision, reverifiedCommit: summary.reverifiedCommit });
       if (managed) {
         const since = clock();
         const result = managed.finish(dir, run);
