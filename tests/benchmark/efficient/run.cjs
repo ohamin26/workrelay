@@ -14,7 +14,7 @@ const { supervise } = require('../supervised/supervise.cjs');
 
 // Only C delegates the administrative commands. The operator's original
 // start/change events still gate both operations and pay their wall time.
-function managedRequest(dir, action, message) {
+function managedRequest(dir, action, message, issue = 89) {
   const flow = relay(dir, { managed: true });
   if (action === 'start') {
     const plan = flow.start(task.initial, task.scope);
@@ -27,7 +27,7 @@ function managedRequest(dir, action, message) {
   if (action === 'change') {
     const text = fs.readFileSync(path.join(dir, 'change.txt'), 'utf8');
     assert.equal(text, [...Object.values(task.revised), task.scope].join('\n') + '\n');
-    const plan = flow.revise(task.revised, task.scope, 89);
+    const plan = flow.revise(task.revised, task.scope, issue);
     assert.equal(Object.values(plan).join('\n') + '\n', text);
     appendEvent(dir, { verb: 'revise' });
     return 'I approve the exact revised requirements in change.txt below. They supersede work/request.txt. ' +
@@ -63,28 +63,33 @@ const managed = {
   }
 };
 
-function optimized(dir, controller, measure) {
-  return supervise(dir, controller, measure, managed);
+function optimized(dir, controller, measure, options = {}) {
+  return supervise(dir, controller, measure, { ...managed, ...options });
 }
 
 // Keep synchronous host work (including end grading) off the other two
 // participants' clocks. All three use the same operator controls and timer.
 function isolatedTrial(base, wave, arm, finished) {
-  const worker = new Worker(__filename, { workerData: { base, wave, arm }, argv: ['--live'] });
+  const guided = process.argv[5] === '--guided';
+  const worker = new Worker(__filename, { workerData: { base, wave, arm, guided }, argv: ['--live'] });
   worker.once('message', finished);
   worker.once('exit', code => assert.equal(code, 0, 'Participant worker exited abnormally'));
   return (action, message) => worker.postMessage({ action, message });
 }
 
 if (!isMainThread && require.main === module) {
-  const { base, wave, arm } = workerData;
+  const { base, wave, arm, guided } = workerData;
+  const options = guided ? { guidance: 'causes,minimal,diagnostics' } : {};
   const command = trial(base, wave, arm, () => {
     parentPort.postMessage('done');
     parentPort.close();
-  }, optimized, managedRequest);
+  }, (dir, controller) => optimized(dir, controller, undefined, options),
+  (dir, action, message) => managedRequest(dir, action, message, guided ? 94 : 89));
+  if (guided) fs.writeFileSync(path.join(base, wave + arm, 'time-repairs'), '', { flag: 'wx' });
   parentPort.on('message', ({ action, message }) => command(action, message));
 } else if (require.main === module) {
-  assert.ok(process.argv[2] === '--live' && process.argv.length === 5, 'Use --live OUTPUT_DIRECTORY WAVE');
+  assert.ok(process.argv[2] === '--live' && (process.argv.length === 5 ||
+    (process.argv.length === 6 && process.argv[5] === '--guided')), 'Use --live OUTPUT_DIRECTORY WAVE [--guided]');
   main(path.resolve(process.argv[3]), Number(process.argv[4]), { createTrial: isolatedTrial });
 }
 

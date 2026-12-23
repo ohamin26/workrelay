@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "test": "npm run test:docs && npm run test:workrelay && npm run test:workrelay-package && npm run test:benchmark",
-    "test:benchmark": "node --test tests/benchmark/test.cjs tests/benchmark/projects/*.test.cjs tests/benchmark/long/*.test.cjs tests/benchmark/operator/*.test.cjs tests/benchmark/supervised/*.test.cjs tests/benchmark/efficient/*.test.cjs",
+    "test:benchmark": "node --test tests/benchmark/test.cjs tests/benchmark/projects/*.test.cjs tests/benchmark/long/*.test.cjs tests/benchmark/operator/*.test.cjs tests/benchmark/supervised/*.test.cjs tests/benchmark/efficient/*.test.cjs tests/benchmark/repair/*.test.cjs",
     "test:workrelay": "bash tests/workrelay/run.sh",
     "test:runner-compat": "ruby tests/workrelay/compat/test-runner-evidence.rb",
     "test:docs": "node --test tests/test-docs.cjs",

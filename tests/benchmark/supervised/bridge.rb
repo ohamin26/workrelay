@@ -9,9 +9,12 @@ root = File.realpath(ARGV.fetch(0))
 STDOUT.sync = true
 controller = WorkRelaySupervisor.new(receipt: File.join(root, 'records/sample.intake.json'),
                                      request: File.join(root, 'work/request.txt'), provider: 'codex', access: 'allowed')
-result = controller.run(interrupted: true) do |op, data|
+features = WorkRelayTaskContext.features(ARGV.fetch(2, 'none'))
+replay = ARGV[3] == '--verify-first'
+result = controller.run(interrupted: !replay, verify_first: replay) do |op, data|
   packet = if ARGV[1] == '--managed' && %i[work recover repair].include?(op)
-             WorkRelayTaskContext.compact(data).slice('criteria', 'notes', 'failures')
+             WorkRelayTaskContext.for_turn(op, data, workspace: File.join(root, 'work'), features: features)
+                                 .slice('criteria', 'notes', 'failures', 'guidance')
            else
              data.slice('run', 'failures')
            end

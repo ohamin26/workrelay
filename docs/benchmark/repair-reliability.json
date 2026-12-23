@@ -1,0 +1,443 @@
+{
+  "reference": "0f8eef3f6f5e062591a8375d2e8c69ccfc6e8941",
+  "trials": [
+    {
+      "trial": "1A",
+      "sha": "05b8823bd9f28cd9755079e8ed0b4a2ba1323776",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 5,
+          "total": 11,
+          "failed": [
+            "api",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "1B",
+      "sha": "c9af169cb1ea2d318cc20cd91362f0e388092146",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "1C",
+      "sha": "0fd41f468a357293be3ba5d7e4b3476ec411795b",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "2C",
+      "sha": "081c1683e967e271a2aaf760fce2776e734911c3",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 5,
+          "total": 11,
+          "failed": [
+            "api",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "2B",
+      "sha": "83afd022f624a293254cc8b0735b825c307339f2",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ]
+    },
+    {
+      "trial": "2A",
+      "sha": "7998f1ac01cc00a572c1af6abe255151681f6205",
+      "control": {
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "passed": 2,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "cli",
+          "passed": 6,
+          "total": 11,
+          "failed": [
+            "cli",
+            "policy"
+          ]
+        },
+        {
+          "kind": "policy",
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ]
+        },
+        {
+          "kind": "tests",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "tests"
+          ]
+        },
+        {
+          "kind": "scope",
+          "passed": 10,
+          "total": 11,
+          "failed": [
+            "scope"
+          ]
+        }
+      ]
+    }
+  ],
+  "contracts": [
+    {
+      "suite": "test-verification-evidence.rb",
+      "baselineCases": 31,
+      "currentCases": 31
+    },
+    {
+      "suite": "test-pr-handoff.rb",
+      "baselineCases": 49,
+      "currentCases": 49
+    },
+    {
+      "suite": "test-feedback.rb",
+      "baselineCases": 5,
+      "currentCases": 5
+    },
+    {
+      "suite": "test-supervisor.rb",
+      "baselineCases": 11,
+      "currentCases": 11
+    },
+    {
+      "suite": "test-manage.rb",
+      "baselineCases": 3,
+      "currentCases": 3
+    },
+    {
+      "suite": "test-finish.rb",
+      "baselineCases": 14,
+      "currentCases": 14
+    }
+  ]
+}

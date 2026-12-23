@@ -1,9 +1,31 @@
 # frozen_string_literal: true
 
+require_relative 'repair_guidance'
+
 # Presentation only. Keep the full request, active plan and private observations
 # intact. A failure can point to the criterion already in the same prompt.
 module WorkRelayTaskContext
+  GUIDANCE = WorkRelayRepairGuidance::FEATURES
   module_function
+
+  def features(selection)
+    return [] if selection == 'none'
+
+    names = selection.split(',', -1)
+    unless !names.empty? && names.uniq == names && (names - GUIDANCE).empty?
+      raise ArgumentError, 'Unknown or repeated repair guidance.'
+    end
+
+    names
+  end
+
+  def for_turn(operation, data, workspace:, features: GUIDANCE)
+    packet = compact(data)
+    return packet unless operation == :repair && !features.empty?
+
+    hints = WorkRelayRepairGuidance.build(data, workspace: workspace, features: features)
+    hints.empty? ? packet : packet.merge('guidance' => hints)
+  end
 
   def compact(data)
     return data if data.fetch('failures').empty?

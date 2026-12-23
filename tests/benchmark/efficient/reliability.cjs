@@ -11,6 +11,7 @@ const { source } = require('../projects/protocol.cjs');
 
 const root = path.resolve(__dirname, '../../..');
 const reference = '4cdf7ee192b798ea584bfd2dee65cdc28edde647';
+const contractSuites = ['test-verification-evidence.rb', 'test-pr-handoff.rb', 'test-feedback.rb', 'test-supervisor.rb'];
 const networkDenied = '(version 1) (allow default) (deny network*)';
 const mutations = {
   api: ['index.js', sourceTree => sourceTree['index.js']],
@@ -64,8 +65,7 @@ function grade(version, work, extra) {
   return JSON.parse(isolated(process.execPath, ['-e', code, version, work, extra ? 'extra' : ''], work));
 }
 
-function compareContracts(baseline, current) {
-  const suites = ['test-verification-evidence.rb', 'test-pr-handoff.rb', 'test-feedback.rb', 'test-supervisor.rb'];
+function compareContracts(baseline, current, suites) {
   return suites.map(suite => {
     const run = dir => isolated('ruby', [path.join(dir, 'tests/workrelay', suite)], dir, { PATH: process.env.PATH })
       .split('\n').filter(line => line.startsWith('PASS: ')).sort();
@@ -77,10 +77,10 @@ function compareContracts(baseline, current) {
   });
 }
 
-function compareBundles(bundles, baseline) {
+function compareBundles(bundles, baseline, { baselineRef, observations, suites }) {
   assert.equal(process.platform, 'darwin');
   const sourceTree = source('semver');
-  const rows = validate(fs.readFileSync(path.join(root, 'docs/benchmark/supervised.jsonl'), 'utf8')
+  const rows = validate(fs.readFileSync(observations, 'utf8')
     .trim().split('\n').map(JSON.parse));
   const trials = [];
   for (const { wave, arm, status, final } of rows) {
@@ -121,17 +121,22 @@ function compareBundles(bundles, baseline) {
       fs.rmSync(work, { recursive: true, force: true });
     }
   }
-  return { reference, trials, contracts: compareContracts(baseline, root) };
+  return { reference: baselineRef, trials, contracts: compareContracts(baseline, root, suites) };
 }
 
-function run(bundles) {
+function run(bundles, {
+  baselineRef = reference,
+  observations = path.join(root, 'docs/benchmark/supervised.jsonl'),
+  extraSuites = []
+} = {}) {
+  assert.match(baselineRef, /^[a-f0-9]{40}$/);
   const baseline = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-baseline-'));
   try {
-    const archive = execFileSync('git', ['archive', '--format=tar', reference, 'skills', 'tests'], {
+    const archive = execFileSync('git', ['archive', '--format=tar', baselineRef, 'skills', 'tests'], {
       cwd: root, maxBuffer: 32 * 1024 * 1024
     });
     execFileSync('tar', ['-xf', '-', '-C', baseline], { input: archive });
-    return compareBundles(bundles, baseline);
+    return compareBundles(bundles, baseline, { baselineRef, observations, suites: [...contractSuites, ...extraSuites] });
   } finally {
     fs.rmSync(baseline, { recursive: true, force: true });
   }
@@ -143,4 +148,4 @@ if (require.main === module) {
   console.log(JSON.stringify(run(fs.realpathSync(args[0])), null, 2));
 }
 
-module.exports = { compareGrades };
+module.exports = { compareGrades, run };

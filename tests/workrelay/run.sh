@@ -12,6 +12,7 @@ for suite in \
   test-supervised-agent.rb \
   test-supervised-process.rb \
   test-supervisor.rb \
+  test-repair-guidance.rb \
   test-supervise-cli.rb \
   test-manage.rb \
   test-finish.rb \

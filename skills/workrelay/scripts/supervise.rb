@@ -10,8 +10,9 @@ require_relative 'lib/task_context'
 class WorkRelayLocalHost
   Invalid = WorkRelayVerify::InvalidInput
 
-  def initialize(intake, provider, validator, timeout)
+  def initialize(intake, provider, validator, timeout, guidance: WorkRelayTaskContext::GUIDANCE)
     @workspace = intake.workspace.fetch('path')
+    @guidance = guidance
     @process = WorkRelayProcess.new(@workspace, timeout: timeout)
     @argv = WorkRelayAgent.argv(provider)
     @provider = provider
@@ -39,7 +40,7 @@ class WorkRelayLocalHost
         No changes outside the requested scope. Do not publish, push, commit, merge, or delegate.
         An independent validator runs after your turn. Finish with just WORKRELAY_DONE if ready for it,
         or WORKRELAY_NEEDS_INPUT if a decision or new permission is required.
-        #{JSON.generate(WorkRelayTaskContext.compact(data))}
+        #{JSON.generate(WorkRelayTaskContext.for_turn(operation, data, workspace: @workspace, features: @guidance))}
       PROMPT
       status, stdout = @process.call(@argv, prompt)
       WorkRelayAgent.outcome(@provider, status, stdout)
@@ -122,6 +123,7 @@ module WorkRelaySupervise
     Usage: ruby supervise.rb run --intake RECEIPT --request ORIGINAL --provider codex|claude
            --validator ABSOLUTE_EXECUTABLE --access allowed|denied|needs_input
            [--verify-first] [--background] [--timeout SECONDS]
+           [--repair-guidance causes,minimal,diagnostics|none]
            ruby supervise.rb status --intake RECEIPT
 
     Explicitly delegate a checkpointed native task. A trusted 0700 validator
@@ -137,7 +139,7 @@ module WorkRelaySupervise
       if %w[--background --verify-first].include?(key)
         options[key] = true
       else
-        raise Invalid unless %w[--intake --provider --request --validator --access --timeout].include?(key)
+        raise Invalid unless %w[--intake --provider --request --validator --access --timeout --repair-guidance].include?(key)
         value = args.shift
         raise Invalid unless value && !value.empty? && !value.start_with?('--')
         options[key] = value
@@ -165,7 +167,8 @@ module WorkRelaySupervise
     provider = options.fetch('--provider')
     supervisor = WorkRelaySupervisor.new(receipt: receipt, request: options.fetch('--request'),
                                          access: options.fetch('--access'), provider: provider)
-    host = WorkRelayLocalHost.new(supervisor.intake, provider, options.fetch('--validator'), timeout)
+    guidance = WorkRelayTaskContext.features(options.fetch('--repair-guidance', WorkRelayTaskContext::GUIDANCE.join(',')))
+    host = WorkRelayLocalHost.new(supervisor.intake, provider, options.fetch('--validator'), timeout, guidance: guidance)
     job = lambda do |started = nil|
       %w[INT TERM].each { |name| Signal.trap(name) { host.cancel! } }
       result = supervisor.run(verify_first: options['--verify-first'], on_start: started, &host.method(:call))
