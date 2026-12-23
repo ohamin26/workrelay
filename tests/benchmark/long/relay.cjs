@@ -92,7 +92,7 @@ function relay(dir, { managed = false } = {}) {
   }
 
   function revise(requirements, scope, issue = 77) {
-    assert.ok(managed ? issue === 89 : [77, 79].includes(issue));
+    assert.ok(managed ? [89, 94].includes(issue) : [77, 79].includes(issue));
     const previous = verify('current');
     const change = write('change-' + previous.planVersion, {
       previousPlanSha256: previous.planSha256,
@@ -103,7 +103,7 @@ function relay(dir, { managed = false } = {}) {
     const proposal = verify('propose', '--change', change);
     if (managed) {
       const result = call('manage', 'change', '--intake', intake, '--request', 'request.txt',
-        '--change', change, '--approve-change', proposal.proposalSha256, '--approval-ref', 'issue-89-operator-change',
+        '--change', change, '--approve-change', proposal.proposalSha256, '--approval-ref', 'issue-' + issue + '-operator-change',
         '--notes', checkpointNotes('The operator approved the requirements in change.txt.'));
       assert.equal(result.status, 'changed');
       return outcomes(result.plan);

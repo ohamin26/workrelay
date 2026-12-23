@@ -17,6 +17,7 @@ class SuperviseCliTest < PullRequestHandoffTest
     payload = JSON.parse(prompt.lines.last)
     abort 'invalid original request' unless payload.fetch('request') == "Document to review.\n"
     abort 'missing checkpoint' unless payload.dig('notes', 'decisions') == ['Preserve partial work']
+    abort 'guidance leaked into initial work or recovery' if stage != 'repair' && payload.key?('guidance')
     File.open(ENV.fetch('SUPERVISE_FIXTURE_TRACE'), 'a') { |io| io.puts("#{provider}:#{stage}") }
     case stage
     when 'work'
@@ -25,6 +26,8 @@ class SuperviseCliTest < PullRequestHandoffTest
     when 'recover'
       abort 'lost partial work' unless File.read('report.md') == 'partial'
     when 'repair'
+      abort 'missing minimal repair guidance' unless payload.dig('guidance', 'minimal').is_a?(String)
+      abort 'missing diagnostic summary' unless payload.dig('guidance', 'diagnostics').is_a?(Hash)
       abort 'wrong failed criteria' unless payload.fetch('failures').map { |row| row.fetch('id') } == ['report']
       failure = payload.fetch('failures').first
       criterion = payload.fetch('criteria').find { |check| check.fetch('id') == 'report' }
@@ -134,6 +137,10 @@ class SuperviseCliTest < PullRequestHandoffTest
     @env['SUPERVISE_FIXTURE_PROVIDER'] = provider
     assert(supervisor_status['state'] == 'idle', 'Fresh task is not idle.')
     args = supervise_args(provider)
+    %w[unknown minimal,minimal diagnostics, none,causes].each do |invalid|
+      _, _, status = cli(*args, '--repair-guidance', invalid)
+      assert(status.exitstatus == 64 && !File.exist?(@trace), 'Invalid feature selection launched an agent.')
+    end
     args << '--background' if background
     stdout, stderr, status = cli(*args)
     assert(status.success? && stderr.empty?, "Supervision failed or produced an unsolicited notice: #{stderr}")

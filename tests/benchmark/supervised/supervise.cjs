@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 const { appendEvent, observe, revision } = require('../operator/desk.cjs');
+const timing = require('../repair/timing.cjs');
 
 const now = () => Math.round(performance.now());
 const done = 'WORKRELAY_DONE';
@@ -39,7 +40,7 @@ function offlineCheck(dir) {
   return JSON.parse(result).result;
 }
 
-function verify(dir, run) {
+function verify(dir, run, repairTiming = {}) {
   const { revision, failed, head, injected, passed, total } = observe(dir, offlineCheck);
   const intake = JSON.parse(fs.readFileSync(path.join(dir, 'records/sample.intake.json'), 'utf8'));
   const source = fs.readFileSync(path.join(dir, 'work/request.txt'));
@@ -47,7 +48,7 @@ function verify(dir, run) {
     failed['profile-1'] = 'The original task request does not match the intake.';
   }
   appendEvent(dir, { verb: 'verify', run: typeof run === 'string' ? run : null,
-    revision, head, injected, passed, total, failed: Object.keys(failed), action: null });
+    revision, head, injected, passed, total, failed: Object.keys(failed), action: null, ...repairTiming });
   return { revision, checks: criterionIds.map(id => ({
     id, status: Object.hasOwn(failed, id) ? 'fail' : 'pass',
     evidence: failed[id] ?? 'The corresponding benchmark check passed.'
@@ -60,6 +61,8 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}, manage
   const assess = measure.verify ?? verify;
   const candidate = measure.revision ?? revision;
   const log = measure.log ?? (event => appendEvent(dir, event));
+  const repairTiming = timing.enabled(dir);
+  let repairStarted;
   let measured = 0;
   let lastCheck;
   let summary;
@@ -94,12 +97,14 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}, manage
         answer = await model('auto-resume', managed ? managed.resume(data) : resume, true);
         break;
       case 'repair':
-        log({ verb: 'supervision', action: 'repair' });
+        log({ verb: 'supervision', action: 'repair',
+          ...(managed?.guidance ? { features: Object.keys(data.guidance ?? {}).sort() } : {}) });
         answer = await model('auto-repair', repair + '\n' + JSON.stringify(managed
-          ? { criteria: data.criteria, failures: data.failures } : data.failures), false);
+          ? { criteria: data.criteria, failures: data.failures, guidance: data.guidance } : data.failures), false);
         break;
       case 'verify':
-        lastCheck = assess(dir, data?.run);
+        lastCheck = assess(dir, data?.run, repairTiming ? timing.fields(repairStarted, timing.now()) : {});
+        repairStarted = undefined;
         answer = lastCheck;
         break;
       case 'revision':
@@ -112,6 +117,9 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}, manage
         throw new Error('Unexpected supervisor operation');
       }
       if (op === 'end') break;
+      if (repairTiming && op === 'verify' && answer.checks.some(check => check.status !== 'pass')) {
+        repairStarted = timing.now();
+      }
       bridge.reply(answer);
     }
     const code = await bridge.finish();
@@ -142,12 +150,14 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}, manage
 
 async function supervise(dir, controller, measure = {}, managed) {
   const started = now();
-  if (managed) managed.checkpoint(dir);
+  if (managed && !managed.verifyFirst) managed.checkpoint(dir);
   fs.writeFileSync(path.join(dir, 'supervised'), '', { flag: 'wx', mode: 0o600 });
   const stderr = fs.openSync(path.join(dir, 'supervision.stderr'), 'wx', 0o600);
   let child;
   try {
-    child = spawn('ruby', [path.join(__dirname, 'bridge.rb'), dir, ...(managed ? ['--managed'] : [])],
+    const options = managed ? ['--managed', managed.guidance ?? 'none'] : [];
+    if (managed?.verifyFirst) options.push('--verify-first');
+    child = spawn('ruby', [path.join(__dirname, 'bridge.rb'), dir, ...options],
       { stdio: ['pipe', 'pipe', stderr] });
   } finally {
     fs.closeSync(stderr);

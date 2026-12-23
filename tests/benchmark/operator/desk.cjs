@@ -11,6 +11,7 @@ const { tree } = require('../projects/protocol.cjs');
 const task = require('../long/task.cjs');
 const { relay } = require('../long/relay.cjs');
 const { pr } = require('./pr.cjs');
+const timing = require('../repair/timing.cjs');
 
 const log = dir => path.join(dir, 'events.jsonl');
 const events = dir => fs.existsSync(log(dir)) ?
@@ -55,6 +56,8 @@ function observe(dir, check = require('./check.cjs').check) {
 }
 
 function invoke(dir, arm, verb, ...args) {
+  const repairTiming = verb === 'verify' && arm !== 'C' && timing.enabled(dir);
+  const invokedAt = repairTiming ? timing.now() : undefined;
   const work = path.join(dir, 'work');
   const prior = events(dir);
   const active = fs.existsSync(path.join(dir, 'change.txt'));
@@ -64,7 +67,14 @@ function invoke(dir, arm, verb, ...args) {
   let answer;
   if (verb === 'verify') {
     assert.ok(!supervised, 'The supervisor runs acceptance checks after your turn.');
+    // A rejected request (e.g. an uncommitted repair) has no verification
+    // event. Preserve its pending start for the next accepted request.
     const { passed, total, failed, head, revision, run, injected, dirty } = observe(dir);
+    if (repairTiming) {
+      const previous = prior.findLast(entry => entry.verb === 'verify');
+      const from = timing.takeDeskStart(dir, previous?.passed < previous?.total ? previous.run : undefined);
+      Object.assign(event, timing.fields(from, invokedAt));
+    }
     const feedback = flow?.record(run, revision, failed);
     Object.assign(event, { run, head, revision, injected, passed, total, failed: Object.keys(failed),
       action: feedback?.action ?? null });
@@ -86,6 +96,7 @@ function invoke(dir, arm, verb, ...args) {
     else throw new Error('Unknown or out-of-phase operation');
   }
   appendEvent(dir, event);
+  if (repairTiming && answer.passed < answer.total) timing.markDeskStart(dir, event.run);
   return answer;
 }
 
