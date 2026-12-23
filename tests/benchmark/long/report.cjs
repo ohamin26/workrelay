@@ -46,9 +46,8 @@ function validate(rows) {
   for (const [i, row] of rows.entries()) {
     if (!exactKeys(row, trialFields) || row.arm !== schedule[i] || row.wave !== (i < 3 ? 1 : 2) ||
         !hex(row.input, 64) || row.input !== rows[0].input) throw new Error(`Mismatched trial ${i + 1}`);
-    const validReason = row.reason === null ||
-      (typeof row.reason === 'string' && row.reason.length <= 64 &&
-        /^[a-z0-9]+(?:-[a-z0-9]+)*(?![\s\S])/.test(row.reason));
+    const validReason = row.reason === null || (typeof row.reason === 'string' && row.reason.length <= 64 &&
+      row.reason.split('-').every(part => part.length > 0 && !/[^a-z0-9]/.test(part)));
     if (!['complete', 'stopped', 'error'].includes(row.status) || !validReason || !whole(row.ms) ||
         ![row.interrupted, row.recovered, row.checkpoint].every(boolean) ||
         !Array.isArray(row.turns) || !row.turns.every(validTurn) ||
