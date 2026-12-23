@@ -32,6 +32,22 @@ module WorkRelayNotice
     File.join(intake.records, "#{intake.task}.supervisor-status.json")
   end
 
+  # Keep the status stable across either a supervisor run or a separate
+  # handoff. The short task lock remains available to the underlying helpers.
+  def with_supervisor_lock(intake)
+    Verify.owned_directory!(intake.records)
+    path = File.join(intake.records, "#{intake.task}.supervisor.lock")
+    flags = File::RDWR | File::CREAT | File::NONBLOCK | File::NOFOLLOW
+    File.open(path, flags, 0o600) do |lock|
+      stat = lock.stat
+      unless Verify.private_file?(stat) && stat.nlink == 1 &&
+             lock.flock(File::LOCK_EX | File::LOCK_NB) && File.identical?(lock, path)
+        raise Verify::RecordError, 'Supervisor busy or unsafe lock.'
+      end
+      yield
+    end
+  end
+
   def record(intake, state:, reason:, provider:, restarts:, repairs:, run:)
     unless STATES.include?(state) && PROVIDERS.include?(provider) &&
            [restarts, repairs].all? { |count| count.is_a?(Integer) && count >= 0 }

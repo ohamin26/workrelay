@@ -44,3 +44,32 @@ ID는 실제 계획과 일치해야 한다. 실행 명령이 고정된 기준은
 진행 상태와 검증 완료는 접수 파일 옆 `TASK.supervisor-status.json`에서 조회한다. `needs_input`일 때만 표준 오류로 `workrelay_decision_required` 알림을 보낸다. 알림에는 사유와 다음 행동이 들어가며 같은 알림은 반복하지 않는다. 비공개 기록을 확인하고 판단이 끝나면 권한 범위에서 명시적으로 다시 시작한다. 알림만으로 범위 확대가 승인되지는 않는다.
 
 CLI에는 선택한 도구의 로컬 정책이 적용된다. Codex는 네트워크를 끈 작업 공간 쓰기 모드를 사용한다. Claude는 셸 도구 없이 제한된 도구만 사용하므로 셸 명령이 필요한 작업은 별도 승인된 흐름이 필요할 수 있다. 감독은 커밋·푸시·PR 게시·머지를 수행하지 않는다. 검증한 커밋과 목적지를 확인한 뒤 별도의 [인계](../SKILL.ko.md)와 머지 절차를 따른다.
+
+## Codex와 Claude Code를 위한 호스트 명령
+
+권한을 받은 호스트는 모델을 호출하지 않고 다음 명령을 실행할 수 있다. 검토한 파일 요청과 native 프로필을 사용한다. `verify.rb plan`과 동일한 추가 기준 배열을 전달한다. PR이 필요 없으면 목적지 옵션 두 개를 함께 생략한다. `prepare`가 반환한 접수 경로를 `INTAKE`로 사용한다. `recover`가 반환하는 메모와 현재 계획을 포함해 출력을 비공개로 유지한다. `NOTES`에는 [체크포인트 형식](execution.ko.md#task-checkpoints)을 사용한다.
+
+```sh
+ruby "$SKILL_DIR/scripts/manage.rb" prepare --profile "$PROFILE" --task "$TASK" --file "$ORIGINAL" \
+  --target "$TARGET" --base "$BASE" --criteria "$CRITERIA" --record
+ruby "$SKILL_DIR/scripts/manage.rb" save --intake "$INTAKE" --request "$ORIGINAL" --notes "$NOTES"
+ruby "$SKILL_DIR/scripts/manage.rb" recover --intake "$INTAKE" --request "$ORIGINAL"
+```
+
+요구사항 변경은 먼저 `verify.rb propose`로 미리 본다. 승인받은 제안의 정확한 해시, 승인 근거와 갱신한 메모를 전달한다. 미리보기만으로 변경을 승인할 수 없다. 기록이 일치하지 않으면 멈추고 재시도 전에 현재 계획을 확인한다.
+
+```sh
+ruby "$SKILL_DIR/scripts/manage.rb" change --intake "$INTAKE" --request "$ORIGINAL" \
+  --change "$PROPOSAL" --approve-change "$APPROVED_DIGEST" --approval-ref "$APPROVAL_REF" --notes "$NOTES"
+```
+
+위 절차에 따라 감독을 실행한다. 수정 요청에 현재 기준과 실패 근거를 모두 전달한다. 같은 ID의 기준과 완전히 일치하는 필드만 한 번 표시한다. 저장된 근거, 수정 여부 판단, 전체 재검증은 유지한다.
+
+감독 종료 후 검증을 통과한 실행 ID와 동일한 도구(`codex` 또는 `claude`)를 지정한다. 별도 인계 명령은 검증 근거, 작업 트리가 깨끗한 커밋, 원격 브랜치와 목적지를 다시 확인한다.
+
+```sh
+ruby "$SKILL_DIR/scripts/finish.rb" --intake "$INTAKE" --provider "$PROVIDER" --run "$RUN" \
+  --checkout "$CHECKOUT" --branch "$BRANCH"
+```
+
+기본 동작은 일치하는 PR 조회다. 게시 권한을 명시적으로 받았고 제목과 본문을 검토했을 때만 `--publish --title "$TITLE" --body-file "$BODY"`를 추가한다. 본문은 기록 디렉터리 밖의 비공개 파일에 둔다. 이 명령은 푸시와 머지를 수행하지 않는다.

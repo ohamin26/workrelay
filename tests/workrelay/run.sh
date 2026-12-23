@@ -13,6 +13,8 @@ for suite in \
   test-supervised-process.rb \
   test-supervisor.rb \
   test-supervise-cli.rb \
+  test-manage.rb \
+  test-finish.rb \
   test-execution-routing.rb \
   test-workflow-status.rb \
   test-verified-merge.rb

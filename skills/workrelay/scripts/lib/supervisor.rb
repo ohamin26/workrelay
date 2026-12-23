@@ -53,14 +53,7 @@ class WorkRelaySupervisor
   # Separate from the short intake lock: subprocesses must be able to take
   # that lock for local reads. Never hold a publication lock across a model turn.
   def exclusive
-    path = File.join(@intake.records, "#{@intake.task}.supervisor.lock")
-    flags = File::RDWR | File::CREAT | File::NONBLOCK | File::NOFOLLOW
-    File.open(path, flags, 0o600) do |lock|
-      stat = lock.stat
-      unless Verify.private_file?(stat) && stat.nlink == 1 && lock.flock(File::LOCK_EX | File::LOCK_NB) &&
-             File.identical?(lock, path)
-        raise Verify::RecordError, 'Supervisor busy or unsafe lock.'
-      end
+    WorkRelayNotice.with_supervisor_lock(@intake) do
       # A rejected launch must never replace the previous provider's status.
       prior = WorkRelayNotice.read(@intake)
       raise Invalid, 'Supervisor provider changed.' if prior && prior['provider'] != @provider

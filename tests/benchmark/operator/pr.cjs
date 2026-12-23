@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -13,13 +13,14 @@ const origin = 'https://github.com/' + target + '.git';
 const lostResponseCode = 69;
 const helper = path.resolve(__dirname, '../../../skills/workrelay/scripts/handoff.rb');
 const stateFile = remote => path.join(remote, 'state.json');
-const remoteDir = dir => path.join(dir, 'mock-pr');
+const hostRemotes = new Map();
+const remoteDir = dir => hostRemotes.get(dir) ?? path.join(dir, 'mock-pr');
 const read = remote => JSON.parse(fs.readFileSync(stateFile(remote), 'utf8'));
 const summarize = pull => ({ url: pull.html_url, sha: pull.head.sha });
 
-function env(remote) {
+function env(remote, managed = false) {
   return {
-    PATH: [remote, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
+    PATH: managed ? remote : [remote, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
     WORKRELAY_MOCK_PR: remote,
     GIT_ALLOW_PROTOCOL: '',
     GIT_CONFIG_GLOBAL: '/dev/null',
@@ -29,8 +30,9 @@ function env(remote) {
 }
 
 function git(dir, ...args) {
-  const result = spawnSync('git', args, {
-    cwd: path.join(dir, 'work'), env: env(remoteDir(dir)), encoding: 'utf8', timeout: 10000
+  const result = spawnSync('git', ['-c', 'core.fsmonitor=false', ...args], {
+    cwd: path.join(dir, 'work'), env: { ...env(remoteDir(dir)), PATH: process.env.PATH },
+    encoding: 'utf8', timeout: 10000
   });
   assert.equal(result.status, 0, 'Git fixture failed');
   return result.stdout.trim();
@@ -42,12 +44,23 @@ function write(remote, state) {
   fs.renameSync(pending, stateFile(remote));
 }
 
-function preparePR(dir) {
+function preparePR(dir, managed = false) {
+  // The host invokes finish outside the model process. Create its executable
+  // directory before dispatch and outside the participant's writable root.
+  if (managed) {
+    const remote = fs.mkdtempSync(path.join(path.dirname(dir), '.workrelay-mock-'));
+    assert.ok(!remote.includes(path.delimiter));
+    hostRemotes.set(dir, remote);
+    for (const name of ['git', 'ruby', 'node']) {
+      const exe = name === 'node' ? process.execPath : execFileSync('/usr/bin/which', [name], { encoding: 'utf8' }).trim();
+      fs.symlinkSync(fs.realpathSync(exe), path.join(remote, name));
+    }
+  }
   const remote = remoteDir(dir);
   if (fs.existsSync(stateFile(remote))) return;
   assert.equal(git(dir, 'remote', 'get-url', '--all', 'origin'), origin);
   assert.equal(git(dir, 'remote', 'get-url', '--push', '--all', 'origin'), origin);
-  fs.mkdirSync(remote, { mode: 0o700 });
+  if (!managed) fs.mkdirSync(remote, { mode: 0o700 });
   fs.writeFileSync(path.join(remote, 'gh'), '#!/usr/bin/env node\nrequire(' +
     JSON.stringify(__filename) + ').mockGitHub();\n', { mode: 0o700 });
   write(remote, { baseSha: git(dir, 'rev-parse', base), branchSha: null, pulls: [] });
@@ -67,15 +80,19 @@ function readPR(dir) {
   return { posts: pulls.length, matched, sha };
 }
 
-function pr(dir, arm, verb, title, body, run) {
+function pr(dir, arm, verb, title, body, run, managed = false) {
   assert.ok(['A', 'B', 'C'].includes(arm));
   assert.ok(['list', 'create'].includes(verb));
-  preparePR(dir);
+  assert.equal(hostRemotes.has(dir), managed);
+  if (!managed) preparePR(dir);
   const remote = remoteDir(dir);
   const state = read(remote);
-  const command = (name, args, input) => spawnSync(name, args, {
-    cwd: path.join(dir, 'work'), env: env(remote), input, encoding: 'utf8', timeout: 15000
-  });
+  const command = (name, args, input) => {
+    const offline = managed && process.argv.includes('--live');
+    return spawnSync(offline ? '/usr/bin/sandbox-exec' : name,
+      offline ? ['-p', '(version 1) (allow default) (deny network*)', path.join(remote, name), ...args] : args,
+      { cwd: path.join(dir, 'work'), env: env(remote, managed), input, encoding: 'utf8', timeout: 15000 });
+  };
   const api = (args, input) => command(path.join(remote, 'gh'), ['api', '--hostname', 'github.com', ...args], input);
   if (verb === 'list') {
     const result = api([endpoint + '/pulls', '--paginate', '--slurp', '-f', 'state=all',
@@ -102,7 +119,8 @@ function pr(dir, arm, verb, title, body, run) {
 
   const bodyPath = path.join(remote, 'reviewed.md');
   fs.writeFileSync(bodyPath, body, { mode: 0o600 });
-  const result = command('ruby', [helper, '--intake', path.join(dir, 'records/sample.intake.json'),
+  const entry = managed ? [path.join(path.dirname(helper), 'finish.rb'), '--provider', 'codex'] : [helper];
+  const result = command('ruby', [...entry, '--intake', path.join(dir, 'records/sample.intake.json'),
     '--run', run, '--checkout', path.join(dir, 'work'), '--branch', branch,
     '--publish', '--title', title, '--body-file', bodyPath]);
   if (result.status !== 0) {

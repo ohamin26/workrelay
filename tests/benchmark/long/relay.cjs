@@ -11,7 +11,7 @@ const behaviorIds = ['api', 'cli', 'policy', 'tests'];
 const criterionIds = [...behaviorIds, 'scope'];
 const method = 'Run the independent check for this outcome on the candidate Git commit.';
 
-function relay(dir) {
+function relay(dir, { managed = false } = {}) {
   assert.ok(path.isAbsolute(dir));
   const work = path.join(dir, 'work');
   const records = path.join(dir, 'records');
@@ -77,15 +77,22 @@ function relay(dir) {
         outcome: 'The original work request remains available unchanged.'
       }]
     });
-    call('intake', '--profile', profile, '--task', task, '--file', 'request.txt', '--record',
-      '--target', 'example/semver', '--base', 'main');
+    const args = ['--profile', profile, '--task', task, '--file', 'request.txt', '--record',
+      '--target', 'example/semver', '--base', 'main'];
+    if (managed) {
+      const result = call('manage', 'prepare', ...args, '--criteria', write('criteria', checks));
+      assert.equal(result.status, 'prepared');
+      assert.equal(result.intake, intake);
+      return outcomes(result.plan);
+    }
+    call('intake', ...args);
     const plan = verify('plan', '--criteria', write('criteria', checks));
     assert.equal(call('route', '--intake', intake).status, 'ready');
     return outcomes(plan);
   }
 
   function revise(requirements, scope, issue = 77) {
-    assert.ok([77, 79].includes(issue));
+    assert.ok(managed ? issue === 89 : [77, 79].includes(issue));
     const previous = verify('current');
     const change = write('change-' + previous.planVersion, {
       previousPlanSha256: previous.planSha256,
@@ -94,6 +101,13 @@ function relay(dir) {
       criteria: criteria(requirements, scope)
     });
     const proposal = verify('propose', '--change', change);
+    if (managed) {
+      const result = call('manage', 'change', '--intake', intake, '--request', 'request.txt',
+        '--change', change, '--approve-change', proposal.proposalSha256, '--approval-ref', 'issue-89-operator-change',
+        '--notes', checkpointNotes('The operator approved the requirements in change.txt.'));
+      assert.equal(result.status, 'changed');
+      return outcomes(result.plan);
+    }
     // The benchmark script plays the same requestor in all three conditions.
     // This reference is specific to the fixture's explicit approval event.
     const plan = verify('revise', '--change', change, '--approve-change', proposal.proposalSha256,
@@ -108,16 +122,23 @@ function relay(dir) {
       .map(read).sort((a, b) => b.priorRunCount - a.priorRunCount)[0];
   }
 
-  function save(note) {
+  function checkpointNotes(note) {
     const last = lastObservation();
     assert.ok(typeof note === 'string' && note.trim().length > 0 && [...note].length <= 450);
-    const notes = write('notes-' + fs.readdirSync(dir).length, {
+    return write('notes-' + fs.readdirSync(dir).length, {
       task, decisions: [note], failures: [], remaining: [], additionalRequirements: [],
       lastRun: last?.run ?? null,
       lastCheck: last ? 'See the latest independent verification results.' : 'No independent verification yet.',
       nextAction: 'Continue against the active benchmark requirements after recovery.'
     });
-    assert.equal(call('checkpoint', 'save', '--intake', intake, '--notes', notes).status, 'saved');
+  }
+
+  function save(note) {
+    const notes = checkpointNotes(note);
+    const result = managed
+      ? call('manage', 'save', '--intake', intake, '--request', 'request.txt', '--notes', notes)
+      : call('checkpoint', 'save', '--intake', intake, '--notes', notes);
+    assert.equal(result.status, 'saved');
   }
 
   function recover() {

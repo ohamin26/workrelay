@@ -54,7 +54,7 @@ function verify(dir, run) {
   })) };
 }
 
-async function operate(dir, { open, turn, append }, bridge, measure = {}) {
+async function operate(dir, { open, turn, append }, bridge, measure = {}, managed) {
   const started = measure.started ?? now();
   const clock = measure.clock ?? now;
   const assess = measure.verify ?? verify;
@@ -89,14 +89,14 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}) {
       let answer;
       switch (op) {
       case 'recover':
-        answer = await model('auto-resume', resume, true);
-        break;
       case 'work':
-        answer = await model('auto-resume', resume, true);
+        if (managed) log({ verb: 'recover' });
+        answer = await model('auto-resume', managed ? managed.resume(data) : resume, true);
         break;
       case 'repair':
         log({ verb: 'supervision', action: 'repair' });
-        answer = await model('auto-repair', repair + '\n' + JSON.stringify(data.failures), false);
+        answer = await model('auto-repair', repair + '\n' + JSON.stringify(managed
+          ? { criteria: data.criteria, failures: data.failures } : data.failures), false);
         break;
       case 'verify':
         lastCheck = assess(dir, data?.run);
@@ -123,7 +123,15 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}) {
       assert.ok(lastCheck?.checks.every(check => check.status === 'pass'));
       assert.equal(candidate(dir), lastCheck.revision, 'Verified candidate has changed');
       log({ verb: 'verification-bound', run, revision: lastCheck.revision });
-      await model('auto-handoff', handoff, false, false);
+      if (managed) {
+        const since = clock();
+        const result = managed.finish(dir, run);
+        // Included in the non-model time row below. Never add the interval twice.
+        log({ verb: 'create', sha: result.sha ?? null, uncertain: Boolean(result.uncertain),
+          blocked: Boolean(result.blocked), directMs: clock() - since });
+      } else {
+        await model('auto-handoff', handoff, false, false);
+      }
     }
     return summary;
   } finally {
@@ -132,13 +140,15 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}) {
   }
 }
 
-async function supervise(dir, controller, measure = {}) {
+async function supervise(dir, controller, measure = {}, managed) {
   const started = now();
+  if (managed) managed.checkpoint(dir);
   fs.writeFileSync(path.join(dir, 'supervised'), '', { flag: 'wx', mode: 0o600 });
   const stderr = fs.openSync(path.join(dir, 'supervision.stderr'), 'wx', 0o600);
   let child;
   try {
-    child = spawn('ruby', [path.join(__dirname, 'bridge.rb'), dir], { stdio: ['pipe', 'pipe', stderr] });
+    child = spawn('ruby', [path.join(__dirname, 'bridge.rb'), dir, ...(managed ? ['--managed'] : [])],
+      { stdio: ['pipe', 'pipe', stderr] });
   } finally {
     fs.closeSync(stderr);
   }
@@ -155,7 +165,7 @@ async function supervise(dir, controller, measure = {}) {
         child.stdin.end();
         return (await closed)[0];
       }
-    }, { started, ...measure });
+    }, { started, ...measure }, managed);
   } finally {
     lines.close();
     child.stdin.destroy();
