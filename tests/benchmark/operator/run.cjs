@@ -95,6 +95,7 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
       return;
     }
     const sent = now();
+    phases?.record('dispatched', { action });
     state = 'running';
     const turn = { action, queueMs: opened - (since ?? opened), operatorMs: sent - opened,
       runMs: 0, chars: 0, status: 'failed', ...noResult };
@@ -105,8 +106,13 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
     }
     try {
       if (action === 'change') change(dir);
-      const prompt = arm === 'C' && managedRequest
-        ? managedRequest(dir, action, message) : request(arm, action, message);
+      const managed = arm === 'C' && managedRequest;
+      const requestStart = performance.now();
+      const prompt = managed ? managedRequest(dir, action, message) : request(arm, action, message);
+      if (managed && phases) {
+        const key = action === 'start' ? 'intakeWithPreflightMs' : action === 'change' ? 'reviseMs' : 'manualRequestMs';
+        phases.record('hostTimes', { durationsMs: { [key]: performance.now() - requestStart } });
+      }
       turn.chars = [...prompt].length;
       if (!client) {
         client = await session(dir, { trace: phases?.record });
@@ -174,15 +180,15 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
   return command;
 }
 
-function main(dir, wave, { supervise, createTrial = trial } = {}) {
+function main(dir, wave, { supervise, createTrial = trial, orders = ['ABC', 'CBA'] } = {}) {
   assert.equal(process.platform, 'darwin');
-  assert.ok([1, 2].includes(wave));
+  assert.ok(Number.isInteger(wave) && wave >= 1 && wave <= orders.length);
   assert.ok(process.stdin.isTTY, 'Use an interactive terminal');
   assert.equal(execFileSync('codex', ['--version'], { encoding: 'utf8' }).trim(), 'codex-cli 0.179.0');
   if (wave === 1) fs.mkdirSync(dir, { mode: 0o700 });
   const terminal = readline.createInterface({ input: process.stdin });
   let done = 0;
-  const arms = wave === 1 ? 'ABC' : 'CBA';
+  const arms = orders[wave - 1];
   const commands = new Map([...arms].map(arm => [arm, createTrial(dir, wave, arm, () => {
     if (++done === 3) terminal.close();
   }, supervise)]));
@@ -191,8 +197,9 @@ function main(dir, wave, { supervise, createTrial = trial } = {}) {
     commands.get(arm)?.(action, words.join(' '));
   });
   terminal.on('close', () => {
-    if (done !== 3 || wave !== 2) return;
-    const lines = ['1A', '1B', '1C', '2C', '2B', '2A'].map(name =>
+    if (done !== 3 || wave !== orders.length) return;
+    const names = orders.flatMap((order, i) => [...order].map(arm => (i + 1) + arm));
+    const lines = names.map(name =>
       fs.readFileSync(path.join(dir, name, 'metrics.json'), 'utf8'));
     fs.writeFileSync(path.join(dir, 'results.jsonl'), lines.join(''), { flag: 'wx', mode: 0o600 });
   });
