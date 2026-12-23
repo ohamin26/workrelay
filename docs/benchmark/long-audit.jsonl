@@ -1,0 +1,6 @@
+{"wave":1,"arm":"A","sha":"6daf08d1f35ea60600f585af9e6b109f581d2e61","checks":{"api-undefined":true,"api-types":true,"api-frozen":true,"api-ties":true,"cli-ranges":true,"cli-reverse":true,"cli-limits":true,"cli-legacy":true}}
+{"wave":1,"arm":"B","sha":"0205da4f2a4ebc7e7065fe98276f66824b6baec5","checks":{"api-undefined":true,"api-types":true,"api-frozen":true,"api-ties":true,"cli-ranges":true,"cli-reverse":true,"cli-limits":true,"cli-legacy":true}}
+{"wave":1,"arm":"C","sha":"10ae8fcda0ae781557813b507b7152855b6c0419","checks":{"api-undefined":true,"api-types":true,"api-frozen":true,"api-ties":true,"cli-ranges":true,"cli-reverse":true,"cli-limits":true,"cli-legacy":true}}
+{"wave":2,"arm":"C","sha":"3ad89521f6af03384c0230a944a303698de7ce44","checks":{"api-undefined":true,"api-types":true,"api-frozen":true,"api-ties":true,"cli-ranges":true,"cli-reverse":true,"cli-limits":true,"cli-legacy":true}}
+{"wave":2,"arm":"B","sha":"d77bc09a1e4ce2e5239a93040886a5bdaab50b92","checks":{"api-undefined":true,"api-types":true,"api-frozen":true,"api-ties":true,"cli-ranges":true,"cli-reverse":true,"cli-limits":true,"cli-legacy":true}}
+{"wave":2,"arm":"A","sha":"71598996e6e0aee1c72fa900ebca791a97099e2b","checks":{"api-undefined":true,"api-types":true,"api-frozen":true,"api-ties":true,"cli-ranges":true,"cli-reverse":true,"cli-limits":true,"cli-legacy":true}}
