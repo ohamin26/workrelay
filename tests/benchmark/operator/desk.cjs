@@ -49,7 +49,7 @@ function invoke(dir, arm, verb, ...args) {
     }
     const dirty = Boolean(readGit(work, 'status', '--porcelain'));
     const revision = dirty ? digest(tree(work)) : head;
-    const { passed, total, failed } = assess(work, 'revised');
+    const { passed, total, failed } = require('./check.cjs').check(dir);
     const run = 'check-' + n;
     const feedback = flow?.record(run, revision, failed);
     Object.assign(event, { run, head, revision, injected: n === 1, passed, total, failed: Object.keys(failed),

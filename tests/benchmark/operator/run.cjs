@@ -50,6 +50,7 @@ function trial(base, wave, arm, onFinish) {
   const id = wave + arm;
   const dir = path.join(base, id);
   const input = fixture(dir, arm);
+  const endChecks = require('./check.cjs').serve(dir);
   const turns = [];
   let state = 'waiting';
   let since;
@@ -61,6 +62,7 @@ function trial(base, wave, arm, onFinish) {
 
   async function finish(status) {
     state = 'done';
+    endChecks();
     await client?.close();
     let final = null;
     try {
