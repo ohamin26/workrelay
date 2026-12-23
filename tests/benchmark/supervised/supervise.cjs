@@ -55,7 +55,7 @@ function verify(dir, run, repairTiming = {}) {
   })) };
 }
 
-async function operate(dir, { open, turn, append }, bridge, measure = {}, managed) {
+async function operate(dir, { open, turn, close, append }, bridge, measure = {}, managed) {
   const started = measure.started ?? now();
   const clock = measure.clock ?? now;
   const assess = measure.verify ?? verify;
@@ -66,29 +66,80 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}, manage
   let measured = 0;
   let lastCheck;
   let summary;
+  const lines = bridge.lines[Symbol.asyncIterator]?.() ?? bridge.lines[Symbol.iterator]();
+  const next = async () => {
+    const line = await lines.next();
+    assert.ok(!line.done, 'Supervisor bridge closed before a verdict');
+    return JSON.parse(line.value);
+  };
+
+  // Both in-turn and final checks use the same host and repair clock.
+  function observation(op, data) {
+    if (op === 'revision') return candidate(dir);
+    assert.equal(op, 'verify');
+    lastCheck = assess(dir, data?.run, repairTiming ? timing.fields(repairStarted, timing.now()) : {});
+    repairStarted = repairTiming && lastCheck.checks.some(c => c.status !== 'pass') ? timing.now() : undefined;
+    return lastCheck;
+  }
+
+  async function earlyCheck() {
+    bridge.reply({ request: 'verify' });
+    for (;;) {
+      const { op, data } = await next();
+      if (op === 'feedback') {
+        log({ verb: 'live-feedback', action: data.action, features: Object.keys(data.guidance ?? {}).sort() });
+        return JSON.stringify(data);
+      }
+      if (op === 'end') {
+        summary = data;
+        throw new Error('Supervisor stopped during verification');
+      }
+      bridge.reply(observation(op, data));
+    }
+  }
+
   async function model(action, prompt, fresh = false, useMarker = true) {
     const since = clock();
+    const live = Boolean(managed?.liveVerification && action === 'auto-resume');
+    let nestedMs = 0;
+    let received = false;
+    async function feedback() {
+      const start = clock();
+      try {
+        const payload = await earlyCheck();
+        received = true;
+        return payload;
+      } finally {
+        nestedMs += clock() - start;
+      }
+    }
     let observation = { status: 'failed', chars: [...prompt].length };
     try {
-      if (fresh) await open();
+      if (fresh) await open(live);
       const text = useMarker ? prompt + markers : prompt;
-      const result = await turn(text);
+      const result = await turn(text, live ? feedback : undefined);
       const { status, commands, responses, usage, message } = result;
       observation = { status, commands, responses, usage, chars: [...text].length };
       if (status === 'interrupted') return 'interrupted';
       if (status !== 'completed') return 'failed';
       if (!useMarker || message?.trim() === done || message?.trim().endsWith('\n' + done)) return 'completed';
       return message?.trim().endsWith(needsInput) ? 'needs_input' : 'failed';
+    } catch (error) {
+      if (!summary) throw error;
+      return 'failed';
     } finally {
-      const elapsed = clock() - since;
+      if (managed?.liveVerification) await close();
+      if (live) log({ verb: 'provider-closed', feedback: received, nestedMs });
+      // Charge the nested host interval to auto-verify, exactly once.
+      const elapsed = clock() - since - nestedMs;
       append(automaticTurn(action, elapsed, observation));
       measured += elapsed;
     }
   }
 
   try {
-    for await (const line of bridge.lines) {
-      const { op, data } = JSON.parse(line);
+    while (!summary) {
+      const { op, data } = await next();
       let answer;
       switch (op) {
       case 'recover':
@@ -100,15 +151,12 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}, manage
         log({ verb: 'supervision', action: 'repair',
           ...(managed?.guidance ? { features: Object.keys(data.guidance ?? {}).sort() } : {}) });
         answer = await model('auto-repair', repair + '\n' + JSON.stringify(managed
-          ? { criteria: data.criteria, failures: data.failures, guidance: data.guidance } : data.failures), false);
+          ? { criteria: data.criteria, failures: data.failures, guidance: data.guidance } : data.failures),
+        Boolean(managed?.liveVerification));
         break;
       case 'verify':
-        lastCheck = assess(dir, data?.run, repairTiming ? timing.fields(repairStarted, timing.now()) : {});
-        repairStarted = undefined;
-        answer = lastCheck;
-        break;
       case 'revision':
-        answer = candidate(dir);
+        answer = observation(op, data);
         break;
       case 'end':
         summary = data;
@@ -116,11 +164,7 @@ async function operate(dir, { open, turn, append }, bridge, measure = {}, manage
       default:
         throw new Error('Unexpected supervisor operation');
       }
-      if (op === 'end') break;
-      if (repairTiming && op === 'verify' && answer.checks.some(check => check.status !== 'pass')) {
-        repairStarted = timing.now();
-      }
-      bridge.reply(answer);
+      if (!summary) bridge.reply(answer);
     }
     const code = await bridge.finish();
     assert.ok(summary && [0, 1].includes(code), 'Supervisor bridge did not return a result');
@@ -157,6 +201,7 @@ async function supervise(dir, controller, measure = {}, managed) {
   try {
     const options = managed ? ['--managed', managed.guidance ?? 'none'] : [];
     if (managed?.verifyFirst) options.push('--verify-first');
+    if (managed?.liveVerification) options.push('--live-verification');
     child = spawn('ruby', [path.join(__dirname, 'bridge.rb'), dir, ...options],
       { stdio: ['pipe', 'pipe', stderr] });
   } finally {

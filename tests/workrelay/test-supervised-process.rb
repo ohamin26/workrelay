@@ -97,3 +97,84 @@ Dir.mktmpdir('workrelay-process-') do |workspace|
   raises(WorkRelayProcess::Cancelled) { runner.call([ruby, '-e', 'raise "should not start"'], '') }
   puts 'PASS: cancellation reaps the child, terminates its group and prevents another launch'
 end
+
+Dir.mktmpdir('workrelay-conversation-') do |workspace|
+  runner = WorkRelayProcess.new(workspace, timeout: 4)
+  script = <<~'RUBY'
+    require 'json'
+    STDOUT.sync = true
+    puts JSON.generate('ready' => 'x' * 200_000)
+    puts JSON.generate('size' => JSON.parse(STDIN.gets).fetch('message').bytesize, 'pid' => Process.pid)
+    response = JSON.parse(STDIN.gets)
+    puts JSON.generate('verified' => response.fetch('verified'))
+    sleep 30
+  RUBY
+  pid, answer = runner.converse([ruby, '-e', script]) do |channel|
+    channel.send_json('message' => 'y' * 200_000)
+    assert(channel.receive_json == { 'ready' => 'x' * 200_000 }, 'Stdout stalled while sending JSON.')
+    reply = channel.receive_json
+    assert(reply.fetch('size') == 200_000, 'Input was truncated.')
+    status, result = runner.call([ruby, '-e', 'print "result"'], '')
+    assert(status.success?, 'Independent nested child failed.')
+    channel.send_json('verified' => result)
+    [reply.fetch('pid'), channel.receive_json]
+  end
+  assert(answer == { 'verified' => 'result' }, 'The same child did not receive the result.')
+  raises(Errno::ESRCH) { Process.kill(0, pid) }
+  puts 'PASS: exchanges bounded JSON while an independent nested command runs and reaps the child'
+
+  ["[]\n", "{bad}\n", %({"task":{"id":1,"id":2}}\n), '{"partial":true}', "\xff\n".b].each do |value|
+    error = raises(WorkRelayProcess::Failed) do
+      source = 'STDOUT.binmode; STDOUT.write(' + value.dump + ')'
+      runner.converse([ruby, '-e', source]) { |channel| channel.receive_json }
+    end
+    assert(error.cause.nil?, 'JSON parser error exposed child output.')
+  end
+  error = raises(WorkRelayProcess::Failed) do
+    runner.converse([ruby, '-e', 'loop { STDOUT.write("private" * 16384) }']) { |channel| channel.receive_json }
+  end
+  assert(error.message == 'Child process output exceeded the limit.', 'The conversation output limit did not apply.')
+  %w[TERM HUP KILL INT].each do |signal|
+    expected = signal == 'INT' ? WorkRelayProcess::Cancelled : WorkRelayProcess::Interrupted
+    raises(expected) do
+      runner.converse([ruby, '-e', 'Process.kill(ARGV.fetch(0), Process.pid)', signal]) { |channel| channel.receive_json }
+    end
+  end
+  puts 'PASS: rejects malformed, oversized and non-object messages and classifies interrupted providers'
+
+  deadline_runner = WorkRelayProcess.new(workspace, timeout: 0.5)
+  deadline_marker = File.join(workspace, 'late-validator')
+  raises(WorkRelayProcess::TimedOut) do
+    deadline_runner.converse([ruby, '-e', 'sleep 30']) do
+      sleep 0.3
+      deadline_runner.call([ruby, '-e', 'sleep 0.28; File.write(ARGV.fetch(0), "late")', deadline_marker], '')
+    end
+  end
+  assert(!File.exist?(deadline_marker), 'The nested validator ran past the conversation deadline.')
+
+  started = File.join(workspace, 'interaction')
+  marker = File.join(workspace, 'descendant')
+  script = <<~'RUBY'
+    spawn(RbConfig.ruby, '-e', 'sleep 1; File.write(ARGV.fetch(0), "escaped")', ARGV.fetch(1))
+    File.write(ARGV.fetch(0), Process.pid.to_s)
+    sleep 30
+  RUBY
+  thread = Thread.new do
+    until File.exist?(started)
+      sleep 0.01
+    end
+    runner.cancel!
+  end
+  begin
+    raises(WorkRelayProcess::Cancelled) do
+      runner.converse([ruby, '-e', script, started, marker]) { |channel| channel.receive_json }
+    end
+  ensure
+    thread.kill
+    thread.join
+  end
+  raises(Errno::ESRCH) { Process.kill(0, Integer(File.read(started))) }
+  sleep 1.1
+  assert(!File.exist?(marker), 'Interactive cancellation left a descendant running.')
+  puts 'PASS: shares the deadline across nested validation and stops descendants on cancellation'
+end

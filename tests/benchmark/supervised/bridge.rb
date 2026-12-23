@@ -11,7 +11,8 @@ controller = WorkRelaySupervisor.new(receipt: File.join(root, 'records/sample.in
                                      request: File.join(root, 'work/request.txt'), provider: 'codex', access: 'allowed')
 features = WorkRelayTaskContext.features(ARGV.fetch(2, 'none'))
 replay = ARGV[3] == '--verify-first'
-result = controller.run(interrupted: !replay, verify_first: replay) do |op, data|
+live = ARGV[3] == '--live-verification'
+result = controller.run(interrupted: !replay, verify_first: replay, live_verification: live) do |op, data, &check|
   packet = if ARGV[1] == '--managed' && %i[work recover repair].include?(op)
              WorkRelayTaskContext.for_turn(op, data, workspace: File.join(root, 'work'), features: features)
                                  .slice('criteria', 'notes', 'failures', 'guidance')
@@ -20,6 +21,13 @@ result = controller.run(interrupted: !replay, verify_first: replay) do |op, data
            end
   puts JSON.generate(op: op, data: packet)
   response = JSON.parse(STDIN.readline)
+  if check && response == { 'request' => 'verify' }
+    feedback = WorkRelayTaskContext.live_result(check.call, workspace: File.join(root, 'work'), features: features)
+    puts JSON.generate(op: 'feedback', data: feedback)
+    response = JSON.parse(STDIN.readline)
+  end
+  raise WorkRelayVerify::InvalidInput if check && !response.is_a?(String)
+
   %i[verify revision].include?(op) ? response : response.to_sym
 end
 puts JSON.generate(op: 'end', data: result)

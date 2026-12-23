@@ -128,14 +128,18 @@ function trial(base, wave, arm, onFinish, supervise, managedRequest) {
             turns.push(observation);
             log(observation.action, observation.status, observation.runMs, 'ms', observation.commands, 'commands');
           },
-          open: async () => {
+          open: async (liveVerification = false) => {
             await client?.close();
-            client = await session(dir);
+            client = await session(dir, { liveVerification });
             assert.notEqual(client.threadId, previous);
             previous = client.threadId;
           },
-          turn: async prompt => {
-            const result = await client.turn(prompt);
+          close: async () => {
+            await client?.close();
+            client = null;
+          },
+          turn: async (prompt, verify) => {
+            const result = await client.turn(prompt, undefined, false, verify);
             fs.writeFileSync(path.join(dir, 'turn-' + (turns.length + 1) + '.txt'),
               prompt + '\n---\n' + (result.message || ''), { mode: 0o600 });
             return result;

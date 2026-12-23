@@ -92,7 +92,7 @@ function relay(dir, { managed = false } = {}) {
   }
 
   function revise(requirements, scope, issue = 77) {
-    assert.ok(managed ? [89, 94].includes(issue) : [77, 79].includes(issue));
+    assert.ok(managed ? [89, 94, 98].includes(issue) : [77, 79].includes(issue));
     const previous = verify('current');
     const change = write('change-' + previous.planVersion, {
       previousPlanSha256: previous.planSha256,

@@ -15,12 +15,21 @@ ruby "$SKILL_DIR/scripts/supervise.rb" run --intake "$INTAKE" --request "$ORIGIN
   --provider codex --validator "$VALIDATOR" --access allowed
 # Select --provider claude for Claude Code. Optional flags follow.
 # --verify-first checks the existing work before dispatching an agent.
+# --live-verification returns independent feedback during work and recovery.
 # --background detaches the supervisor on systems supporting fork.
 # --timeout SECONDS limits each child process (default 1800).
 ruby "$SKILL_DIR/scripts/supervise.rb" status --intake "$INTAKE"
 ```
 
 The foreground command exits 0 after verification, 1 when supervision stops, or 64 for invalid invocation or startup errors. With `--background`, launch success only confirms the fork. Query `status` until a terminal state. The status may initially be `idle`. Background decision notices reach stderr when it is a terminal or file. Redirect it to a private file if needed. With a pipe, stderr is discarded and status remains available.
+
+## Receive feedback during a turn
+
+With `--live-verification`, the model can pause edits and request one independent check during a work or recovery turn. Codex uses the app-server tool `workrelay_verify`. Claude Code uses `mcp__workrelay__verify`. Neither accepts arguments. The supervisor controls the command, workspace, criteria and access. It sends the full plan to the existing validator and returns eligible failures and repair guidance to the model. In-turn repairs count against the same budget. Repeated failures, incomplete evidence and invalid requests stop supervision.
+
+A provisional pass creates no success record and cannot authorize handoff. After terminating the managed provider process, the supervisor checks the same revision again against the entire plan. Repairs receive a full check on the repaired candidate. Skipping the tool still requires final validation. Any further repair uses the usual separate turn. The model and nested check share a timeout. A first-pass success can take longer because validation runs twice.
+
+The protocols were tested with Codex CLI 0.179.0 and Claude Code 2.1.357. Incompatible responses or permission settings stop supervision. Use trusted CLI installations and configuration. Keep secrets out of diagnostics. In-turn checks cannot rule out concurrent writes. Use a repeatable validator and isolate checkout code from external credentials and private verification records. Keep the default mode when this isolation is unavailable.
 
 ## Validator protocol
 

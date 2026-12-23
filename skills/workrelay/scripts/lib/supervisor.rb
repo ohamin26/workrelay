@@ -31,10 +31,11 @@ class WorkRelaySupervisor
 
   attr_reader :intake
 
-  def run(interrupted: false, verify_first: false, on_start: nil, &host)
+  def run(interrupted: false, verify_first: false, live_verification: false, on_start: nil, &host)
     exclusive do
       on_start&.call
       @host = host
+      @live_verification = live_verification
       supervise(interrupted, verify_first)
     rescue WorkRelayProcess::Cancelled
       update('cancelled', 'cancelled')
@@ -149,6 +150,7 @@ class WorkRelaySupervisor
   def work(action, failures)
     return :limit if action == :recover && @restarts >= RESTART_LIMIT
 
+    @provisional_revision = nil
     Verify.with_task_lock(@intake) { checkpoint! }
     if action == :repair
       @failure = 'validation_failed'
@@ -157,10 +159,46 @@ class WorkRelaySupervisor
     @restarts += 1 if action == :recover
     update({ work: 'running', recover: 'restarting', repair: 'repairing' }.fetch(action))
     @failure = 'agent_failed'
-    @host.call(action, { 'request' => @original, 'criteria' => @criteria, 'notes' => @notes, 'failures' => failures })
+    packet = { 'request' => @original, 'criteria' => @criteria, 'notes' => @notes, 'failures' => failures }
+    return @host.call(action, packet) unless @live_verification && action != :repair
+
+    # Only the current work/recovery turn may request this early observation.
+    available = true
+    begin
+      @host.call(action, packet) do
+        raise Invalid unless available
+
+        available = false
+        live_result
+      end
+    ensure
+      available = false
+    end
   end
 
-  def verify
+  def live_result
+    decision, failures = verify(provisional: true)
+    case decision['action']
+    when 'provisional'
+      update('running')
+      @failure = 'agent_failed'
+      { 'action' => 'provisional' }
+    when 'repair'
+      Verify.with_task_lock(@intake) { checkpoint! }
+      @failure = 'validation_failed'
+      raise Invalid unless @host.call(:revision, {}) == @verified_revision
+
+      @repairs += 1
+      update('repairing')
+      @failure = 'agent_failed'
+      { 'action' => 'repair', 'criteria' => @criteria, 'failures' => failures, 'notes' => @notes }
+    else
+      @failure = decision.fetch('reason')
+      raise Invalid
+    end
+  end
+
+  def verify(provisional: false)
     Verify.with_task_lock(@intake) { checkpoint! }
     update('verifying')
     @failure = 'validation_failed'
@@ -169,6 +207,7 @@ class WorkRelaySupervisor
     WorkRelayIntake.object(result, %w[revision checks], 'Validation')
     revision = result.fetch('revision')
     raise Invalid unless revision.is_a?(String) && Verify::REVISION.match?(revision)
+    raise Invalid if @provisional_revision && revision != @provisional_revision
     checks = result.fetch('checks')
     observed = Verify.checked_outcomes(@criteria, checks, intake: @intake, plan_sha: @plan, revision: revision)
     blocked = observed.any? { |check| check['required'] && check['status'] != 'pass' }
@@ -185,6 +224,11 @@ class WorkRelaySupervisor
     Verify.with_task_lock(@intake) do
       checkpoint!
       @failure = 'validation_failed'
+      if provisional && !blocked
+        # Never persist a pass while a provider can still edit the checkout.
+        @provisional_revision = revision
+        return [{ 'action' => 'provisional' }, []]
+      end
       record(run, revision, checks, blocked)
       @verified_revision = revision
       @run = run

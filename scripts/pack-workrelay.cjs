@@ -21,6 +21,7 @@ const payloadFiles = [
   'scripts/intake.rb', 'scripts/manage.rb', 'scripts/merge.rb',
   'scripts/request.rb', 'scripts/route.rb', 'scripts/status.rb', 'scripts/supervise.rb', 'scripts/verify.rb',
   'scripts/lib/decision_notice.rb',
+  'scripts/lib/live_claude.rb', 'scripts/lib/live_codex.rb',
   'scripts/lib/destination.rb', 'scripts/lib/execution_binding.rb', 'scripts/lib/github_merge.rb', 'scripts/lib/github_pull_request.rb',
   'scripts/lib/plan_revisions.rb', 'scripts/lib/registered_session.rb', 'scripts/lib/repair_guidance.rb',
   'scripts/lib/supervised_agent.rb', 'scripts/lib/supervised_process.rb', 'scripts/lib/supervisor.rb', 'scripts/lib/task_context.rb'
