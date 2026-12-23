@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'rbconfig'
+
 # Owns one child process group per call. The signal trap only sets the latch.
 class WorkRelayProcess
   class Cancelled < StandardError; end
@@ -38,26 +40,40 @@ class WorkRelayProcess
     remaining_time(deadline)
     reader, child_output = IO.pipe
     child_input, writer = IO.pipe
+    guard_input, guard = IO.pipe
     [reader, writer].each(&:binmode)
+    # Keep the group ID pinned by an unreaped child even after the provider's
+    # status is collected. Only the supervisor holds the guard pipe open.
+    group = Process.spawn(RbConfig.ruby, '--disable-gems', '-e', 'STDIN.read',
+                          in: guard_input, out: File::NULL, err: File::NULL, pgroup: true, close_others: true)
+    guard_input.close
     executable, *args = argv
-    pid = Process.spawn([executable, executable], *args, chdir: @workspace, pgroup: true, close_others: true,
+    pid = Process.spawn([executable, executable], *args, chdir: @workspace, pgroup: group, close_others: true,
                         in: child_input, out: child_output, err: File::NULL)
     child_input.close
     child_output.close
-    stdout = pump(reader, writer, input, deadline)
-    while remaining = remaining_time(deadline)
+    status = nil
+    group_stopped = false
+    stdout = pump(reader, writer, input, deadline) do
+      next true if status
+
       finished, status = Process.waitpid2(pid, Process::WNOHANG)
-      if finished
-        pid = nil
-        return [status, stdout]
-      end
-      sleep([remaining, POLL_INTERVAL].min)
+      next false unless finished
+
+      pid = nil
+      signal_kill(-group)
+      group_stopped = true
+      true
     end
+    [status, stdout]
   rescue SystemCallError, IOError, ArgumentError
     raise Failed, 'Could not execute or communicate with the child process.', cause: nil
   ensure
-    [reader, child_output, child_input, writer].compact.each { |io| io.close unless io.closed? }
-    terminate(pid) if pid
+    signal_kill(-group) if group && !group_stopped
+    signal_kill(pid) if pid
+    [reader, child_output, child_input, writer, guard_input, guard].compact.each { |io| io.close unless io.closed? }
+    reap(pid) if pid
+    reap(group) if group
   end
 
   private
@@ -79,8 +95,12 @@ class WorkRelayProcess
     output = String.new(encoding: Encoding::BINARY)
     written = 0
     writer.close if input.empty?
-    until reader.closed? && writer.closed?
+    loop do
       wait = [remaining_time(deadline), POLL_INTERVAL].min
+      exited = yield
+      writer.close if exited && !writer.closed?
+      break if exited && reader.closed?
+
       readable, writable = IO.select(reader.closed? ? [] : [reader], writer.closed? ? [] : [writer], nil, wait)
       if readable&.include?(reader)
         data = reader.read_nonblock(CHUNK_SIZE, exception: false)
@@ -109,12 +129,13 @@ class WorkRelayProcess
     offset
   end
 
-  def terminate(pid)
-    begin
-      Process.kill('KILL', -pid)
-    rescue Errno::ESRCH
-      # The process group exited without assistance.
-    end
+  def signal_kill(target)
+    Process.kill('KILL', target)
+  rescue Errno::ESRCH
+    # The process or process group exited without assistance.
+  end
+
+  def reap(pid)
     Process.waitpid(pid)
   rescue Errno::ECHILD
     # The child has already been reaped.

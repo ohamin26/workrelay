@@ -102,6 +102,28 @@ class SuperviseCliTest < PullRequestHandoffTest
     end
   end
 
+  def unsupported_checkout
+    executable(File.join(@bin, 'codex'), AGENT)
+    @env['SUPERVISE_FIXTURE_PROVIDER'] = 'codex'
+    File.rename(File.join(@repo, '.git'), File.join(@root, 'saved-git'))
+    _, stderr, status = cli(*supervise_args('codex'))
+    assert(!File.exist?(@trace), 'Agent started before the checkout preflight.')
+    assert(!status.success? && JSON.parse(stderr)['reason'] == 'workspace_invalid', 'Missing checkout not reported.')
+  end
+
+  def index_drift
+    path = File.join(@repo, 'report.md')
+    File.write(path, 'first index')
+    git('add', '--', 'report.md')
+    File.write(path, 'corrected')
+    executable(@validator, "abort unless system('git', 'add', '--', 'report.md')\n" + VALIDATOR)
+    _, stderr, status = cli(*supervise_args('codex'), '--verify-first')
+    assert(git('show', ':report.md').strip == 'corrected', 'Validator did not change the index.')
+    assert(!status.success? && JSON.parse(stderr)['reason'] == 'validation_failed', 'Index drift was accepted.')
+    assert(WorkRelayVerify.task_run_ids(WorkRelayVerify.intake_snapshot(@intake)).empty?,
+           'Verification record created despite candidate drift.')
+  end
+
   def run_provider(provider, background:)
     executable(File.join(@bin, provider), AGENT)
     @env['SUPERVISE_FIXTURE_PROVIDER'] = provider
@@ -133,6 +155,16 @@ class SuperviseCliTest < PullRequestHandoffTest
     assert(!status.success? && JSON.parse(stderr)['reason'] == 'binding_changed', 'Changed source was accepted.')
     assert(File.readlines(@trace).size == 5, 'Invalid input launched an agent or validator.')
   end
+end
+
+Dir.mktmpdir('workrelay-supervise-workspace-') do |tmp|
+  SuperviseCliTest.new(File.realpath(tmp)).unsupported_checkout
+  puts 'PASS: an unsupported workspace cannot dispatch an agent'
+end
+
+Dir.mktmpdir('workrelay-supervise-index-') do |tmp|
+  SuperviseCliTest.new(File.realpath(tmp)).index_drift
+  puts 'PASS: changing only the Git index invalidates verification'
 end
 
 { 'codex' => false, 'claude' => true }.each do |provider, background|

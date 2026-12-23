@@ -50,6 +50,27 @@ Dir.mktmpdir('workrelay-process-') do |workspace|
   raises(WorkRelayProcess::TimedOut) { deadline_runner.call([ruby, '-e', 'STDOUT.close; sleep 30'], '') }
   puts 'PASS: timeout also applies after the child closes stdout'
 
+  # A provider may leave a helper running even after returning its own exit
+  # status. Exercise both inherited and redirected stdout in each exit path.
+  cleanup_runner = WorkRelayProcess.new(workspace, timeout: 1)
+  markers = %w[normal-inherited normal-redirected signal-inherited signal-redirected]
+  markers.each do |marker|
+    script = <<~RUBY
+      options = ARGV.first.end_with?('redirected') ? { out: File::NULL } : {}
+      spawn(RbConfig.ruby, '-e', 'sleep 1.5; File.write(ARGV.fetch(0), "escaped")', ARGV.fetch(0), **options)
+      STDOUT.sync = true
+      puts 'finished'
+      Process.kill('TERM', Process.pid) if ARGV.first.start_with?('signal')
+    RUBY
+    status, output = cleanup_runner.call([ruby, '-e', script, marker], '')
+    expected = marker.start_with?('signal') ? status.termsig == Signal.list.fetch('TERM') : status.success?
+    assert(expected && output == "finished\n", 'Cleanup discarded the direct process result.')
+  end
+  sleep 1.6
+  assert(markers.none? { |marker| File.exist?(File.join(workspace, marker)) },
+         'The child exited but a descendant kept running.')
+  puts 'PASS: normal and signaled exits stop descendants and preserve stdout'
+
   started = File.join(workspace, 'started')
   side_effect = File.join(workspace, 'escaped')
   script = <<~RUBY

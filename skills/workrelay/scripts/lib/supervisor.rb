@@ -10,6 +10,8 @@ require_relative 'supervised_process'
 # One explicit invocation owns one task. Embedded hosts use the same transitions
 # as the local CLI. Only the host observes process exits and runs trusted checks.
 class WorkRelaySupervisor
+  class InvalidWorkspace < StandardError; end
+
   Verify = WorkRelayVerify
   Invalid = Verify::InvalidInput
   RESTART_LIMIT = 2
@@ -38,6 +40,8 @@ class WorkRelaySupervisor
       update('cancelled', 'cancelled')
     rescue WorkRelayProcess::TimedOut
       stop('timeout')
+    rescue InvalidWorkspace
+      stop('workspace_invalid')
     rescue Invalid, Verify::RecordError, SystemCallError, IOError, ArgumentError, KeyError,
            WorkRelayProcess::Failed, JSON::GeneratorError, EncodingError
       stop(@failure || 'binding_changed')

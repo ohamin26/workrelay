@@ -19,6 +19,7 @@ module WorkRelayNotice
     'restart_limit' => 'Inspect the interruptions before starting another run.',
     'timeout' => 'Inspect the timed-out operation before starting another run.',
     'binding_changed' => 'Confirm the workspace, request and current verification plan.',
+    'workspace_invalid' => 'Use a Git checkout root with an existing commit for local supervision.',
     'incomplete' => 'Review the outstanding verification checks.',
     'destination_required' => 'Confirm the repository and base branch for this task.',
     'handoff_blocked' => 'Review the handoff requirements and latest verified revision.',

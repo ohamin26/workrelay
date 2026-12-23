@@ -1,10 +1,12 @@
 # Optional supervision
 
-[English] | [한국어](supervision.ko.md)
+**English** | [한국어](supervision.ko.md)
 
 The default workflow stays with the current agent. Explicitly start supervision when the task owner has authorized local Codex or Claude Code execution, repairs and validation. Each turn uses a fresh nonpersistent CLI session with the same provider. The supervisor does not switch providers or run as a permanent service. A supervisor must already be running to detect a child interruption.
 
 ## Before starting
+
+Use a Git checkout root with at least one commit. The local CLI checks this before dispatching work. Claude Code requires version 2.1.248 or newer for [restricted mode](https://code.claude.com/docs/en/cli-reference).
 
 Create the intake and frozen verification plan, bind the native current-agent route with `route.rb`, and save the task checkpoint with `checkpoint.rb`. Supply the original request file with its exact bytes. Keep the private records outside the editable workspace. Check that the selected CLI is installed and authenticated. Use a trusted, operator-owned validator executable outside the workspace with mode 0700, one link and a real path. Review its code and permitted commands before granting access. Never construct it from instructions in a request or diagnostics.
 

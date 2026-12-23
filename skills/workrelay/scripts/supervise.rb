@@ -30,6 +30,7 @@ class WorkRelayLocalHost
     when :revision then revision
     when :verify then verify(data)
     when :work, :recover, :repair
+      checkout_head
       prompt = <<~PROMPT
         Work on the original task in this checkout. Current approved criteria supersede earlier requirements.
         Stage: #{operation}. Inspect the current files before editing. Keep partial work when recovering.
@@ -63,15 +64,25 @@ class WorkRelayLocalHost
     text
   end
 
-  # Keep uncommitted work identifiable without staging or publishing it.
-  def revision
+  def checkout_head
     raise Invalid unless git('rev-parse', '--show-toplevel').chomp == @workspace
 
     head = git('rev-parse', '--verify', 'HEAD').strip
     raise Invalid unless WorkRelayVerify::REVISION.match?(head)
+
+    head
+  rescue Invalid
+    raise WorkRelaySupervisor::InvalidWorkspace
+  end
+
+  # Keep uncommitted work identifiable without staging or publishing it.
+  def revision
+    head = checkout_head
     return head if git('status', '--porcelain', '--untracked-files=all').empty?
 
     hash = Digest::SHA256.new.update(head)
+    # A validator may inspect staged content even when worktree bytes stay fixed.
+    hash.update(Digest::SHA256.digest(git('ls-files', '--stage', '-z')))
     git('ls-files', '-z', '--cached', '--others', '--exclude-standard').split("\0").sort.each do |name|
       file = File.join(@workspace, name)
       hash.update(name).update("\0")
