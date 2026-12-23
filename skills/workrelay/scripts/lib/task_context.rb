@@ -27,6 +27,12 @@ module WorkRelayTaskContext
     hints.empty? ? packet : packet.merge('guidance' => hints)
   end
 
+  def live_result(data, workspace:, features: GUIDANCE)
+    return data.slice('action') if data['action'] == 'provisional'
+
+    for_turn(:repair, data, workspace: workspace, features: features).slice('action', 'failures', 'guidance')
+  end
+
   def compact(data)
     return data if data.fetch('failures').empty?
 

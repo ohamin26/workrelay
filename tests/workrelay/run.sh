@@ -11,6 +11,8 @@ for suite in \
   test-decision-notice.rb \
   test-supervised-agent.rb \
   test-supervised-process.rb \
+  test-live-claude.rb \
+  test-live-codex.rb \
   test-supervisor.rb \
   test-repair-guidance.rb \
   test-supervise-cli.rb \
