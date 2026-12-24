@@ -69,6 +69,10 @@ export function taskRunIds(intake: Intake): string[] {
     .map(name => name.slice(prefix.length, -suffix.length));
 }
 
+export function feedbackStopFilename(intake: Intake, run: string): string {
+  return `${intake.task}.${run}.feedback-stop.json`;
+}
+
 function validRunCount(value: unknown, total: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < total;
 }
