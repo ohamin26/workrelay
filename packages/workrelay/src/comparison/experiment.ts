@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { intake, parseReceipt } from '../core/intake.js';
 import { binding, bindOnce, validated } from '../core/route.js';
 import { currentPlan, freezePlan } from '../core/plan.js';
+import { checkpointPath, readCheckpoint } from '../core/checkpoint.js';
 import { completedRun } from '../core/verification.js';
 import { localPrerequisites } from '../core/eligibility.js';
 import { decide, history } from '../core/feedback.js';
@@ -59,6 +61,10 @@ export async function experiment(drive: Drive) {
       }
       const journal = () => readJournal(key);
       const current = journal();
+      if (!fresh && (current.actions.length || current.waits.length) &&
+          !present(join(directory, 'ts-checkpoint.json')) && !present(join(directory, 'graph-checkpoints.json'))) {
+        throw Error('Lost checkpoint with outstanding execution evidence.');
+      }
       const run = current.run;
       const plan = currentPlan(input);
       const [execution, pin] = validated(input);
@@ -85,23 +91,40 @@ export async function experiment(drive: Drive) {
       const repaired = () => already('repair')?.attempt?.result?.status === 'success';
       const fail = () => initial === 'verify' && !repaired();
       const verification = () => fail() ? 'blocked' : 'passed';
+      // The fixture submits a distinct, bound response. Resuming alone
+      // cannot manufacture a decision or bind an answer to a new wait.
+      const responsePath = join(core, 'answer.json');
       function reference() {
         const state = journal();
         const wait = state.waits[0];
-        if (!wait || scenario === 'pending' || (fresh && scenario === 'review')) return null;
-        const response = { runId: scenario === 'foreign' ? 'foreign' : run.runId, waitingId: wait.id, id: 'approved' };
-        if (response.runId !== run.runId || response.waitingId !== wait.id) return null;
-        return state.actions.find(a => a.approval?.waitingId === wait.id)?.approval?.decisionId ?? response.id;
+        if (!wait || !present(responsePath)) return null;
+        const response: unknown = JSON.parse(readPrivate(responsePath, 'Approval response'));
+        const expected = { runId: run.runId, waitingId: wait.id, target: wait.target, id: 'approved' };
+        if (!isDeepStrictEqual(response, expected)) return null;
+        const saved = state.actions.find(a => a.approval?.waitingId === wait.id)?.approval;
+        return !saved || saved.decisionId === expected.id ? expected.id : null;
       }
 
+      let observedExisting = false, feedbackCalls = 0;
+      let restoredRun: string | null = null, repairSlot: string | null = null;
+      function stopped(reason: string): Phase {
+        if (!has('stop-reason')) witness('stop-reason', reason);
+        return 'stopped';
+      }
       async function worker(kind: 'start' | 'repair'): Promise<Phase> {
         if (!authorized(target)) return 'stopped';
+        const assignment = kind === 'repair' ?
+          history(input, execution, pin).find(item => item.run === already('blocked')?.id) : null;
+        if (kind === 'repair' && (!assignment || !already('blocked')?.attempt?.result ||
+          (needsApproval.has(scenario) && !already(kind)?.approval))) throw Error('Unproven repair assignment.');
+        if (kind === 'start' && initial !== 'start') throw Error('No initial worker authorized.');
         const action = already(kind) ?? await reserveAction(run, seed(kind, kind), authorized);
         if (action.kind !== kind || (kind === 'repair' && needsApproval.has(scenario) && !action.approval)) return 'stopped';
         let attempt = action.attempt;
         if (!attempt) {
           attempt = await recordAttempt(run, action.id, authorized);
           crash('unknown');
+          if (assignment) repairSlot = 'repair-' + assignment.attempt;
           witness(kind, attempt.id);
           crash('worker');
           witness(kind + '-ack', attempt.id);
@@ -110,7 +133,8 @@ export async function experiment(drive: Drive) {
         }
         // A surviving provider double exposes its durable start or acknowledgement
         // by attempt ID. An orphan attempt has no right to dispatch a new worker.
-        if (!has(kind) || readPrivate(effect(kind), 'Provider start') !== attempt.id) return 'stopped';
+        if (!has(kind) || readPrivate(effect(kind), 'Provider start') !== attempt.id) return stopped('unknown-delivery');
+        observedExisting ||= action.attempt !== null;
         if (!has(kind + '-ack')) witness(kind + '-ack', attempt.id);
         if (readPrivate(effect(kind + '-ack'), 'Provider acknowledgement') !== attempt.id) return 'stopped';
         await confirmAttempt(run, action.id, attempt.id, { status: 'success', evidenceSha256: sha256(attempt.id) });
@@ -118,15 +142,23 @@ export async function experiment(drive: Drive) {
       }
 
       async function check(): Promise<Phase> {
+        if (initial === 'start' && already('start')?.attempt?.result?.status !== 'success') {
+          throw Error('Missing initial worker result.');
+        }
         const slot = verification();
         const action = await reserveAction(run, seed(slot, 'verify'), authorized);
         const attempt = action.attempt ?? await recordAttempt(run, action.id, authorized);
         const path = join(log, task + '.' + action.id + '.verification.json');
         if (action.attempt && !present(path)) return 'stopped';
         await withTaskLock(log, task, () => {
+          const missingSummary = present(path) && !present(checkpointPath(input));
           observe(input, action.id, head, fail());
           crash('verification');
           restoreSummary(input, action.id);
+          if (missingSummary) {
+            const notes = readCheckpoint(input, checkpointPath(input)).notes as { lastRun: string };
+            restoredRun = notes.lastRun;
+          }
         });
         await confirmAttempt(run, action.id, attempt.id, {
           status: fail() ? 'failure' : 'success', evidenceSha256: sha256(readPrivate(path, 'Observation')),
@@ -137,6 +169,7 @@ export async function experiment(drive: Drive) {
       async function feedback(): Promise<Phase> {
         const action = already(verification());
         if (!action?.attempt?.result) return 'stopped';
+        if (action.slot === 'blocked') feedbackCalls++;
         const response = await withTaskLock(log, task, () => decide(input, {
           '--run': action.id, '--revision': head, '--access': 'allowed',
         }));
@@ -145,7 +178,13 @@ export async function experiment(drive: Drive) {
         if (!history(input, execution, pin).some(item => item.run === action.id)) return 'stopped';
         crash('assignment');
         if (!needsApproval.has(scenario)) return 'repair';
-        await beginWait(run, seed('repair', 'repair'));
+        const waiting = await beginWait(run, seed('repair', 'repair'));
+        if (fresh && scenario !== 'pending' && scenario !== 'review') {
+          savePrivate(core, 'answer.json', line({
+            runId: scenario === 'foreign' ? 'another-run' : run.runId,
+            waitingId: waiting.id, target: waiting.target, id: 'approved',
+          }));
+        }
         return scenario === 'review' ? 'review' : 'approval';
       }
 
@@ -156,7 +195,11 @@ export async function experiment(drive: Drive) {
           case 'feedback': return feedback();
           case 'approval': case 'review': {
             const wait = journal().waits[0];
-            if (!wait || !ref || ref !== reference() || !authorized(wait.target)) return 'stopped';
+            if (!wait || !ref || ref !== reference()) return stopped('invalid-reference');
+            if (!live.allowed) return stopped('revoked');
+            if (live.revision !== wait.target.revision) return stopped('head-changed');
+            if (live.planSha256 !== wait.target.planSha256) return stopped('plan-changed');
+            if (!authorized(wait.target)) return stopped('stale');
             await acceptDecision(run, { waitingId: wait.id, decisionId: ref, target }, authorized);
             for (const boundary of ['approval', 'revoked', 'head', 'plan']) crash(boundary);
             return 'repair';
@@ -187,7 +230,9 @@ export async function experiment(drive: Drive) {
       const duplicates = duplicate(workers.map(a => a.kind)) + duplicate(data.actions.map(a => a.slot)) +
         duplicate(data.actions.flatMap(a => a.approval ? [a.approval.waitingId] : []));
       process.stdout.write(line({ state, starts: Number(has('start')), repairs: Number(has('repair')), attempts,
-        assigned, verifications, approvals, prompts: data.waits.length, sealed, duplicates }));
+        assigned, verifications, approvals, prompts: data.waits.length, sealed, duplicates,
+        feedbackCalls, restoredRun, observedExisting, repairSlot,
+        reason: has('stop-reason') ? readPrivate(effect('stop-reason'), 'Stop reason') : null }));
     });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ERR_WORKRELAY_LOCK_BUSY') throw error;

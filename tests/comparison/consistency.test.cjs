@@ -69,3 +69,48 @@ for (const engine of ['ts', 'tg']) {
     }
   });
 }
+
+for (const engine of ['ts','tg']) {
+  test(engine + ': resume requires a decision for the current run, wait and target', t => {
+    const {workspace, snapshot, invoke} = create(t, engine, 'pending');
+    const before = snapshot();
+    const runId = JSON.parse(before['compare.intake.json'][1]).runId;
+    const wait = JSON.parse(before['compare.journal.json'][1]).waits[0];
+    const answer = { runId, waitingId:wait.id, target:wait.target, id:'approved' };
+    const file = path.join(workspace, 'core', 'answer.json');
+    for (const wrong of [null,{ runId:'foreign' },{ waitingId:'another' },{ target:{ ...wait.target, revision:'2'.repeat(40) } }]) {
+      if (wrong) fs.writeFileSync(file, JSON.stringify({ ...answer, ...wrong }), {mode:0o600});
+      const result = invoke('resume', 2);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(JSON.parse(result.stdout).state, 'waiting');
+      assert.deepEqual(snapshot(), before);
+    }
+    fs.writeFileSync(file, JSON.stringify(answer));
+    for (let replay=0;replay<2;replay++) {
+      const result = invoke('resume', 2);
+      assert.equal(result.status, 0, result.stderr);
+      const row = JSON.parse(result.stdout);
+      assert.deepEqual([row.state, row.approvals, row.repairs, row.prompts], ['verified',1,1,1]);
+    }
+  });
+
+  test(engine + ': lost checkpoint cannot re-enter an already active run', t => {
+    const {workspace, snapshot, invoke} = create(t, engine, 'worker');
+    const before = snapshot();
+    const dir = path.join(workspace, 'engine');
+    for (const name of fs.readdirSync(dir)) {
+      if (name.endsWith('.json')) fs.unlinkSync(path.join(dir,name));
+    }
+    assert.notEqual(invoke('resume').status, 0);
+    assert.deepEqual(snapshot(), before);
+  });
+}
+
+test('an ahead repair phase without an assignment cannot even reserve an attempt', t => {
+  const {workspace, snapshot, invoke} = create(t, 'ts', 'first');
+  const before = snapshot();
+  const runId = JSON.parse(before['compare.intake.json'][1]).runId;
+  fs.writeFileSync(path.join(workspace, 'engine', 'ts-checkpoint.json'), JSON.stringify({runId,phase:'repair'}), {mode:0o600});
+  assert.notEqual(invoke('resume').status, 0);
+  assert.deepEqual(snapshot(), before);
+});

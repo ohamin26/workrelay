@@ -161,13 +161,21 @@ async function trial(engine, scenario, replay) {
     const startDone = performance.now();
     checkProcess(row.start, 'start', clean ? result : waiting, row.errors, { killed: !clean && !needsWait });
     if (row.errors.length) return row;
+    if (needsWait) {
+      const read = name => JSON.parse(fs.readFileSync(path.join(directory, 'log', name), 'utf8'));
+      const wait = read('compare.journal.json').waits[0];
+      const runId = read('compare.intake.json').runId;
+      fs.writeFileSync(path.join(directory, 'core', 'answer.json'), JSON.stringify({
+        runId, waitingId: wait.id, target: wait.target, id: 'approved',
+      }), { mode: 0o600, flag: 'wx' });
+    }
     if (!clean) {
       const resumeBegan = performance.now();
       const first = invoke(engine, directory, scenario, 'resume', resumeVersion);
       const second = invoke(engine, directory, scenario, 'resume', resumeVersion);
       row.resumes = await Promise.all([first, second]);
       const finished = performance.now();
-      row.times = { startMs: startDone - began, resumeMs: finished - resumeBegan, totalMs: finished - began };
+      row.times = { startMs: startDone - began, resumeMs: finished - resumeBegan, totalMs: (startDone - began) + (finished - resumeBegan) };
       row.resumes.forEach((output, index) =>
         checkProcess(output, 'resume ' + (index + 1), result, row.errors, { allowBusy: true }));
       if (!row.resumes.some(output => output.result?.state === result.state)) {
