@@ -26,6 +26,28 @@ function notices(inputs) {
   });
 }
 
+const offlinePlugin = {
+  name: 'offline-only',
+  setup(builder) {
+    builder.onResolve({ filter: /^ws$/ }, () => ({ path: 'ws', namespace: 'offline' }));
+    builder.onLoad({ filter: /.*/, namespace: 'offline' }, () => ({
+      contents: 'throw Error("Remote WebSocket transport disabled for WorkRelay probes")'
+    }));
+  }
+};
+
+function bundleNotices(result, usesGraph) {
+  const [output] = Object.values(result.metafile.outputs);
+  const unresolved = output.imports.filter(m => !isBuiltin(m.path));
+  if (unresolved.length) throw new Error('Unexpected external module ' + JSON.stringify(unresolved));
+  const inventory = notices(output.inputs);
+  if ((!usesGraph && inventory.length) ||
+      (usesGraph && !inventory.some(m => m.startsWith('@langchain/langgraph@')))) {
+    throw new Error('Expected separate dependency graphs for the two candidates');
+  }
+  return inventory.join('\n') || 'No bundled third-party modules.\n';
+}
+
 async function bundle(engine) {
   const out = path.join(root, '.candidate', engine);
   const result = await build({
@@ -34,30 +56,19 @@ async function bundle(engine) {
     platform: 'node', target: 'node22', bundle: true, minify: true, format: 'cjs',
     legalComments: 'inline', metafile: true, write: false,
     // The offline probe never uses the optional remote tracing transport.
-    plugins: [{
-      name: 'offline-only',
-      setup(builder) {
-        builder.onResolve({ filter: /^ws$/ }, () => ({ path: 'ws', namespace: 'offline' }));
-        builder.onLoad({ filter: /.*/, namespace: 'offline' }, () => ({
-          contents: 'throw Error("Remote WebSocket transport disabled for WorkRelay probes")'
-        }));
-      }
-    }]
+    plugins: [offlinePlugin]
   });
-  const [output] = Object.values(result.metafile.outputs);
-  const unresolved = output.imports.filter(m => !isBuiltin(m.path));
-  if (unresolved.length) throw new Error('Unexpected external module ' + JSON.stringify(unresolved));
-  const inventory = notices(output.inputs);
-  if ((engine === 'direct' && inventory.length) ||
-      (engine === 'graph' && !inventory.some(m => m.startsWith('@langchain/langgraph@')))) {
-    throw new Error('Expected separate dependency graphs for the two candidates');
-  }
+  const notice = bundleNotices(result, engine === 'graph');
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync(path.join(out, 'workrelay.cjs'), result.outputFiles[0].contents);
-  fs.writeFileSync(path.join(out, 'NOTICE.txt'), inventory.join('\n') || 'No bundled third-party modules.\n');
+  fs.writeFileSync(path.join(out, 'NOTICE.txt'), notice);
 }
 
-Promise.all(['direct', 'graph'].map(bundle)).catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  Promise.all(['direct', 'graph'].map(bundle)).catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { offlinePlugin, bundleNotices };

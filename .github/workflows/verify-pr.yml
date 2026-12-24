@@ -10,7 +10,7 @@ jobs:
   candidates:
     name: Runtime feasibility (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -34,6 +34,21 @@ jobs:
       - run: npm run test:storage
       - run: npm run test:verification
       - run: npm run test:remote
+      - run: npm run build:comparison
+      - run: npm run test:comparison
+      - run: npm run test:supervision
+        env:
+          WORKRELAY_REQUIRE_ISOLATION: "1"
+      - name: Measure supervisor candidates with balanced execution order
+        if: github.head_ref == 'test/supervisor-comparison'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/comparison/install.cjs > install.json
+          result=0
+          node tests/comparison/bench.cjs 12 > trials.json || result=$?
+          node tests/comparison/evidence.cjs
+          exit "$result"
   verify:
     name: WorkRelay PR verification
     needs: candidates
