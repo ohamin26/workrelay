@@ -1,0 +1,207 @@
+import { randomUUID } from 'node:crypto';
+import { lstatSync, realpathSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { intakeSnapshot, type Intake } from '../core/intake.js';
+import { localPrerequisites, validateBranch } from '../core/eligibility.js';
+import { completedRun } from '../core/verification.js';
+import {
+  descriptiveText, InvalidInput, json, line, object, present, pretty, readPrivate, readRegular,
+  RecordError, savePrivate, sha256, type Fields,
+} from '../storage/files.js';
+import { withSupervisorLock, withTaskLock } from '../storage/lock.js';
+import { inspectPullRequest } from './pull-request.js';
+
+type Result = { code: number; stdout: string; stderr?: string };
+type Options = Record<string, string>;
+const required = ['--intake','--run','--checkout','--branch'];
+const optional = ['--title','--body-file'];
+const help = (finish: boolean) => 'Usage: node workrelay.cjs ' + (finish ? 'finish --provider codex|claude' : 'handoff') +
+  ' --intake RECEIPT.json --run RUN --checkout PATH --branch BRANCH\n' +
+  '       [--publish --title TITLE --body-file REVIEWED.md]\n\n' +
+  'Check the exact open PR. GitHub is read-only by default. Never pushes or merges.\n';
+
+function parse(args: string[], finish: boolean): Options {
+  const options: Options = {};
+  const allowed = [...required, ...optional, ...(finish ? ['--provider'] : [])];
+  for (let i=0; i<args.length; i++) {
+    const key = args[i]!;
+    if (Object.hasOwn(options, key)) throw new InvalidInput('Handoff options may not be repeated.');
+    if (key === '--publish') { options[key] = 'yes'; continue; }
+    if (!allowed.includes(key)) throw new InvalidInput('Unknown handoff option.');
+    const value = args[++i];
+    if (!value || value.startsWith('--')) throw new InvalidInput('A required option value is missing.');
+    options[key] = value;
+  }
+  if (finish && !options['--provider']) throw new InvalidInput('A supervisor provider is required.');
+  if (finish && !['codex','claude'].includes(options['--provider']!)) throw new InvalidInput('Supply one supported supervisor provider.');
+  if (!required.every(key => options[key])) throw new InvalidInput('An intake, verification run, checkout, and branch are required.');
+  if (optional.some(key => Boolean(options[key]) !== Boolean(options['--publish']))) {
+    throw new InvalidInput('Use --publish only with both an explicit title and a reviewed body file.');
+  }
+  return options;
+}
+
+export function ensureRecord(records:string, name:string, expected:unknown, create:boolean) {
+  const file = join(records,name);
+  if (!present(file)) {
+    if (create) savePrivate(records,name,pretty(expected));
+    return;
+  }
+  const data = json(readPrivate(file,'Handoff record'),'Handoff record');
+  if (!isDeepStrictEqual(data, expected)) throw new RecordError('Existing handoff record conflicts with this branch or verified PR.');
+}
+
+export const loadIntake = intakeSnapshot;
+export async function withRemoteLock<T>(input: Intake, action:()=>T): Promise<T> {
+  try {
+    return await withTaskLock(input.records,input.task,() => {
+      const selected = loadIntake(join(input.records,input.task + '.intake.json'));
+      if (selected.sha256 !== input.sha256) throw new InvalidInput('Intake changed while locking.');
+      return action();
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code?.startsWith('ERR_WORKRELAY_LOCK_')) {
+      throw new RecordError('Cannot lock this task. Another verification, handoff or merge may be in progress.');
+    }
+    throw error;
+  }
+}
+
+export function localRequirements(options:Options, intake:Intake) {
+  const [completed, execution] = completedRun(intake,options['--run']!);
+  const destination = localPrerequisites(intake,completed,execution);
+  const {target,base} = destination;
+  const branch = options['--branch']!;
+  if (execution.owner !== 'registered-session') validateBranch(destination,branch);
+  const checkout = realpathSync(options['--checkout']!);
+  if (!lstatSync(checkout).isDirectory()) throw new InvalidInput('A Git checkout directory is required.');
+  if (execution.owner === 'registered-session' && (execution.session?.worktreePath !== checkout ||
+      execution.session.branch !== branch)) throw new InvalidInput('Use the worktree and branch from the selected registered execution session.');
+  const pin = {schemaVersion:1,task:intake.task,intakeSha256:intake.sha256,target,base,branch};
+  return {completed, checkout, pin};
+}
+
+function reviewed(options:Options, records:string) {
+  if (!options['--publish']) return;
+  const title = descriptiveText(options['--title'],'PR title');
+  if (Buffer.byteLength(title) > 256) throw new InvalidInput('PR title must be valid UTF-8 and at most 256 bytes.');
+  const name = resolve(options['--body-file']!);
+  const path = realpathSync(name);
+  const check = () => {
+    const stat = lstatSync(name);
+    if (!stat.isFile() || stat.nlink !== 1 || path.startsWith(records + '/') || realpathSync(name) !== path) {
+      throw new InvalidInput('Expected a reviewed regular file outside the private records directory.');
+    }
+    return [stat.dev,stat.ino,stat.size,stat.mtimeMs];
+  };
+  const prior = check();
+  const body = readRegular(path,64*1024,'PR body');
+  if (!isDeepStrictEqual(prior,check())) throw new InvalidInput('The reviewed PR body changed.');
+  return {title,body};
+}
+
+function verifiedStatus(input:Intake, options:Options) {
+  const path = join(input.records,input.task + '.supervisor-status.json');
+  if (!present(path)) throw new InvalidInput('Choose the verified run from the selected supervisor.');
+  const status = object(json(readPrivate(path,'Supervisor status'),'Supervisor status'),
+    ['schemaVersion','task','intakeSha256','provider','state','run','restarts','repairs','reason','notice'],'Supervisor status');
+  if (status.schemaVersion !== 1 || status.task !== input.task || status.intakeSha256 !== input.sha256 ||
+      status.state !== 'verified' || status.reason !== 'verified' || status.provider !== options['--provider'] ||
+      status.run !== options['--run'] || status.notice !== null ||
+      ![status.restarts,status.repairs].every(n => typeof n === 'number' && Number.isSafeInteger(n) && n>=0)) {
+    throw new InvalidInput('Choose the verified run from the selected supervisor.');
+  }
+}
+
+function blocked(status:string, hint:string): Result {
+  return {code:1,stdout:line({status}),stderr:'Error: ' + hint + '\n'};
+}
+
+function reconcile(input:Intake, options:Options, boundary:(name:string)=>void): Result {
+  const {task,records} = input;
+  if (options['--provider']) verifiedStatus(input, options);
+  const local = localRequirements(options,input);
+  const {completed, checkout, pin} = local;
+  const {target,base,branch} = pin;
+  const revision = completed.revision;
+  const identity = task + '.handoff-pr.json';
+  const receipt = task + '.' + completed.run + '.handoff.json';
+  const pinName = task + '.handoff-pin.json';
+  const attemptName = task + '.publish-attempt.json';
+  const marker = join(records,attemptName);
+  const exists = (name:string) => present(join(records,name));
+  const pending = () => blocked('unconfirmed','The previous publication is unconfirmed. Inspect the recorded attempt and PR. No new request was sent.');
+  ensureRecord(records,pinName,pin,false);
+  const publication = reviewed(options,records);
+  let prior: Fields | undefined;
+  if (present(marker)) {
+    prior = object(json(readPrivate(marker,'Publication attempt'),'Publication attempt'),
+      [...Object.keys(pin),'attemptId','verifiedHead','payloadSha256','run','planSha256','status'],'Publication attempt');
+    if (prior.status !== 'unconfirmed' || !Object.entries(pin).every(([k,v])=>prior![k]===v) ||
+        !/^[a-f0-9-]{36}$/.test(String(prior.attemptId)) || !/^[a-f0-9]{64}$/.test(String(prior.payloadSha256)) ||
+        !/^[a-f0-9]{64}$/.test(String(prior.planSha256))) throw new RecordError('Conflicting publication marker.');
+  }
+  const check = () => {
+    const current = loadIntake(options['--intake']!);
+    if (current.sha256 !== input.sha256 || !isDeepStrictEqual(local,localRequirements(options,current))) {
+      throw new RecordError('The intake, execution binding or verification changed during handoff. Inspect GitHub before retrying.');
+    }
+    if (options['--provider']) verifiedStatus(current,options);
+  };
+  let sent = false;
+  const observed = inspectPullRequest({
+    target,base,branch,revision,checkout,task,publication:prior ? undefined : publication,
+    beforePublish() {
+      if (!publication || prior || exists(identity) || exists(receipt) || present(marker)) {
+        throw new RecordError('A previous handoff or publication attempt exists. No replacement was opened.');
+      }
+      check();
+      if (!isDeepStrictEqual(publication,reviewed(options,records))) throw new InvalidInput('The reviewed publication changed.');
+      ensureRecord(records,pinName,pin,true);
+      savePrivate(records,attemptName,pretty({...pin,attemptId:randomUUID(),verifiedHead:revision,
+        payloadSha256:sha256(line(publication)),run:completed.run,planSha256:completed.planSha256,status:'unconfirmed'}));
+      boundary('before-post');
+      sent = true;
+    },
+  });
+  if (sent) boundary('after-post');
+  if (!['open','created'].includes(observed.status)) {
+    if ((sent || prior) && !exists(identity) && ['no_pr','blocked'].includes(observed.status)) return pending();
+    return blocked(observed.status, observed.status === 'no_pr' ?
+      'No open PR matches. Confirm publication authority and use --publish with a reviewed title and body.' :
+      observed.nextAction ?? 'Inspect GitHub and retry the read-only handoff.');
+  }
+  const prUrl = observed.prUrl;
+  const prefix = 'https://github.com/' + target + '/pull/';
+  if (![observed.localHead,observed.remoteHead,observed.prHead,observed.verifiedHead].every(h=>h===revision) ||
+      !prUrl || !prUrl.toLowerCase().startsWith(prefix.toLowerCase()) || !/^[1-9][0-9]*$/.test(prUrl.slice(prefix.length))) {
+    throw new RecordError('Could not confirm the canonical open PR URL and verified commit.');
+  }
+  if (prior && !exists(identity) && prior.verifiedHead !== revision) return pending();
+  check();
+  ensureRecord(records,pinName,pin,true);
+  ensureRecord(records,identity,{...pin,prUrl},true);
+  const summary = {status:'handed_off',target,base,branch,verifiedHead:revision,prUrl};
+  ensureRecord(records,receipt,{...summary,schemaVersion:1,task,run:completed.run,
+    intakeSha256:input.sha256,planSha256:completed.planSha256},true);
+  return {code:0,stdout:line(summary)};
+}
+
+async function execute(args:string[],finish:boolean,boundary:(name:string)=>void): Promise<Result> {
+  if (args.length === 1 && ['-h','--help'].includes(args[0]!)) return {code:0,stdout:help(finish)};
+  try {
+    const options = parse(args,finish);
+    const input = loadIntake(options['--intake']!);
+    const act = () => withRemoteLock(input,()=>reconcile(input,options,boundary));
+    return await (finish ? withSupervisorLock(input.records,input.task,act) : act());
+  } catch (error) {
+    const known = error instanceof InvalidInput || error instanceof RecordError;
+    const locked = (error as NodeJS.ErrnoException).code?.startsWith('ERR_WORKRELAY_LOCK_');
+    const message = locked ? 'Supervisor busy or unsafe lock.' :
+      known ? error.message : 'Cannot safely process the handoff inputs or private records.';
+    return {code:error instanceof InvalidInput ? 64 : known || locked ? 73 : 74,stdout:'',stderr:'Error: ' + message + '\n'};
+  }
+}
+export function handoff(args:string[], boundary:(name:string)=>void = () => {}) { return execute(args,false,boundary); }
+export function finish(args:string[]) { return execute(args,true,()=>{}); }

@@ -33,6 +33,7 @@ jobs:
       - run: npm run test:feasibility
       - run: npm run test:storage
       - run: npm run test:verification
+      - run: npm run test:remote
       - name: Check direct and supervised local contracts against the candidate
         run: WORKRELAY_MIGRATION_LOCAL_RUNTIME="$PWD/.candidate/common/workrelay.cjs" node --test tests/migration/local.test.cjs
       - run: npm run build:comparison

@@ -8,6 +8,7 @@
     "build": "node scripts/build-lock.cjs && node scripts/build-core.cjs && node scripts/build-candidates.cjs",
     "pack:workrelay:candidate": "node scripts/pack-candidates.cjs",
     "test:verification": "node --test tests/verification/*.test.cjs && node tests/verification/direct.cjs",
+    "test:remote": "node --test --test-concurrency=2 tests/remote/*.test.cjs",
     "build:comparison": "node scripts/build-comparison.cjs",
     "test:comparison": "node --test tests/comparison/*.test.cjs",
     "test:supervision": "node --test --test-concurrency=3 tests/supervision/*.test.cjs",
