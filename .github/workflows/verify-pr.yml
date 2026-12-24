@@ -7,11 +7,40 @@ permissions:
   contents: read
 
 jobs:
+  candidates:
+    name: Runtime feasibility (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Check original and isolated candidate packaging
+        run: |
+          npm run pack:workrelay -- --out-dir "$RUNNER_TEMP/original"
+          npm run pack:workrelay:candidate -- --out-dir "$RUNNER_TEMP/probes"
+      - run: npm run test:feasibility
   verify:
     name: WorkRelay PR verification
+    needs: candidates
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Require successful candidate checks on both platforms
+        if: ${{ needs.candidates.result != 'success' }}
+        run: exit 1
       - name: Check source branch name
         shell: bash
         env:

@@ -1,0 +1,52 @@
+{
+  "provider": "codex",
+  "version": "0.179.0",
+  "pass": true,
+  "cases": [
+    {
+      "boundary": "before_delivery",
+      "stateAtKill": "idle",
+      "decision": "dispatch_once",
+      "recovered": true,
+      "supervisorKilled": true,
+      "summaryAbsent": true,
+      "workerStarts": 1,
+      "workerExit": 0,
+      "workerSignal": null,
+      "attachedSession": true,
+      "receivedToken": true,
+      "workerGroupExited": true,
+      "missingEvidenceStopped": true
+    },
+    {
+      "boundary": "after_start_before_ack",
+      "stateAtKill": "started",
+      "decision": "observe_existing",
+      "recovered": true,
+      "supervisorKilled": true,
+      "summaryAbsent": true,
+      "workerStarts": 1,
+      "workerExit": 0,
+      "workerSignal": null,
+      "attachedSession": true,
+      "receivedToken": true,
+      "workerGroupExited": true,
+      "missingEvidenceStopped": true
+    },
+    {
+      "boundary": "after_exit_before_summary",
+      "stateAtKill": "exited",
+      "decision": "recover_result",
+      "recovered": true,
+      "supervisorKilled": true,
+      "summaryAbsent": true,
+      "workerStarts": 1,
+      "workerExit": 0,
+      "workerSignal": null,
+      "attachedSession": true,
+      "receivedToken": true,
+      "workerGroupExited": true,
+      "missingEvidenceStopped": true
+    }
+  ]
+}
