@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { Intake } from '../core/intake.js';
 import {
-  boundedUtf8, INPUT_LIMIT, InvalidInput, json, line, object, ownedDirectory, replacePrivate, savePrivate, slug,
+  boundedUtf8, INPUT_LIMIT, InvalidInput, json, line, object, ownedDirectory, RecordInTransition, replacePrivate, savePrivate, slug,
   type Fields,
 } from '../storage/files.js';
 
@@ -98,9 +98,12 @@ function readRecord(intake: Intake): { data: Fields; raw: string } | null {
     try {
       const stat = fstatSync(fd, { bigint: true });
       if (!process.geteuid || !stat.isFile() || stat.uid !== BigInt(process.geteuid()) ||
-          (stat.mode & 0o777n) !== 0o600n || stat.nlink > 1n) {
+          (stat.mode & 0o777n) !== 0o600n || stat.nlink > 2n) {
         throw new InvalidInput('Invalid private supervisor status file.');
       }
+      // savePrivate links the first status before removing its temporary name.
+      // Never read a linked file, even if the writer is about to unlink it.
+      if (stat.nlink === 2n) throw new RecordInTransition('Linked supervisor status file.');
       // Atomic replacement may unlink this already open snapshot.
       raw = boundedUtf8(fd, INPUT_LIMIT, 'Supervisor status');
       const named = ownedDirectory(intake.records);

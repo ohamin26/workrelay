@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fstatSync } from 'node:fs';
-import { InvalidInput, line, slug } from '../storage/files.js';
+import { setTimeout as delay } from 'node:timers/promises';
+import { InvalidInput, line, RecordInTransition, slug } from '../storage/files.js';
 import { features } from './context.js';
 import { readNotice } from './notice.js';
 import { loadIntake, run } from './run.js';
@@ -154,6 +155,20 @@ async function background(command: string, args: string[], signal: AbortSignal):
   return waitForLaunch(child, signal);
 }
 
+async function queryStatus(intake: string): Promise<Reply> {
+  // Never take the writer's lock or reuse a partial read. Only this read-only
+  // command can restart inspection when the journal or notice is published.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const status = readNotice(loadIntake(intake));
+      return { code: 0, stdout: line(status ?? { state: 'idle' }) };
+    } catch (error) {
+      if (!(error instanceof RecordInTransition) || attempt >= 2) throw error;
+      await delay(5);
+    }
+  }
+}
+
 export async function supervise(args: string[]): Promise<Reply> {
   if (args.length === 1 && (args[0] === '-h' || args[0] === '--help')) return { code: 0, stdout: usage };
   const internal = args[0] === childFlag;
@@ -164,7 +179,7 @@ export async function supervise(args: string[]): Promise<Reply> {
     const intake = options.get('--intake');
     if (typeof intake !== 'string') invalid();
     if (command === 'status' && !internal && options.size === 1) {
-      return { code: 0, stdout: line(readNotice(await loadIntake(intake)) ?? { state: 'idle' }) };
+      return await queryStatus(intake);
     }
     if (command !== 'run' && command !== 'resume') invalid();
 

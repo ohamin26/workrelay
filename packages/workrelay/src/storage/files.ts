@@ -7,6 +7,9 @@ import { basename, dirname, join } from 'node:path';
 import { withTaskLock } from './lock.js';
 
 export class InvalidInput extends Error {}
+// A reader raced an atomic publication. Still fail closed unless the caller
+// explicitly starts a fresh, read-only inspection.
+export class RecordInTransition extends InvalidInput {}
 export class RecordError extends Error {}
 export type Fields = Record<string, unknown>;
 export const INPUT_LIMIT = 1024 * 1024;
@@ -131,10 +134,14 @@ function readChecked<T>(path: string, label: string, restricted: boolean, read: 
     const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     try {
       const before = fstatSync(fd, { bigint: true });
-      if (!same(before, original) || !check(before)) throw new InvalidInput(label + ' changed while opening it.');
+      if (!same(before, original) || (restricted && before.nlink === 0n)) {
+        throw new RecordInTransition(label + ' changed while opening it.');
+      }
+      if (!check(before)) throw new InvalidInput(label + ' changed while opening it.');
       const data = read(fd);
       const after = stat(path);
-      if (!same(before, after) || !check(after) || before.ctimeNs !== after.ctimeNs) {
+      if (!same(before, after)) throw new RecordInTransition(label + ' changed while reading it.');
+      if (!check(after) || before.ctimeNs !== after.ctimeNs) {
         throw new InvalidInput(label + ' changed while reading it.');
       }
       return data;
