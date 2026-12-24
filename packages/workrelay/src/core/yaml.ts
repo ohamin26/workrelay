@@ -4,8 +4,8 @@ export class YamlError extends Error {
   constructor() { super('Unsupported or ambiguous YAML configuration.'); }
 }
 
-const IGNORED_BLOCK = Symbol('YAML block text');
-type Value = null | boolean | number | string | Value[] | typeof IGNORED_BLOCK | { [key: string]: Value };
+const IGNORED_MULTILINE = Symbol('YAML multiline text');
+type Value = null | boolean | number | string | Value[] | typeof IGNORED_MULTILINE | { [key: string]: Value };
 type MapValue = { [key: string]: Value };
 type Line = { indent: number; text: string };
 
@@ -125,14 +125,14 @@ class BlockParser {
     return sequenceLine(first.text) ? this.sequence(indent, depth) : this.mapping(indent, depth);
   }
 
-  private blockText(parent: number, indicator: string): typeof IGNORED_BLOCK {
+  private blockText(parent: number, indicator: string): typeof IGNORED_MULTILINE {
     // Descriptions can be long folded or literal strings in pstack metadata.
     // They are opaque to the routing configuration. A path or name must be a
     // plain or quoted scalar so folding can never change a selected file.
     const parts = /^[>|](?:[+-]?([1-9]?)|([1-9])[+-])$/.exec(indicator);
     if (!parts) return failure();
     const first = this.lines[this.index];
-    if (!first || first.indent <= parent) return IGNORED_BLOCK;
+    if (!first || first.indent <= parent) return IGNORED_MULTILINE;
     const width = parts[1] || parts[2];
     const indent = width ? parent + Number(width) : first.indent;
     let next: Line | undefined;
@@ -140,7 +140,25 @@ class BlockParser {
       if (next.indent < indent) return failure();
       this.index++;
     }
-    return IGNORED_BLOCK;
+    return IGNORED_MULTILINE;
+  }
+
+  private wrappedScalar(text: string, parent: number): Value {
+    const value = scalar(text);
+    let next = this.lines[this.index];
+    if (!next || next.indent <= parent || typeof value !== 'string' || /^['"]/.test(text)) return value;
+
+    // Psych can wrap plain strings in archived metadata, including command
+    // strings. Parse the continuation as plain text without letting it supply
+    // the route's name or path. Quoted path folding is handled separately.
+    let joined = text;
+    while (next && next.indent > parent) {
+      if (sequenceLine(next.text) || mappingColon(next.text) >= 0) return failure();
+      joined += ' ' + next.text;
+      next = this.lines[++this.index];
+    }
+    if (typeof scalar(joined) !== 'string') return failure();
+    return IGNORED_MULTILINE;
   }
 
   private entry(map: MapValue, text: string, indent: number, depth: number): void {
@@ -158,7 +176,7 @@ class BlockParser {
     if (/^[>|]/.test(value)) {
       parsed = this.blockText(indent, value);
     } else if (value) {
-      parsed = scalar(value);
+      parsed = this.wrappedScalar(value, indent);
     } else if (next && (next.indent > indent || (next.indent === indent && sequenceLine(next.text)))) {
       parsed = this.block(next.indent, depth + 1);
     } else {
@@ -192,7 +210,7 @@ class BlockParser {
       } else if (!text && child && child.indent > indent) {
         values.push(this.block(child.indent, depth + 1));
       } else {
-        values.push(scalar(text));
+        values.push(this.wrappedScalar(text, indent));
       }
     }
     return values;

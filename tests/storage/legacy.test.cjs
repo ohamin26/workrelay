@@ -12,6 +12,9 @@ for (const [suite, commands] of Object.entries({
   'portable-intake': ['intake', 'request'],
   'execution-routing': ['intake', 'route'],
   'manage': ['manage', 'verify'],
+  'verification-evidence': ['verify'],
+  'feedback': ['feedback', 'verify'],
+  'workflow-status': ['status', 'verify'],
 })) {
   test('ported entry points pass original ' + suite + ' assertions', t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-adapter-'));
@@ -30,7 +33,7 @@ for (const [suite, commands] of Object.entries({
 }
 
 test('ported CLI diagnostics match the stage one contract', () => {
-  for (const command of ['intake', 'request', 'destination', 'route', 'verify', 'checkpoint', 'manage']) {
+  for (const command of ['intake', 'request', 'destination', 'route', 'verify', 'checkpoint', 'manage', 'feedback', 'status']) {
     const r = spawnSync(process.execPath, [candidate, command], { encoding: 'utf8' });
     assert.deepEqual([r.status, r.stdout, r.stderr], [64, '', invalid[command] + '\n']);
   }

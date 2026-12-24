@@ -4,10 +4,9 @@ import { isDeepStrictEqual } from 'node:util';
 import {
   descriptiveText, INPUT_LIMIT, InvalidInput, json, line, now, object,
   pretty, readPrivate, readRegular, recordedTime, RecordError, replacePrivate,
-  savePrivate, sha256, SKILL_VERSION, slug, version, withTask,
+  savePrivate, sha256, SKILL_VERSION, slug, version,
 } from '../storage/files.js';
 import type { Fields } from '../storage/files.js';
-import { intakeSnapshot } from './intake.js';
 import type { Criterion, Intake } from './intake.js';
 
 const PLAN_KEYS = ['schemaVersion', 'task', 'intakeSha256', 'intakeSkillVersion',
@@ -18,19 +17,6 @@ const REVISION_KEYS = ['schemaVersion', 'task', 'intakeSha256', 'verifierSkillVe
 const CHANGE_KEYS = ['previousPlanSha256', 'summary', 'reason', 'criteria'];
 const DIGEST = /^[a-f0-9]{64}$/;
 const RUNNER_WARNING = 'The archived runner cannot certify a revised plan. Required runner checks prevent this revision.';
-const USAGE = `Usage: node workrelay.cjs verify plan   --intake RECEIPT.json --criteria CRITERIA.json
-       node workrelay.cjs verify current --intake RECEIPT.json
-       node workrelay.cjs verify propose --intake RECEIPT.json --change CHANGE.json
-       node workrelay.cjs verify revise  --intake RECEIPT.json --change CHANGE.json
-                             --approve-change PROPOSAL_SHA256 --approval-ref DECISION_ID
-       node workrelay.cjs verify record --intake RECEIPT.json --run RUN --results RESULTS.json
-
-Freeze criteria or preview a change to the current plan. Only revise after
-explicit user approval of that proposal. Keep plans and proposals private.
-Save private local observations without executing checks or accessing remotes.
-Plan output is private. Record output contains only state and result counts.
-`;
-
 export type Plan = { planVersion: number; planSha256: string; criteria: Criterion[] };
 
 type Proposal = {
@@ -41,7 +27,7 @@ type Proposal = {
   runnerWarning?: string;
 };
 
-function planFilename(task: string): string {
+export function planFilename(task: string): string {
   return `${task}.verification-plan.json`;
 }
 
@@ -49,7 +35,7 @@ function approvalLog(task: string): string {
   return `${task}.approved-plans.sha256`;
 }
 
-function revisionPins(intake: Intake): [string, string][] {
+export function revisionPins(intake: Intake): [string, string][] {
   const prefix = `${intake.task}.verification-plan@`;
   const files = readdirSync(intake.records);
   const names = files.filter(name => name.startsWith(prefix));
@@ -151,7 +137,7 @@ function proposalFor(intake: Intake, current: Plan, data: unknown): Proposal {
   };
 }
 
-function proposeChange(intake: Intake, file: string, current = currentPlan(intake)): Proposal {
+export function proposeChange(intake: Intake, file: string, current = currentPlan(intake)): Proposal {
   const raw = readRegular(file, INPUT_LIMIT, 'Plan change');
   const proposal = proposalFor(intake, current, json(raw, 'Plan change'));
   if (proposal.criteria.some(check => check.required && Object.hasOwn(check, 'runnerCommand'))) {
@@ -227,43 +213,4 @@ export function revisePlan(intake: Intake, options: Record<string, string>): Pla
   if (current.planVersion === 1) savePrivate(intake.records, name, pin);
   else replacePrivate(path, previous + pin, previous);
   return { planVersion, planSha256, criteria: proposal.criteria };
-}
-
-function parseOptions(args: string[]): [string, Record<string, string>] {
-  const [command, ...flags] = args;
-  let required: string[];
-  switch (command) {
-    case 'plan': required = ['--intake', '--criteria']; break;
-    case 'current': required = ['--intake']; break;
-    case 'propose': required = ['--intake', '--change']; break;
-    case 'revise': required = ['--intake', '--change', '--approve-change', '--approval-ref']; break;
-    case 'record': required = ['--intake', '--run', '--results']; break;
-    default: throw new InvalidInput('Unknown verification command. Use --help for usage.');
-  }
-  const options: Record<string, string> = {};
-  for (let index = 0; index < flags.length; index += 2) {
-    const flag = flags[index]!;
-    const value = flags[index + 1];
-    if (!required.includes(flag) || Object.hasOwn(options, flag) || !value || value.startsWith('--')) {
-      throw new InvalidInput('Invalid or repeated option. Use --help for usage.');
-    }
-    options[flag] = value;
-  }
-  if (Object.keys(options).length !== required.length) {
-    throw new InvalidInput('A required option is missing. Use --help for usage.');
-  }
-  return [command, options];
-}
-
-export async function verify(args: string[]): Promise<string> {
-  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) return USAGE;
-  const [command, options] = parseOptions(args);
-  const intake = intakeSnapshot(options['--intake']!);
-  switch (command) {
-    case 'plan': return pretty(freezePlan(intake, readRegular(options['--criteria']!, INPUT_LIMIT, 'Criteria')));
-    case 'current': return pretty(currentPlan(intake));
-    case 'propose': return pretty(proposeChange(intake, options['--change']!));
-    case 'revise': return pretty(await withTask(intake, () => revisePlan(intake, options)));
-    default: throw new InvalidInput('Verification recording is not available in the migration candidate yet.');
-  }
 }

@@ -32,6 +32,7 @@ jobs:
           npm run pack:workrelay:candidate -- --out-dir "$RUNNER_TEMP/probes"
       - run: npm run test:feasibility
       - run: npm run test:storage
+      - run: npm run test:verification
   verify:
     name: WorkRelay PR verification
     needs: candidates
@@ -75,3 +76,6 @@ jobs:
           test "$(git -C "$archive" rev-parse 'FETCH_HEAD^{commit}')" = "$RUNNER_COMMIT"
           git -C "$archive" checkout --quiet --detach "$RUNNER_COMMIT"
           npm run test:runner-compat -- "$archive/bin/orchestrator"
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          node tests/verification/runner.cjs "$archive/bin/orchestrator"

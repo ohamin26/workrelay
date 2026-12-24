@@ -53,7 +53,9 @@ test('pstack keeps the exact original guidance and rejects ambiguous YAML metada
   }
 
   const guidance = '---\nname: "tdd" # selected\ndescription: >-\n  Work with fixtures and # markers.\n' +
-    '  Check before saving.\n---\nRun the regression.\n';
+    '  Check before saving.\nvalidate:\n- name: configured-check-0\n' +
+    '  command: cat >/dev/null && pwd -P && git rev-parse --verify HEAD && test -z\n' +
+    '    "$WORKRELAY_FIXTURE_FAIL"\n---\nRun the regression.\n';
   fs.writeFileSync(playbook, guidance);
   const result = cli(...args);
   assert.equal(result.status, 0, result.stderr);

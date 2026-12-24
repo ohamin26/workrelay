@@ -106,7 +106,7 @@ function pstackPlaybook(options: Record<string, string>): Playbook {
   }
 }
 
-function workspacePath(intake: Intake): string {
+export function workspacePath(intake: Intake): string {
   const path = intake.workspace.path;
   try {
     if (!lstatSync(path).isDirectory() || realpathSync(path) !== path) {

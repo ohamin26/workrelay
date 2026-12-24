@@ -2,12 +2,14 @@ import { intake } from '../core/intake.js';
 import { request, RequestUnavailable } from '../core/request.js';
 import { destination } from '../core/destination.js';
 import { route } from '../core/route.js';
-import { verify } from '../core/plan.js';
+import { verify } from '../core/verification.js';
+import { feedback } from '../core/feedback.js';
+import { status } from '../core/status.js';
 import { checkpoint } from '../core/checkpoint.js';
 import { manage } from '../core/manage.js';
 import { InvalidInput, RecordError } from '../storage/files.js';
 
-const commands = { intake, request, destination, route, verify, checkpoint, manage };
+const commands = { intake, request, destination, route, verify, checkpoint, manage, feedback, status };
 const failures: Record<keyof typeof commands, string> = {
   intake: 'Cannot process local intake options or inputs.',
   request: 'Cannot safely process local request data.',
@@ -15,6 +17,8 @@ const failures: Record<keyof typeof commands, string> = {
   route: 'Cannot prepare the private execution binding.',
   verify: 'Cannot process the private verification data.',
   checkpoint: 'Cannot safely process the private task checkpoint.',
+  feedback: 'Cannot safely process the private feedback records.',
+  status: 'Cannot safely inspect the private workflow records.',
   manage: 'Cannot safely process the private management inputs.',
 };
 
