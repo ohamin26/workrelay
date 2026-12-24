@@ -205,6 +205,18 @@ export async function run(opts: SuperviseOptions, signal:AbortSignal, onStart:(l
     return await withSupervisorLock(input.records, input.task, async () => {
       const prior = readNotice(input);
       if (prior && prior.provider !== opts.provider) throw new InvalidInput('Provider changed.');
+      // Reject a changed source before probing providers or reusing an old
+      // verified notice. openTask checks again under the task lock.
+      if (prior) {
+        try {
+          originalRequest(input, opts.request);
+        } catch {
+          return updateNotice(input, {
+            state:'needs_input', reason:'binding_changed', provider:opts.provider,
+            run:prior.run as string | null, restarts:prior.restarts as number, repairs:prior.repairs as number,
+          });
+        }
+      }
       const validator = new Validator(input.workspace.path, opts.validator, runner);
       const live = !opts.verifyFirst && opts.access !== 'denied' && await validator.liveEnabled(opts.provider, opts.live);
       const task = await openTask(input, opts, live);
