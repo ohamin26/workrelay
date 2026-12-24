@@ -31,6 +31,7 @@ jobs:
           npm run pack:workrelay -- --out-dir "$RUNNER_TEMP/original"
           npm run pack:workrelay:candidate -- --out-dir "$RUNNER_TEMP/probes"
       - run: npm run test:feasibility
+      - run: npm run test:storage
   verify:
     name: WorkRelay PR verification
     needs: candidates
