@@ -1,0 +1,506 @@
+[
+  {
+    "schemaVersion": 1,
+    "boundary": "verification-recorded",
+    "automatedResumeWindow": 2,
+    "proxyResumeLimit": 1,
+    "limitations": [
+      "Legacy uses its checkpoint/feedback commands. TS and TG use their supervisor resume command.",
+      "TS and TG use the same provider-neutral worker double. Legacy covers both selected providers.",
+      "The window counts resume requests. The legacy fixture can issue separate feedback probes.",
+      "The proxy requests at most one more resume per unresolved task. Human actions and time are unmeasured."
+    ],
+    "rows": [
+      {
+        "engine": "ruby",
+        "providerDouble": "codex",
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 0,
+        "unresolvedAfterAutomation": 1,
+        "proxyResumeRequests": 1,
+        "proxyFeedbackCommands": 0,
+        "unresolvedAfterProxy": 1,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "actions": [
+            "verify",
+            "revision"
+          ],
+          "verificationCount": 1,
+          "verification": "blocked",
+          "requiredFailures": [
+            "data"
+          ],
+          "checkpointReferencesVerification": false,
+          "repairCount": 0,
+          "repairAttempt": null,
+          "checkpointResume": [
+            {
+              "exit": 64,
+              "result": null,
+              "diagnostic": "Error: Identify the latest verification run before resuming."
+            },
+            {
+              "exit": 64,
+              "result": null,
+              "diagnostic": "Error: Identify the latest verification run before resuming."
+            }
+          ],
+          "feedbackReplay": [],
+          "githubCalls": 0,
+          "verifiedAfterAutomation": false,
+          "proxyResume": {
+            "checkpoint": {
+              "exit": 64,
+              "result": null,
+              "diagnostic": "Error: Identify the latest verification run before resuming."
+            },
+            "feedback": null
+          },
+          "verifiedAfterProxy": false
+        }
+      },
+      {
+        "engine": "ruby",
+        "providerDouble": "claude",
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 0,
+        "unresolvedAfterAutomation": 1,
+        "proxyResumeRequests": 1,
+        "proxyFeedbackCommands": 0,
+        "unresolvedAfterProxy": 1,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "actions": [
+            "verify",
+            "revision"
+          ],
+          "verificationCount": 1,
+          "verification": "blocked",
+          "requiredFailures": [
+            "data"
+          ],
+          "checkpointReferencesVerification": false,
+          "repairCount": 0,
+          "repairAttempt": null,
+          "checkpointResume": [
+            {
+              "exit": 64,
+              "result": null,
+              "diagnostic": "Error: Identify the latest verification run before resuming."
+            },
+            {
+              "exit": 64,
+              "result": null,
+              "diagnostic": "Error: Identify the latest verification run before resuming."
+            }
+          ],
+          "feedbackReplay": [],
+          "githubCalls": 0,
+          "verifiedAfterAutomation": false,
+          "proxyResume": {
+            "checkpoint": {
+              "exit": 64,
+              "result": null,
+              "diagnostic": "Error: Identify the latest verification run before resuming."
+            },
+            "feedback": null
+          },
+          "verifiedAfterProxy": false
+        }
+      },
+      {
+        "engine": "ts",
+        "providerDouble": null,
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 0,
+        "unresolvedAfterAutomation": 0,
+        "proxyResumeRequests": 0,
+        "proxyFeedbackCommands": 0,
+        "unresolvedAfterProxy": 0,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "probes": [
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 1,
+              "restoredRun": "456fa3cd-c936-4355-adc0-3e6fab5bb6b2",
+              "observedExisting": false,
+              "repairSlot": "repair-1",
+              "reason": null
+            },
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 0,
+              "restoredRun": null,
+              "observedExisting": false,
+              "repairSlot": null,
+              "reason": null
+            }
+          ],
+          "proxy": null
+        }
+      },
+      {
+        "engine": "tg",
+        "providerDouble": null,
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 0,
+        "unresolvedAfterAutomation": 0,
+        "proxyResumeRequests": 0,
+        "proxyFeedbackCommands": 0,
+        "unresolvedAfterProxy": 0,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "probes": [
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 1,
+              "restoredRun": "b18e5b07-4691-49c5-9d1c-2c55726336bf",
+              "observedExisting": false,
+              "repairSlot": "repair-1",
+              "reason": null
+            },
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 0,
+              "restoredRun": null,
+              "observedExisting": false,
+              "repairSlot": null,
+              "reason": null
+            }
+          ],
+          "proxy": null
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "boundary": "repair-assigned",
+    "automatedResumeWindow": 2,
+    "proxyResumeLimit": 1,
+    "limitations": [
+      "Legacy uses its checkpoint/feedback commands. TS and TG use their supervisor resume command.",
+      "TS and TG use the same provider-neutral worker double. Legacy covers both selected providers.",
+      "The window counts resume requests. The legacy fixture can issue separate feedback probes.",
+      "The proxy requests at most one more resume per unresolved task. Human actions and time are unmeasured."
+    ],
+    "rows": [
+      {
+        "engine": "ruby",
+        "providerDouble": "codex",
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 2,
+        "unresolvedAfterAutomation": 1,
+        "proxyResumeRequests": 1,
+        "proxyFeedbackCommands": 1,
+        "unresolvedAfterProxy": 1,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "actions": [
+            "verify",
+            "revision"
+          ],
+          "verificationCount": 1,
+          "verification": "blocked",
+          "requiredFailures": [
+            "data"
+          ],
+          "checkpointReferencesVerification": true,
+          "repairCount": 1,
+          "repairAttempt": 1,
+          "checkpointResume": [
+            {
+              "exit": 0,
+              "result": {
+                "status": "recovered",
+                "publicationAuthority": "not_granted"
+              },
+              "diagnostic": null
+            },
+            {
+              "exit": 0,
+              "result": {
+                "status": "recovered",
+                "publicationAuthority": "not_granted"
+              },
+              "diagnostic": null
+            }
+          ],
+          "feedbackReplay": [
+            {
+              "action": "stop",
+              "reason": "already_assigned",
+              "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+            },
+            {
+              "action": "stop",
+              "reason": "already_assigned",
+              "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+            }
+          ],
+          "githubCalls": 0,
+          "verifiedAfterAutomation": false,
+          "proxyResume": {
+            "checkpoint": {
+              "exit": 0,
+              "result": {
+                "status": "recovered",
+                "publicationAuthority": "not_granted"
+              },
+              "diagnostic": null
+            },
+            "feedback": {
+              "action": "stop",
+              "reason": "already_assigned",
+              "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+            }
+          },
+          "verifiedAfterProxy": false
+        }
+      },
+      {
+        "engine": "ruby",
+        "providerDouble": "claude",
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 2,
+        "unresolvedAfterAutomation": 1,
+        "proxyResumeRequests": 1,
+        "proxyFeedbackCommands": 1,
+        "unresolvedAfterProxy": 1,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "actions": [
+            "verify",
+            "revision"
+          ],
+          "verificationCount": 1,
+          "verification": "blocked",
+          "requiredFailures": [
+            "data"
+          ],
+          "checkpointReferencesVerification": true,
+          "repairCount": 1,
+          "repairAttempt": 1,
+          "checkpointResume": [
+            {
+              "exit": 0,
+              "result": {
+                "status": "recovered",
+                "publicationAuthority": "not_granted"
+              },
+              "diagnostic": null
+            },
+            {
+              "exit": 0,
+              "result": {
+                "status": "recovered",
+                "publicationAuthority": "not_granted"
+              },
+              "diagnostic": null
+            }
+          ],
+          "feedbackReplay": [
+            {
+              "action": "stop",
+              "reason": "already_assigned",
+              "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+            },
+            {
+              "action": "stop",
+              "reason": "already_assigned",
+              "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+            }
+          ],
+          "githubCalls": 0,
+          "verifiedAfterAutomation": false,
+          "proxyResume": {
+            "checkpoint": {
+              "exit": 0,
+              "result": {
+                "status": "recovered",
+                "publicationAuthority": "not_granted"
+              },
+              "diagnostic": null
+            },
+            "feedback": {
+              "action": "stop",
+              "reason": "already_assigned",
+              "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+            }
+          },
+          "verifiedAfterProxy": false
+        }
+      },
+      {
+        "engine": "ts",
+        "providerDouble": null,
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 0,
+        "unresolvedAfterAutomation": 0,
+        "proxyResumeRequests": 0,
+        "proxyFeedbackCommands": 0,
+        "unresolvedAfterProxy": 0,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "probes": [
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 1,
+              "restoredRun": null,
+              "observedExisting": false,
+              "repairSlot": "repair-1",
+              "reason": null
+            },
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 0,
+              "restoredRun": null,
+              "observedExisting": false,
+              "repairSlot": null,
+              "reason": null
+            }
+          ],
+          "proxy": null
+        }
+      },
+      {
+        "engine": "tg",
+        "providerDouble": null,
+        "automatedResumeRequests": 2,
+        "automatedFeedbackCommands": 0,
+        "unresolvedAfterAutomation": 0,
+        "proxyResumeRequests": 0,
+        "proxyFeedbackCommands": 0,
+        "unresolvedAfterProxy": 0,
+        "explicitHelpRequests": 0,
+        "approvalPrompts": 0,
+        "reapprovals": 0,
+        "humanActions": null,
+        "evidence": {
+          "termination": "SIGKILL",
+          "probes": [
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 1,
+              "restoredRun": null,
+              "observedExisting": false,
+              "repairSlot": "repair-1",
+              "reason": null
+            },
+            {
+              "state": "verified",
+              "starts": 0,
+              "repairs": 1,
+              "attempts": 1,
+              "assigned": 1,
+              "verifications": 2,
+              "approvals": 0,
+              "prompts": 0,
+              "sealed": true,
+              "duplicates": 0,
+              "feedbackCalls": 0,
+              "restoredRun": null,
+              "observedExisting": false,
+              "repairSlot": null,
+              "reason": null
+            }
+          ],
+          "proxy": null
+        }
+      }
+    ]
+  }
+]
