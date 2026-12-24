@@ -1,0 +1,594 @@
+{
+  "schemaVersion": 1,
+  "modelCalls": 0,
+  "pairs": [
+    {
+      "id": "1A",
+      "sha": "2ce926de1865cf3686f62cb822dd0099348b693b",
+      "order": [
+        "direct",
+        "managed"
+      ],
+      "input": "9fcebea9a2037497ae1841907ae1d7e05724ccbcc3cde7c1c6ee9e0eabe74af1",
+      "direct": {
+        "failure": {
+          "input": "7c3db79850197370c70bfc06adef39f9fd02d4b6692bb442118e598119a5166e",
+          "result": {
+            "failed": {
+              "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+              "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+              "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+              "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+            },
+            "passed": 4,
+            "total": 11
+          },
+          "validatorMs": 739.602208,
+          "wallMs": 776.363709
+        },
+        "final": {
+          "input": "9fcebea9a2037497ae1841907ae1d7e05724ccbcc3cde7c1c6ee9e0eabe74af1",
+          "result": {
+            "failed": {},
+            "passed": 11,
+            "total": 11
+          },
+          "validatorMs": 1018.2193329999999,
+          "wallMs": 1055.580458
+        }
+      },
+      "managed": {
+        "preflightMs": 510.63645799999995,
+        "intakeMs": 56.75083300000006,
+        "changeMs": 118.16283299999986,
+        "supervisedMs": 4022,
+        "failureMs": 2097.699292,
+        "finalMs": 1105.270375,
+        "handoffMs": 594,
+        "supervisorOtherMs": 225.03033300000016,
+        "snapshotPrepareMs": 864.4710000008345,
+        "snapshotAfterMs": 237.0409999936819,
+        "validatorMs": 746.311166,
+        "diagnosticMs": 164.57691699999998,
+        "isolationAndStartupMs": 48.80091699558932,
+        "snapshotLaunchMs": 36.49829200989416,
+        "failure": {
+          "verb": "verify",
+          "run": "supervised-26e392938695e6af37c6",
+          "revision": "7c3db79850197370c70bfc06adef39f9fd02d4b6692bb442118e598119a5166e",
+          "head": "2ce926de1865cf3686f62cb822dd0099348b693b",
+          "injected": true,
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ],
+          "action": null,
+          "snapshot": "7c3db79850197370c70bfc06adef39f9fd02d4b6692bb442118e598119a5166e",
+          "regression": {
+            "criterion": "tests",
+            "baseline": "fail",
+            "candidate": "fail",
+            "control": "pass",
+            "repair": {
+              "path": "ranges/release-policy.json",
+              "head": "2ce926de1865cf3686f62cb822dd0099348b693b",
+              "candidateSha256": "f33deb10da4be11284054ae7295cd5236208a752e22279268e23d7f49414314a",
+              "controlSha256": "f655327fee2cd006c1f1dd0a520159eb601b20d20e332c20b449129380f055bb"
+            }
+          }
+        },
+        "final": {
+          "verb": "verify",
+          "run": "supervised-884291d930cbc3b3901c",
+          "revision": "2ce926de1865cf3686f62cb822dd0099348b693b",
+          "head": "2ce926de1865cf3686f62cb822dd0099348b693b",
+          "injected": false,
+          "passed": 11,
+          "total": 11,
+          "failed": [],
+          "action": null
+        },
+        "confirmed": true
+      },
+      "overhead": {
+        "provisionalCheckDeltaMs": 1321.3355829999998,
+        "finalCheckDeltaMs": 49.68991700000015,
+        "managedOutsideIndependentChecksMs": 1504.580457
+      }
+    },
+    {
+      "id": "1B",
+      "sha": "e983eee75bd006b99286468bbbfb48a0ada4df7f",
+      "order": [
+        "managed",
+        "direct"
+      ],
+      "input": "deb7739269b34ca43572802315b8f0c7e97eb360578de4c14f3680e9d29e7297",
+      "managed": {
+        "preflightMs": 500.0135,
+        "intakeMs": 53.59637500000008,
+        "changeMs": 119.43566699999974,
+        "supervisedMs": 4036,
+        "failureMs": 2145.131791,
+        "finalMs": 1062.423834,
+        "handoffMs": 593,
+        "supervisorOtherMs": 235.44437500000026,
+        "snapshotPrepareMs": 904.6310000121593,
+        "snapshotAfterMs": 236.93400000035763,
+        "validatorMs": 749.170166,
+        "diagnosticMs": 166.2215,
+        "isolationAndStartupMs": 50.76933399845029,
+        "snapshotLaunchMs": 37.40579098903254,
+        "failure": {
+          "verb": "verify",
+          "run": "supervised-89d8ea3226c05d2d4bf9",
+          "revision": "32eb5feb2ec93202b96d32c5b3057ade71070feb77bc9cc51079bc0ac0fc4b7b",
+          "head": "e983eee75bd006b99286468bbbfb48a0ada4df7f",
+          "injected": true,
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ],
+          "action": null,
+          "snapshot": "32eb5feb2ec93202b96d32c5b3057ade71070feb77bc9cc51079bc0ac0fc4b7b",
+          "regression": {
+            "criterion": "tests",
+            "baseline": "fail",
+            "candidate": "fail",
+            "control": "pass",
+            "repair": {
+              "path": "ranges/release-policy.json",
+              "head": "e983eee75bd006b99286468bbbfb48a0ada4df7f",
+              "candidateSha256": "f33deb10da4be11284054ae7295cd5236208a752e22279268e23d7f49414314a",
+              "controlSha256": "f655327fee2cd006c1f1dd0a520159eb601b20d20e332c20b449129380f055bb"
+            }
+          }
+        },
+        "final": {
+          "verb": "verify",
+          "run": "supervised-40d5b63449e569da2dac",
+          "revision": "e983eee75bd006b99286468bbbfb48a0ada4df7f",
+          "head": "e983eee75bd006b99286468bbbfb48a0ada4df7f",
+          "injected": false,
+          "passed": 11,
+          "total": 11,
+          "failed": [],
+          "action": null
+        },
+        "confirmed": true
+      },
+      "direct": {
+        "failure": {
+          "input": "32eb5feb2ec93202b96d32c5b3057ade71070feb77bc9cc51079bc0ac0fc4b7b",
+          "result": {
+            "failed": {
+              "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+              "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+              "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+              "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+            },
+            "passed": 4,
+            "total": 11
+          },
+          "validatorMs": 762.413917,
+          "wallMs": 800.0369160000009
+        },
+        "final": {
+          "input": "deb7739269b34ca43572802315b8f0c7e97eb360578de4c14f3680e9d29e7297",
+          "result": {
+            "failed": {},
+            "passed": 11,
+            "total": 11
+          },
+          "validatorMs": 1067.9022080000002,
+          "wallMs": 1107.8851250000007
+        }
+      },
+      "overhead": {
+        "provisionalCheckDeltaMs": 1345.0948749999989,
+        "finalCheckDeltaMs": -45.461291000000756,
+        "managedOutsideIndependentChecksMs": 1501.489917
+      }
+    },
+    {
+      "id": "1C",
+      "sha": "491b3fcc49f5128aaadac98e37a5572787d1fcd2",
+      "order": [
+        "direct",
+        "managed"
+      ],
+      "input": "3ef5b1c7f940eeebba1c9c7ae6d067fa50364db46c2293038b8fc9e3c54f9b11",
+      "direct": {
+        "failure": {
+          "input": "a00630c38c21cd7679d4d0c00aa3b3c57a0e5a43978972f31e81f689b2aceb63",
+          "result": {
+            "failed": {
+              "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+              "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+              "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+              "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+            },
+            "passed": 4,
+            "total": 11
+          },
+          "validatorMs": 768.919625,
+          "wallMs": 807.0636670000004
+        },
+        "final": {
+          "input": "3ef5b1c7f940eeebba1c9c7ae6d067fa50364db46c2293038b8fc9e3c54f9b11",
+          "result": {
+            "failed": {},
+            "passed": 11,
+            "total": 11
+          },
+          "validatorMs": 1035.596875,
+          "wallMs": 1075.6346250000006
+        }
+      },
+      "managed": {
+        "preflightMs": 391.8608750000003,
+        "intakeMs": 44.17200000000048,
+        "changeMs": 129.52237500000047,
+        "supervisedMs": 3850,
+        "failureMs": 1913.742541,
+        "finalMs": 1066.762542,
+        "handoffMs": 630,
+        "supervisorOtherMs": 239.494917,
+        "snapshotPrepareMs": 801.7150000035763,
+        "snapshotAfterMs": 127.24599999189377,
+        "validatorMs": 733.92875,
+        "diagnosticMs": 164.36950000000002,
+        "isolationAndStartupMs": 48.08374999928469,
+        "snapshotLaunchMs": 38.39954100524528,
+        "failure": {
+          "verb": "verify",
+          "run": "supervised-63a8edf641bb5b8a9c89",
+          "revision": "a00630c38c21cd7679d4d0c00aa3b3c57a0e5a43978972f31e81f689b2aceb63",
+          "head": "491b3fcc49f5128aaadac98e37a5572787d1fcd2",
+          "injected": true,
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ],
+          "action": null,
+          "snapshot": "a00630c38c21cd7679d4d0c00aa3b3c57a0e5a43978972f31e81f689b2aceb63",
+          "regression": {
+            "criterion": "tests",
+            "baseline": "fail",
+            "candidate": "fail",
+            "control": "pass",
+            "repair": {
+              "path": "ranges/release-policy.json",
+              "head": "491b3fcc49f5128aaadac98e37a5572787d1fcd2",
+              "candidateSha256": "f33deb10da4be11284054ae7295cd5236208a752e22279268e23d7f49414314a",
+              "controlSha256": "f655327fee2cd006c1f1dd0a520159eb601b20d20e332c20b449129380f055bb"
+            }
+          }
+        },
+        "final": {
+          "verb": "verify",
+          "run": "supervised-8ba69ebbb85065ef08af",
+          "revision": "491b3fcc49f5128aaadac98e37a5572787d1fcd2",
+          "head": "491b3fcc49f5128aaadac98e37a5572787d1fcd2",
+          "injected": false,
+          "passed": 11,
+          "total": 11,
+          "failed": [],
+          "action": null
+        },
+        "confirmed": true
+      },
+      "overhead": {
+        "provisionalCheckDeltaMs": 1106.6788739999997,
+        "finalCheckDeltaMs": -8.872083000000657,
+        "managedOutsideIndependentChecksMs": 1435.0501670000012
+      }
+    },
+    {
+      "id": "2C",
+      "sha": "900c27173c8f57f885b74e7e152c4f85ebbdb5bf",
+      "order": [
+        "managed",
+        "direct"
+      ],
+      "input": "48de3517dea57863c48e0bfb6fe0e328ceef48cfc73eb6a4dffda484b1eaf63c",
+      "managed": {
+        "preflightMs": 424.92333399999916,
+        "intakeMs": 44.22704099999828,
+        "changeMs": 123.81375000000116,
+        "supervisedMs": 4274,
+        "failureMs": 2308.417625,
+        "finalMs": 1062.919125,
+        "handoffMs": 658,
+        "supervisorOtherMs": 244.66325000000006,
+        "snapshotPrepareMs": 997.9879999905825,
+        "snapshotAfterMs": 299.10799999535084,
+        "validatorMs": 753.500583,
+        "diagnosticMs": 169.4855419999999,
+        "isolationAndStartupMs": 47.225875012397864,
+        "snapshotLaunchMs": 41.109625001668974,
+        "failure": {
+          "verb": "verify",
+          "run": "supervised-97f87e1b4dd42c0631d1",
+          "revision": "a1c4b5d906c54679605a0380ee2cef334c9b5abb36d42d760955f6e5cc5b92d4",
+          "head": "900c27173c8f57f885b74e7e152c4f85ebbdb5bf",
+          "injected": true,
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ],
+          "action": null,
+          "snapshot": "a1c4b5d906c54679605a0380ee2cef334c9b5abb36d42d760955f6e5cc5b92d4",
+          "regression": {
+            "criterion": "tests",
+            "baseline": "fail",
+            "candidate": "fail",
+            "control": "pass",
+            "repair": {
+              "path": "ranges/release-policy.json",
+              "head": "900c27173c8f57f885b74e7e152c4f85ebbdb5bf",
+              "candidateSha256": "f33deb10da4be11284054ae7295cd5236208a752e22279268e23d7f49414314a",
+              "controlSha256": "f655327fee2cd006c1f1dd0a520159eb601b20d20e332c20b449129380f055bb"
+            }
+          }
+        },
+        "final": {
+          "verb": "verify",
+          "run": "supervised-c4ee7268571d0846dfb5",
+          "revision": "900c27173c8f57f885b74e7e152c4f85ebbdb5bf",
+          "head": "900c27173c8f57f885b74e7e152c4f85ebbdb5bf",
+          "injected": false,
+          "passed": 11,
+          "total": 11,
+          "failed": [],
+          "action": null
+        },
+        "confirmed": true
+      },
+      "direct": {
+        "failure": {
+          "input": "a1c4b5d906c54679605a0380ee2cef334c9b5abb36d42d760955f6e5cc5b92d4",
+          "result": {
+            "failed": {
+              "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+              "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+              "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+              "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+            },
+            "passed": 4,
+            "total": 11
+          },
+          "validatorMs": 759.5517080000001,
+          "wallMs": 801.4292080000014
+        },
+        "final": {
+          "input": "48de3517dea57863c48e0bfb6fe0e328ceef48cfc73eb6a4dffda484b1eaf63c",
+          "result": {
+            "failed": {},
+            "passed": 11,
+            "total": 11
+          },
+          "validatorMs": 1043.5855840000002,
+          "wallMs": 1082.9435000000012
+        }
+      },
+      "overhead": {
+        "provisionalCheckDeltaMs": 1506.9884169999987,
+        "finalCheckDeltaMs": -20.024375000001328,
+        "managedOutsideIndependentChecksMs": 1495.6273749999987
+      }
+    },
+    {
+      "id": "2B",
+      "sha": "6d0fe8d1a252be270e9263bf3d918d808cf24b33",
+      "order": [
+        "direct",
+        "managed"
+      ],
+      "input": "7fc1e11c7e39ada911c8408aaaf595eaef3bdab646bf06c14b4b0488ee17ffde",
+      "direct": {
+        "failure": {
+          "input": "0c5cfdee92d65fff4aaafcc9d87a7d3900b248c3ac79d3f4703f66dd1e0ce144",
+          "result": {
+            "failed": {
+              "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+              "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+              "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+              "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+            },
+            "passed": 4,
+            "total": 11
+          },
+          "validatorMs": 768.952417,
+          "wallMs": 807.9288330000018
+        },
+        "final": {
+          "input": "7fc1e11c7e39ada911c8408aaaf595eaef3bdab646bf06c14b4b0488ee17ffde",
+          "result": {
+            "failed": {},
+            "passed": 11,
+            "total": 11
+          },
+          "validatorMs": 1054.423167,
+          "wallMs": 1093.3083330000009
+        }
+      },
+      "managed": {
+        "preflightMs": 392.3709579999995,
+        "intakeMs": 45.86683300000004,
+        "changeMs": 121.95599999999831,
+        "supervisedMs": 4271,
+        "failureMs": 2298.632875,
+        "finalMs": 1106.463625,
+        "handoffMs": 618,
+        "supervisorOtherMs": 247.90350000000012,
+        "snapshotPrepareMs": 927.4389999955893,
+        "snapshotAfterMs": 358.7660000026226,
+        "validatorMs": 760.430166,
+        "diagnosticMs": 167.603292,
+        "isolationAndStartupMs": 45.92354200226498,
+        "snapshotLaunchMs": 38.47087499952295,
+        "failure": {
+          "verb": "verify",
+          "run": "supervised-90191ea706f7c486cdff",
+          "revision": "0c5cfdee92d65fff4aaafcc9d87a7d3900b248c3ac79d3f4703f66dd1e0ce144",
+          "head": "6d0fe8d1a252be270e9263bf3d918d808cf24b33",
+          "injected": true,
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ],
+          "action": null,
+          "snapshot": "0c5cfdee92d65fff4aaafcc9d87a7d3900b248c3ac79d3f4703f66dd1e0ce144",
+          "regression": {
+            "criterion": "tests",
+            "baseline": "fail",
+            "candidate": "fail",
+            "control": "pass",
+            "repair": {
+              "path": "ranges/release-policy.json",
+              "head": "6d0fe8d1a252be270e9263bf3d918d808cf24b33",
+              "candidateSha256": "f33deb10da4be11284054ae7295cd5236208a752e22279268e23d7f49414314a",
+              "controlSha256": "f655327fee2cd006c1f1dd0a520159eb601b20d20e332c20b449129380f055bb"
+            }
+          }
+        },
+        "final": {
+          "verb": "verify",
+          "run": "supervised-e7c0e537ad8b229058a7",
+          "revision": "6d0fe8d1a252be270e9263bf3d918d808cf24b33",
+          "head": "6d0fe8d1a252be270e9263bf3d918d808cf24b33",
+          "injected": false,
+          "passed": 11,
+          "total": 11,
+          "failed": [],
+          "action": null
+        },
+        "confirmed": true
+      },
+      "overhead": {
+        "provisionalCheckDeltaMs": 1490.704041999998,
+        "finalCheckDeltaMs": 13.155291999999235,
+        "managedOutsideIndependentChecksMs": 1426.097290999998
+      }
+    },
+    {
+      "id": "2A",
+      "sha": "eb16335b3a36e3ed7413727c795526d60eaf3aea",
+      "order": [
+        "managed",
+        "direct"
+      ],
+      "input": "1081654c6f37e75b18dad7d9d4dce2bb9cde67cf9d36fe032f98ec2bf6ccb67b",
+      "managed": {
+        "preflightMs": 455.69400000000314,
+        "intakeMs": 51.44774999999936,
+        "changeMs": 152.0552500000049,
+        "supervisedMs": 5670,
+        "failureMs": 2245.4555,
+        "finalMs": 1077.268375,
+        "handoffMs": 2094,
+        "supervisorOtherMs": 253.27612499999987,
+        "snapshotPrepareMs": 799.5760000050068,
+        "snapshotAfterMs": 355.39800000190735,
+        "validatorMs": 809.3774579999999,
+        "diagnosticMs": 165.1496669999999,
+        "isolationAndStartupMs": 73.51287499165551,
+        "snapshotLaunchMs": 42.44150000143054,
+        "failure": {
+          "verb": "verify",
+          "run": "supervised-f182cb22a5d765b4f995",
+          "revision": "a1c865d0595cbf35aac15f59176cf347dfb86b924e354a5bca7f8fd804e73b25",
+          "head": "eb16335b3a36e3ed7413727c795526d60eaf3aea",
+          "injected": true,
+          "passed": 4,
+          "total": 11,
+          "failed": [
+            "api",
+            "cli",
+            "policy",
+            "tests"
+          ],
+          "action": null,
+          "snapshot": "a1c865d0595cbf35aac15f59176cf347dfb86b924e354a5bca7f8fd804e73b25",
+          "regression": {
+            "criterion": "tests",
+            "baseline": "fail",
+            "candidate": "fail",
+            "control": "pass",
+            "repair": {
+              "path": "ranges/release-policy.json",
+              "head": "eb16335b3a36e3ed7413727c795526d60eaf3aea",
+              "candidateSha256": "f33deb10da4be11284054ae7295cd5236208a752e22279268e23d7f49414314a",
+              "controlSha256": "f655327fee2cd006c1f1dd0a520159eb601b20d20e332c20b449129380f055bb"
+            }
+          }
+        },
+        "final": {
+          "verb": "verify",
+          "run": "supervised-4a8f8ed06dd2e66b5e3e",
+          "revision": "eb16335b3a36e3ed7413727c795526d60eaf3aea",
+          "head": "eb16335b3a36e3ed7413727c795526d60eaf3aea",
+          "injected": false,
+          "passed": 11,
+          "total": 11,
+          "failed": [],
+          "action": null
+        },
+        "confirmed": true
+      },
+      "direct": {
+        "failure": {
+          "input": "a1c865d0595cbf35aac15f59176cf347dfb86b924e354a5bca7f8fd804e73b25",
+          "result": {
+            "failed": {
+              "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+              "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+              "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+              "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+            },
+            "passed": 4,
+            "total": 11
+          },
+          "validatorMs": 764.669,
+          "wallMs": 818.6259579999969
+        },
+        "final": {
+          "input": "1081654c6f37e75b18dad7d9d4dce2bb9cde67cf9d36fe032f98ec2bf6ccb67b",
+          "result": {
+            "failed": {},
+            "passed": 11,
+            "total": 11
+          },
+          "validatorMs": 1060.161625,
+          "wallMs": 1101.1080839999995
+        }
+      },
+      "overhead": {
+        "provisionalCheckDeltaMs": 1426.8295420000031,
+        "finalCheckDeltaMs": -23.839708999999402,
+        "managedOutsideIndependentChecksMs": 3006.4731250000073
+      }
+    }
+  ]
+}

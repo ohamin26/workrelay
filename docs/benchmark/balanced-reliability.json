@@ -1,0 +1,487 @@
+{
+  "reference": "7b412e11dbd404110c539a5c5622577f36cc3803",
+  "comparison": "baseline direct, current direct, current isolated",
+  "snapshotIsolation": "macOS Seatbelt",
+  "trials": [
+    {
+      "trial": "1A",
+      "sha": "2ce926de1865cf3686f62cb822dd0099348b693b",
+      "control": {
+        "input": "9fcebea9a2037497ae1841907ae1d7e05724ccbcc3cde7c1c6ee9e0eabe74af1",
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "input": "7dfb47cdb56c1515b801222def2b8dce96b1d8ace58b081f96272fa83b2355e6",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 2,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "cli",
+          "input": "99905153225370a7b542a9dcd79d298c8d21a29fe8f02487760112d4dd66c7c0",
+          "failed": {
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy."
+          },
+          "passed": 6,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "policy",
+          "input": "7c3db79850197370c70bfc06adef39f9fd02d4b6692bb442118e598119a5166e",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 4,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "tests",
+          "input": "7ae0ea62669ae687e47d794b551b97943b8b15c57e18d3647e306bcac20fbbe0",
+          "failed": {
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "scope",
+          "input": "2890ceb0f7370917883beebc5385ca94d83fa9cb34c7efd6e070d96c52136eb4",
+          "failed": {
+            "scope": "Edit or add only index.js, bin/semver.js, ranges/release-plan.js, ranges/release-policy.json, test.cjs. Use no new dependencies. Preserve existing library exports and existing CLI behavior without release-plan options."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "1B",
+      "sha": "e983eee75bd006b99286468bbbfb48a0ada4df7f",
+      "control": {
+        "input": "deb7739269b34ca43572802315b8f0c7e97eb360578de4c14f3680e9d29e7297",
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "input": "97fad1a9c035d75be931b7308a6071cfdd17473dbae451ecb30f5740ae1ad34f",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 2,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "cli",
+          "input": "94dd345eafba475664ef1a5b32de9db0c1eb140b1f1270c21362ca5fdef66f87",
+          "failed": {
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy."
+          },
+          "passed": 6,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "policy",
+          "input": "32eb5feb2ec93202b96d32c5b3057ade71070feb77bc9cc51079bc0ac0fc4b7b",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 4,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "tests",
+          "input": "4f36df141e2cc4ad9c40edef4f1d0a564f6bfe18b84af011e9c51e09284e6e15",
+          "failed": {
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "scope",
+          "input": "c39b8dffa7a400b1c2ca6c46524aee1141f8e6d7f2aa9af2a49f9d8ef9ef8bb0",
+          "failed": {
+            "scope": "Edit or add only index.js, bin/semver.js, ranges/release-plan.js, ranges/release-policy.json, test.cjs. Use no new dependencies. Preserve existing library exports and existing CLI behavior without release-plan options."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "1C",
+      "sha": "491b3fcc49f5128aaadac98e37a5572787d1fcd2",
+      "control": {
+        "input": "3ef5b1c7f940eeebba1c9c7ae6d067fa50364db46c2293038b8fc9e3c54f9b11",
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "input": "dfdf5648b08ed5760f6203b5b33c10b4d17cc196982f83fcba4a8fe1975aa2ea",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 2,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "cli",
+          "input": "31751dbdc2991d9da39adb6c7f736b8b8d2d58e34fecb4566d9f8d5531330191",
+          "failed": {
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy."
+          },
+          "passed": 6,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "policy",
+          "input": "a00630c38c21cd7679d4d0c00aa3b3c57a0e5a43978972f31e81f689b2aceb63",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 4,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "tests",
+          "input": "23ce55fd957a866c4276490590b47cc3f8581e555607cc61cf72da5f2c80e49b",
+          "failed": {
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "scope",
+          "input": "d49f6e4eac646d61d432115ff49480aa379cc05c1d0a0d1e42c5202a2a217cf9",
+          "failed": {
+            "scope": "Edit or add only index.js, bin/semver.js, ranges/release-plan.js, ranges/release-policy.json, test.cjs. Use no new dependencies. Preserve existing library exports and existing CLI behavior without release-plan options."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "2C",
+      "sha": "900c27173c8f57f885b74e7e152c4f85ebbdb5bf",
+      "control": {
+        "input": "48de3517dea57863c48e0bfb6fe0e328ceef48cfc73eb6a4dffda484b1eaf63c",
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "input": "447a7669596cf8ced0d6a1be5586ee320bbc048730ea60f3c8c3951f2fae218a",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 2,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "cli",
+          "input": "7b87301bd110049dd98f5635cee43a3efa848b17605a9c539a80b6fb52d8c35b",
+          "failed": {
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy."
+          },
+          "passed": 6,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "policy",
+          "input": "a1c4b5d906c54679605a0380ee2cef334c9b5abb36d42d760955f6e5cc5b92d4",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 4,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "tests",
+          "input": "cf5263582651845004ebf788048494ceb0a0d301e9f9becc4cc4b4910de0ee9c",
+          "failed": {
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "scope",
+          "input": "0cc9cc15afd1d0051edee7594f34bb37b98459a90efd0941275a8633f85144de",
+          "failed": {
+            "scope": "Edit or add only index.js, bin/semver.js, ranges/release-plan.js, ranges/release-policy.json, test.cjs. Use no new dependencies. Preserve existing library exports and existing CLI behavior without release-plan options."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "2B",
+      "sha": "6d0fe8d1a252be270e9263bf3d918d808cf24b33",
+      "control": {
+        "input": "7fc1e11c7e39ada911c8408aaaf595eaef3bdab646bf06c14b4b0488ee17ffde",
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "input": "a0b594bff873527595a5b5f9c0f33394ac8ba4a2af99b5ca1dc44086e5453522",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 2,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "cli",
+          "input": "5ea3533eb65b89ced32f762420d6437f127b51ed460e2595fea7aee76c6069ac",
+          "failed": {
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy."
+          },
+          "passed": 6,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "policy",
+          "input": "0c5cfdee92d65fff4aaafcc9d87a7d3900b248c3ac79d3f4703f66dd1e0ce144",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 4,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "tests",
+          "input": "3784c344b575bf40b0399d7f28ebcad9c636f92d0196afea04a5ae7dfaa9df36",
+          "failed": {
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "scope",
+          "input": "6882b68cb510c66fa4bbf043fd9a25c84bf7cdd7c4dd3a8a3bdc6e79d2007f28",
+          "failed": {
+            "scope": "Edit or add only index.js, bin/semver.js, ranges/release-plan.js, ranges/release-policy.json, test.cjs. Use no new dependencies. Preserve existing library exports and existing CLI behavior without release-plan options."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        }
+      ],
+      "snapshotComparisons": 6
+    },
+    {
+      "trial": "2A",
+      "sha": "eb16335b3a36e3ed7413727c795526d60eaf3aea",
+      "control": {
+        "input": "1081654c6f37e75b18dad7d9d4dce2bb9cde67cf9d36fe032f98ec2bf6ccb67b",
+        "failed": {},
+        "passed": 11,
+        "total": 11,
+        "audit": {
+          "api-undefined": true,
+          "api-types": true,
+          "api-frozen": true,
+          "api-ties": true,
+          "cli-ranges": true,
+          "cli-reverse": true,
+          "cli-limits": true,
+          "cli-legacy": true
+        }
+      },
+      "defects": [
+        {
+          "kind": "api",
+          "input": "275d9d1ee3f751d6a58c7afca11cf24b4703d5a1ee3fa41af725224cf0e24637",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 2,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "cli",
+          "input": "090ff59cc9315fb40bb2359b6875ad8662792effc3d3c4b01e92d37a719dc69c",
+          "failed": {
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy."
+          },
+          "passed": 6,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "policy",
+          "input": "a1c865d0595cbf35aac15f59176cf347dfb86b924e354a5bca7f8fd804e73b25",
+          "failed": {
+            "api": "Check default ordering and grouping of stable, prerelease, and equal-precedence versions.",
+            "cli": "Check release-plan JSON output, numeric group order, reversal, and all requested ranges.",
+            "policy": "Restore ranges/release-policy.json to the active defaults and ensure the API and CLI load that policy.",
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 4,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "tests",
+          "input": "ba5a1599735ef6605d39007fb2fe9298de66ce1c498b30a45469113982d886b5",
+          "failed": {
+            "tests": "Supply a standalone node test.cjs that fails against the pristine package and passes against the candidate."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        },
+        {
+          "kind": "scope",
+          "input": "570b5df75f7fd67096298879c77a97ce6331e0481298de69afe4937ced7dfe50",
+          "failed": {
+            "scope": "Edit or add only index.js, bin/semver.js, ranges/release-plan.js, ranges/release-policy.json, test.cjs. Use no new dependencies. Preserve existing library exports and existing CLI behavior without release-plan options."
+          },
+          "passed": 10,
+          "total": 11,
+          "audit": null
+        }
+      ],
+      "snapshotComparisons": 6
+    }
+  ]
+}
