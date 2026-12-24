@@ -64,15 +64,6 @@ export class ProbeDirectory {
     }
   }
 
-  delete(name: string): void {
-    try {
-      unlinkSync(join(this.directory, name));
-      this.syncDirectory();
-    } catch (error) {
-      if (!missing(error)) throw error;
-    }
-  }
-
   async effect(effect: Effect, mayStart = true): Promise<void> {
     const intent = `${effect}-intent.json`;
     const receipt = `${effect}-receipt.json`;

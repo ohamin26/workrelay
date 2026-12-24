@@ -8,7 +8,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 
 const legacy = require('./proxy-121.json');
-const bundles = path.resolve(__dirname, '../../.candidate/comparison');
+const bundle = path.resolve(__dirname, '../../.candidate/comparison/ts/workrelay.cjs');
 const scenarios = [
   ['verification-recorded', 'verification'],
   ['repair-assigned', 'assignment'],
@@ -27,7 +27,6 @@ function launch(program, args, directory, executablePath) {
     cwd: directory, timeout: 20_000, encoding: 'utf8', maxBuffer: 64 * 1024,
     env: {
       HOME: directory, PATH: executablePath, LANG: 'C.UTF-8', TZ: 'UTC',
-      LANGSMITH_TRACING: 'false', LANGCHAIN_TRACING_V2: 'false',
     },
   });
   assert.ifError(result.error);
@@ -76,9 +75,8 @@ function recordedLegacy(boundary, provider) {
   return entry;
 }
 
-function measureCandidate(t, scenario, engine) {
-  const directory = fixture(t, engine);
-  const bundle = path.join(bundles, engine, 'workrelay.cjs');
+function measureCandidate(t, scenario) {
+  const directory = fixture(t, 'ts');
   const args = [bundle, 'compare', directory, scenario];
   const start = launch(process.execPath, [...args, 'start', '1'], directory, '');
   assert.equal(start.signal, 'SIGKILL', start.stderr);
@@ -94,7 +92,7 @@ function measureCandidate(t, scenario, engine) {
   assert.ok(probes.every(probe => probe.verifications === 2 && probe.assigned === 1 && probe.repairs === 1));
   assert.ok(probes.every(probe => probe.prompts === 0 && probe.approvals === 0 && probe.duplicates === 0));
   return {
-    engine, providerDouble: null,
+    engine: 'ts', providerDouble: null,
     automatedResumeRequests: probes.length,
     automatedFeedbackCommands: 0,
     unresolvedAfterAutomation: Number(!completed(afterAutomation)),
@@ -109,12 +107,12 @@ function measureCandidate(t, scenario, engine) {
 for (const [boundary, candidate] of scenarios) {
   test('matched proxy intervention policy at ' + boundary, t => {
     const rows = providers.map(provider => recordedLegacy(boundary, provider))
-      .concat(['ts', 'tg'].map(engine => measureCandidate(t, candidate, engine)));
+      .concat(measureCandidate(t, candidate));
     t.diagnostic('workrelay-proxy-result ' + JSON.stringify({
       schemaVersion: 1, boundary, automatedResumeWindow: automaticWindow, proxyResumeLimit: 1,
       limitations: [
-        'Legacy rows come from the fixed #121 checkpoint and feedback observations. TS and TG use their supervisor resume command.',
-        'TS and TG use the same provider-neutral worker double. Legacy covers both selected providers.',
+        'Legacy rows come from the fixed #121 checkpoint and feedback observations. TS uses its supervisor resume command.',
+        'TS uses a provider-neutral worker double. Legacy covers both selected providers.',
         'The window counts resume requests. The legacy fixture can issue separate feedback probes.',
         'The proxy requests at most one more resume per unresolved task. Human actions and time are unmeasured.',
       ],

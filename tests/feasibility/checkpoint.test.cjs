@@ -13,8 +13,6 @@ const defaultEnv = {
   ...process.env,
   WORKRELAY_PROBE_PAUSE_AT_FIRST_SAVE: '',
   WORKRELAY_PROBE_PAUSE_AFTER_DISPATCH_INTENT: '',
-  LANGCHAIN_TRACING_V2: 'false',
-  LANGSMITH_TRACING: 'false',
 }
 
 function run(entry, action, directory) {
@@ -74,60 +72,56 @@ async function stopAt(entry, directory, flag, marker, observeBeforeKill) {
   }
 }
 
-for (const [kind, checkpoint] of [
-  ['direct', 'direct-checkpoint.json'],
-  ['graph', 'graph-checkpoints.json'],
-]) {
-  const entry = path.join(buildDirectory, kind, 'workrelay.cjs')
+const checkpoint = 'direct-checkpoint.json'
+const entry = path.join(buildDirectory, 'direct', 'workrelay.cjs')
 
-  test(`${kind} preserves the wait across processes and completes exactly once`, (t) => {
-    const directory = freshDirectory(t)
-    assert.equal(state(entry, 'start', directory), 'waiting')
-    const dispatch = observation(directory, 'dispatch-receipt.json')
-    observation(directory, checkpoint)
-    assert.equal(existsSync(path.join(directory, 'complete-receipt.json')), false)
-    assert.equal(state(entry, 'resume', directory), 'complete')
-    const complete = observation(directory, 'complete-receipt.json')
-    assert.equal(state(entry, 'resume', directory), 'complete')
-    assert.deepEqual(observation(directory, 'dispatch-receipt.json'), dispatch)
-    assert.deepEqual(observation(directory, 'complete-receipt.json'), complete)
-  })
+test(`direct preserves the wait across processes and completes exactly once`, (t) => {
+  const directory = freshDirectory(t)
+  assert.equal(state(entry, 'start', directory), 'waiting')
+  const dispatch = observation(directory, 'dispatch-receipt.json')
+  observation(directory, checkpoint)
+  assert.equal(existsSync(path.join(directory, 'complete-receipt.json')), false)
+  assert.equal(state(entry, 'resume', directory), 'complete')
+  const complete = observation(directory, 'complete-receipt.json')
+  assert.equal(state(entry, 'resume', directory), 'complete')
+  assert.deepEqual(observation(directory, 'dispatch-receipt.json'), dispatch)
+  assert.deepEqual(observation(directory, 'complete-receipt.json'), complete)
+})
 
-  test(`${kind} recovers after SIGKILL during its first save without repeating dispatch`, { timeout: 25_000 }, async (t) => {
-    const directory = freshDirectory(t)
-    let dispatch
-    let intent
-    await stopAt(entry, directory, 'WORKRELAY_PROBE_PAUSE_AT_FIRST_SAVE', 'first-save-entered.json', () => {
-      assert.equal(existsSync(path.join(directory, checkpoint)), false)
-      dispatch = observation(directory, 'dispatch-receipt.json')
-      intent = observation(directory, 'dispatch-intent.json')
-      assert.equal(existsSync(path.join(directory, 'complete-receipt.json')), false)
-    })
+test(`direct recovers after SIGKILL during its first save without repeating dispatch`, { timeout: 25_000 }, async (t) => {
+  const directory = freshDirectory(t)
+  let dispatch
+  let intent
+  await stopAt(entry, directory, 'WORKRELAY_PROBE_PAUSE_AT_FIRST_SAVE', 'first-save-entered.json', () => {
     assert.equal(existsSync(path.join(directory, checkpoint)), false)
-    assert.equal(state(entry, 'resume', directory), 'complete')
-    assert.deepEqual(observation(directory, 'dispatch-receipt.json'), dispatch)
-    assert.deepEqual(observation(directory, 'dispatch-intent.json'), intent)
-    const complete = observation(directory, 'complete-receipt.json')
-    assert.equal(state(entry, 'resume', directory), 'complete')
-    assert.deepEqual(observation(directory, 'complete-receipt.json'), complete)
+    dispatch = observation(directory, 'dispatch-receipt.json')
+    intent = observation(directory, 'dispatch-intent.json')
+    assert.equal(existsSync(path.join(directory, 'complete-receipt.json')), false)
   })
+  assert.equal(existsSync(path.join(directory, checkpoint)), false)
+  assert.equal(state(entry, 'resume', directory), 'complete')
+  assert.deepEqual(observation(directory, 'dispatch-receipt.json'), dispatch)
+  assert.deepEqual(observation(directory, 'dispatch-intent.json'), intent)
+  const complete = observation(directory, 'complete-receipt.json')
+  assert.equal(state(entry, 'resume', directory), 'complete')
+  assert.deepEqual(observation(directory, 'complete-receipt.json'), complete)
+})
 
-  test(`${kind} stops after SIGKILL when dispatch was reserved but cannot be confirmed`, { timeout: 25_000 }, async (t) => {
-    const directory = freshDirectory(t)
-    let intent
-    await stopAt(entry, directory, 'WORKRELAY_PROBE_PAUSE_AFTER_DISPATCH_INTENT', 'dispatch-intent-entered.json', () => {
-      intent = observation(directory, 'dispatch-intent.json')
-      assert.equal(existsSync(path.join(directory, 'dispatch-receipt.json')), false)
-      assert.equal(existsSync(path.join(directory, checkpoint)), false)
-    })
-    for (const action of ['resume', 'start']) {
-      const result = run(entry, action, directory)
-      assert.equal(result.status, 1)
-      assert.equal(result.stdout, '')
-      assert.match(result.stderr, /Probe effect is unconfirmed: dispatch/)
-    }
-    assert.deepEqual(observation(directory, 'dispatch-intent.json'), intent)
+test(`direct stops after SIGKILL when dispatch was reserved but cannot be confirmed`, { timeout: 25_000 }, async (t) => {
+  const directory = freshDirectory(t)
+  let intent
+  await stopAt(entry, directory, 'WORKRELAY_PROBE_PAUSE_AFTER_DISPATCH_INTENT', 'dispatch-intent-entered.json', () => {
+    intent = observation(directory, 'dispatch-intent.json')
     assert.equal(existsSync(path.join(directory, 'dispatch-receipt.json')), false)
     assert.equal(existsSync(path.join(directory, checkpoint)), false)
   })
-}
+  for (const action of ['resume', 'start']) {
+    const result = run(entry, action, directory)
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, '')
+    assert.match(result.stderr, /Probe effect is unconfirmed: dispatch/)
+  }
+  assert.deepEqual(observation(directory, 'dispatch-intent.json'), intent)
+  assert.equal(existsSync(path.join(directory, 'dispatch-receipt.json')), false)
+  assert.equal(existsSync(path.join(directory, checkpoint)), false)
+})

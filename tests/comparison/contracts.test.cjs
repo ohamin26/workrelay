@@ -10,7 +10,7 @@ const { promisify } = require('node:util');
 const { compare } = require('../migration/contracts.cjs');
 
 const run = promisify(execFile);
-const bundles = path.resolve(__dirname, '../../.candidate/comparison');
+const candidate = path.resolve(__dirname, '../../.candidate/comparison/ts/workrelay.cjs');
 const cases = [
   ['before-first-save', 'first'],
   ['verification-recorded', 'verification'],
@@ -33,19 +33,18 @@ function readFile(directory, filename) {
 
 const payload = record => JSON.parse(record.bytes);
 
-function readState(directory, engine) {
+function readState(directory) {
   const log = path.join(directory, 'log');
   const names = fs.readdirSync(log);
   const collection = pattern => names.filter(name => pattern.test(name)).sort().map(name => readFile(log, name));
   const journalFile = readFile(log, 'compare.journal.json');
   const journal = payload(journalFile);
-  const checkpointName = engine === 'ts' ? 'ts-checkpoint.json' : 'graph-checkpoints.json';
   const verifications = collection(/\.verification\.json$/);
   const repairs = collection(/^compare\.repair@\d+\.json$/);
   const witnesses = collection(/\.witness$/);
   return {
     journal, journalFile, guard: readFile(log, 'compare.intake.json'),
-    checkpoint: readFile(path.join(directory, 'engine'), checkpointName),
+    checkpoint: readFile(path.join(directory, 'engine'), 'ts-checkpoint.json'),
     summary: readFile(log, 'compare.checkpoint.json'),
     verifications, repairs, witnesses,
     action: slot => journal.actions.find(action => action.slot === slot),
@@ -221,16 +220,14 @@ function observe(scenario, before, after, results) {
   return { effects: after.workers.length - before.workers.length, reason };
 }
 
-async function exercise(engine, scenario, t) {
+async function exercise(scenario, t) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-comparison-contract-'));
   t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
   const directory = fs.realpathSync(temporary);
-  const candidate = path.join(bundles, engine, 'workrelay.cjs');
   const options = {
     cwd: directory, timeout: 15_000, encoding: 'utf8', maxBuffer: 64 * 1024,
     env: {
       HOME: directory, PATH: '', LANG: 'C.UTF-8', TZ: 'UTC',
-      LANGSMITH_TRACING: 'false', LANGCHAIN_TRACING_V2: 'false',
     },
   };
   const fixed = [candidate, 'compare', directory, scenario];
@@ -240,7 +237,7 @@ async function exercise(engine, scenario, t) {
   assert.equal(start.status, null);
   assert.equal(start.stdout, '');
   assert.equal(start.stderr, '');
-  const before = readState(directory, engine);
+  const before = readState(directory);
 
   const args = [...fixed, 'resume', scenario === 'approval' ? '2' : '1'];
   const first = run(process.execPath, args, options);
@@ -254,23 +251,21 @@ async function exercise(engine, scenario, t) {
   });
   const results = reports.filter(report => report.state !== 'busy');
   assert.ok(results.length > 0, 'At least one concurrent resume must acquire the task');
-  const after = readState(directory, engine);
+  const after = readState(directory);
   return observe(scenario, before, after, results);
 }
 
-for (const engine of ['ts', 'tg']) {
-  test(engine + ' meets all eight preregistered recovery and stop obligations', async t => {
-    const observations = {};
-    for (const [id, scenario] of cases) {
-      await t.test(id, async context => {
-        observations[id] = await exercise(engine, scenario, context);
-      });
-    }
-    // Stage 4's failed-check contract remains covered by its real verification
-    // suite. This test contributes only observed supervisor outcomes.
-    const { recover, stop } = compare(observations, 5);
-    assert.equal(recover.length, 5);
-    assert.equal(stop.length, 3);
-    assert.deepEqual([...recover, ...stop].filter(row => row.result !== 'pass'), []);
-  });
-}
+test('ts meets all eight preregistered recovery and stop obligations', async t => {
+  const observations = {};
+  for (const [id, scenario] of cases) {
+    await t.test(id, async context => {
+      observations[id] = await exercise(scenario, context);
+    });
+  }
+  // Stage 4's failed-check contract remains covered by its real verification
+  // suite. This test contributes only observed supervisor outcomes.
+  const { recover, stop } = compare(observations, 5);
+  assert.equal(recover.length, 5);
+  assert.equal(stop.length, 3);
+  assert.deepEqual([...recover, ...stop].filter(row => row.result !== 'pass'), []);
+});

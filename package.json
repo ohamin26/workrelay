@@ -10,10 +10,9 @@
     "test:verification": "node --test tests/verification/*.test.cjs && node tests/verification/direct.cjs",
     "test:qualification": "node --test --test-concurrency=2 tests/qualification/*.test.cjs",
     "test:remote": "node --test --test-concurrency=2 tests/remote/*.test.cjs",
-    "build:comparison": "node scripts/build-comparison.cjs",
+    "build:comparison": "node scripts/build-candidates.cjs --comparison",
     "test:comparison": "node --test tests/comparison/*.test.cjs",
     "test:supervision": "node --test --test-concurrency=3 tests/supervision/*.test.cjs",
-    "compare:supervisors": "node tests/comparison/bench.cjs 12",
     "test:storage": "node --test tests/storage/*.test.cjs",
     "test:feasibility": "node --test tests/feasibility/*.test.cjs",
     "test:parity": "node --test tests/migration/*.test.cjs",
@@ -28,12 +27,8 @@
     "pretest": "npm run typecheck && npm run build && npm run build:comparison"
   },
   "devDependencies": {
-    "@langchain/core": "1.5.7",
-    "@langchain/langgraph": "1.8.2",
-    "@langchain/langgraph-checkpoint": "1.2.3",
     "@types/node": "22.20.8",
     "esbuild": "0.28.2",
-    "typescript": "7.1.2",
-    "zod": "4.6.7"
+    "typescript": "7.1.2"
   }
 }
