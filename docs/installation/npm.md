@@ -111,6 +111,17 @@ npm run pack:workrelay -- --out-dir "$LAB"
 
 Run `npm run test:workrelay-package` to test host selection, reinstall, conflict handling, and initial use. Packing is not publishing. Maintainers: follow the [release guide](../self-hosting/rollout.md) ([한국어](../self-hosting/rollout.ko.md)).
 
+## Node migration candidate for maintainers
+
+The published release still requires Ruby. Build the private candidate on the target OS and CPU using Node.js 22 and the development dependencies. From the repository root, run the following commands to test Codex, Claude Code, and both together in temporary homes. The test also interrupts and resumes an installed supervisor.
+
+```sh
+npm run build
+node --test tests/qualification/install.test.cjs
+```
+
+Keep the test homes and task records separate from your active installation. See the [candidate checks and remaining migration criteria](../../tests/qualification/README.ko.md) (Korean).
+
 ## Compatibility
 
 Validated on macOS and Linux CI; Windows has not been validated.

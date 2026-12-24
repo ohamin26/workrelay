@@ -39,14 +39,14 @@ function request(arm, action, message = '') {
   throw new Error('Unknown action');
 }
 
-function fixture(dir, arm, managed = false) {
+function fixture(dir, arm, managed = false, cli) {
   fs.mkdirSync(dir, { mode: 0o700 });
   const { input, work } = setup(dir, arm);
   // A separate disposable Git directory lets all participants commit in workspace-write.
   execFileSync('git', ['init', '-q', '--separate-git-dir=' + path.join(dir, 'repo')], { cwd: work });
   execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example/semver.git'], { cwd: work });
   execFileSync('git', ['config', 'commit.gpgsign', 'false'], { cwd: work });
-  preparePR(dir, managed);
+  preparePR(dir, managed, cli);
   fs.writeFileSync(path.join(dir, 'desk.cjs'), 'require(' + JSON.stringify(require.resolve('./desk.cjs')) +
     ').main(__dirname, ' + JSON.stringify(arm) + ')\n');
   return input;

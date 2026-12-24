@@ -15,8 +15,8 @@ const { supervise } = require('../supervised/supervise.cjs');
 
 // Only C delegates the administrative commands. The operator's original
 // start/change events still gate both operations and pay their wall time.
-function managedRequest(dir, action, message, issue = 89) {
-  const flow = relay(dir, { managed: true });
+function managedRequest(dir, action, message, issue = 89, cli) {
+  const flow = relay(dir, { managed: true, cli });
   if (action === 'start') {
     const plan = flow.start(task.initial, task.scope);
     const text = Object.values(plan).join('\n') + '\n';
@@ -50,7 +50,7 @@ const managed = {
     const paths = readGit(work, 'status', '--porcelain', '--untracked-files=all');
     const note = 'The operator approved change.txt. Interrupted during readiness before the CLI update. ' +
       'Recheck the partial checkout. Observed Git status: ' + paths;
-    relay(dir, { managed: true }).save(note);
+    relay(dir, { managed: true, cli: this.cli }).save(note);
     appendEvent(dir, { verb: 'save' });
   },
   resume({ criteria, notes, failures }) {
@@ -83,11 +83,12 @@ const managed = {
     // Fixed reviewed text and explicit fixture permission for the mock only.
     return pr(dir, 'C', 'create', 'Add release planning to the semver library and CLI',
       'Implement release planning, policy overrides and regression tests. Independent acceptance checks passed.',
-      run, true);
+      run, true, this.cli);
   }
 };
 
 function optimized(dir, controller, measure, options = {}) {
+  if (options.cli) assert.ok(options.bridge, 'Candidate qualification requires its own supervisor bridge');
   return supervise(dir, controller, measure, { ...managed, dir,
     conciseCompletion: Boolean(options.liveVerification), ...options });
 }
@@ -128,4 +129,4 @@ if (!isMainThread && require.main === module) {
   main(path.resolve(process.argv[3]), Number(process.argv[4]), { createTrial: isolatedTrial });
 }
 
-module.exports = { managedRequest, optimized, isolatedTrial };
+module.exports = { managedRequest, managed, optimized, isolatedTrial };

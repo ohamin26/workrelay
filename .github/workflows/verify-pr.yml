@@ -41,6 +41,19 @@ jobs:
       - run: npm run test:supervision
         env:
           WORKRELAY_REQUIRE_ISOLATION: "1"
+      - run: npm run test:qualification
+        env:
+          WORKRELAY_REQUIRE_ISOLATION: "1"
+      - name: Measure the installed candidate and replay both supervisors
+        if: github.head_ref == 'test/runtime-qualification'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tests/qualification/install-measure.cjs > install.json
+          result=0
+          node tests/comparison/bench.cjs 12 > trials.json || result=$?
+          node tests/comparison/evidence.cjs
+          exit "$result"
       - name: Measure supervisor candidates with balanced execution order
         if: github.head_ref == 'test/supervisor-comparison'
         shell: bash

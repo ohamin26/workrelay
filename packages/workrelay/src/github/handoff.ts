@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { lstatSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { intakeSnapshot, type Intake } from '../core/intake.js';
+import type { Intake } from '../core/intake.js';
+import { loadIntake } from '../supervisor/task.js';
+import { confirmCompletion } from '../supervisor/inspection.js';
 import { localPrerequisites, validateBranch } from '../core/eligibility.js';
 import { completedRun } from '../core/verification.js';
 import {
@@ -52,25 +54,37 @@ export function ensureRecord(records:string, name:string, expected:unknown, crea
   if (!isDeepStrictEqual(data, expected)) throw new RecordError('Existing handoff record conflicts with this branch or verified PR.');
 }
 
-export const loadIntake = intakeSnapshot;
-export async function withRemoteLock<T>(input: Intake, action:()=>T): Promise<T> {
-  try {
-    return await withTaskLock(input.records,input.task,() => {
-      const selected = loadIntake(join(input.records,input.task + '.intake.json'));
-      if (selected.sha256 !== input.sha256) throw new InvalidInput('Intake changed while locking.');
-      return action();
-    });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code?.startsWith('ERR_WORKRELAY_LOCK_')) {
-      throw new RecordError('Cannot lock this task. Another verification, handoff or merge may be in progress.');
+export { loadIntake };
+export async function withRemoteLock<T>(input: Intake, action:()=>T, finish = false): Promise<T> {
+  const {records, task} = input;
+  const guarded = () => present(join(records, task + '.supervision.json')) ||
+    present(join(records, task + '.journal.json'));
+  const supervise = finish || guarded();
+  const locked = async () => {
+    try {
+      return await withTaskLock(records, task, () => {
+        const selected = loadIntake(join(records, task + '.intake.json'));
+        if (selected.sha256 !== input.sha256 || (!supervise && guarded())) {
+          throw new InvalidInput('Intake changed while locking.');
+        }
+        return action();
+      });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code?.startsWith('ERR_WORKRELAY_LOCK_')) {
+        throw new RecordError('Cannot lock this task. Another verification, handoff or merge may be in progress.');
+      }
+      throw error;
     }
-    throw error;
-  }
+  };
+  // Claiming a prepared task requires the task lock. A direct read can avoid
+  // creating a supervisor lock and still reject a claim made while waiting.
+  return supervise ? withSupervisorLock(records, task, locked) : locked();
 }
 
 export function localRequirements(options:Options, intake:Intake) {
   const [completed, execution] = completedRun(intake,options['--run']!);
   const destination = localPrerequisites(intake,completed,execution);
+  confirmCompletion(intake, completed, options['--provider']);
   const {target,base} = destination;
   const branch = options['--branch']!;
   if (execution.owner !== 'registered-session') validateBranch(destination,branch);
@@ -101,26 +115,12 @@ function reviewed(options:Options, records:string) {
   return {title,body};
 }
 
-function verifiedStatus(input:Intake, options:Options) {
-  const path = join(input.records,input.task + '.supervisor-status.json');
-  if (!present(path)) throw new InvalidInput('Choose the verified run from the selected supervisor.');
-  const status = object(json(readPrivate(path,'Supervisor status'),'Supervisor status'),
-    ['schemaVersion','task','intakeSha256','provider','state','run','restarts','repairs','reason','notice'],'Supervisor status');
-  if (status.schemaVersion !== 1 || status.task !== input.task || status.intakeSha256 !== input.sha256 ||
-      status.state !== 'verified' || status.reason !== 'verified' || status.provider !== options['--provider'] ||
-      status.run !== options['--run'] || status.notice !== null ||
-      ![status.restarts,status.repairs].every(n => typeof n === 'number' && Number.isSafeInteger(n) && n>=0)) {
-    throw new InvalidInput('Choose the verified run from the selected supervisor.');
-  }
-}
-
 function blocked(status:string, hint:string): Result {
   return {code:1,stdout:line({status}),stderr:'Error: ' + hint + '\n'};
 }
 
 function reconcile(input:Intake, options:Options, boundary:(name:string)=>void): Result {
   const {task,records} = input;
-  if (options['--provider']) verifiedStatus(input, options);
   const local = localRequirements(options,input);
   const {completed, checkout, pin} = local;
   const {target,base,branch} = pin;
@@ -147,7 +147,6 @@ function reconcile(input:Intake, options:Options, boundary:(name:string)=>void):
     if (current.sha256 !== input.sha256 || !isDeepStrictEqual(local,localRequirements(options,current))) {
       throw new RecordError('The intake, execution binding or verification changed during handoff. Inspect GitHub before retrying.');
     }
-    if (options['--provider']) verifiedStatus(current,options);
   };
   let sent = false;
   const observed = inspectPullRequest({
@@ -193,8 +192,7 @@ async function execute(args:string[],finish:boolean,boundary:(name:string)=>void
   try {
     const options = parse(args,finish);
     const input = loadIntake(options['--intake']!);
-    const act = () => withRemoteLock(input,()=>reconcile(input,options,boundary));
-    return await (finish ? withSupervisorLock(input.records,input.task,act) : act());
+    return await withRemoteLock(input, () => reconcile(input, options, boundary), finish);
   } catch (error) {
     const known = error instanceof InvalidInput || error instanceof RecordError;
     const locked = (error as NodeJS.ErrnoException).code?.startsWith('ERR_WORKRELAY_LOCK_');
