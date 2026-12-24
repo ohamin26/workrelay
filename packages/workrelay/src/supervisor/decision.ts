@@ -7,7 +7,7 @@ export type Worker = { kind: WorkerKind; action: Action; live: boolean };
 type Check = { kind: 'check'; action: Action };
 type Position = Worker | Check;
 type Repair = Extract<Decision, {action:'repair'}>;
-type Mode = { verifyFirst: boolean; live: boolean; planSha256: string };
+export type JournalMode = { verifyFirst: boolean; live: boolean; planSha256: string };
 type Access = Pick<SuperviseOptions, 'access' | 'wait' | 'decision'>;
 
 const restartLimit = 2;
@@ -20,7 +20,7 @@ function requireSequence(condition: unknown): asserts condition {
   if (!condition) throw new Error('Invalid supervisor journal sequence.');
 }
 
-function initialSlot(mode: Mode): Pick<ActionSeed, 'slot' | 'kind'> {
+function initialSlot(mode: JournalMode): Pick<ActionSeed, 'slot' | 'kind'> {
   return mode.verifyFirst ? {slot:'check-0', kind:'verify'} : {slot:'initial', kind:'start'};
 }
 
@@ -30,7 +30,7 @@ function sameTarget(a: ActionTarget, b: ActionTarget) {
 
 // Storage checks the file format, IDs, and the equality of matched approvals.
 // This pass checks the order in which this supervisor can produce those rows.
-export function interpretJournal(journal: Journal, mode: Mode) {
+export function interpretJournal(journal: Journal, mode: JournalMode) {
   const first = initialSlot(mode);
   let current: Position | undefined;
   let latestCheck: Action | undefined;
@@ -126,7 +126,7 @@ type Entry = Stop | Initial | { type:'revoke' } | { type:'proceed' }
   | { type:'approve'; wait:Wait; decisionId:string }
   | { type:'initial-wait'; seed:Pick<ActionSeed, 'kind' | 'slot'> };
 
-export function entryDecision(journal: Journal, mode: Mode, options: Access, revoked: boolean): Entry {
+export function entryDecision(journal: Journal, mode: JournalMode, options: Access, revoked: boolean): Entry {
   if (options.access === 'denied' || revoked) return {type:'revoke'};
   const facts = interpretJournal(journal, mode);
   if (facts.waiting) {

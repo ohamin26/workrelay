@@ -138,23 +138,28 @@ export function history(intake: Intake, execution: Binding, pin: string): Return
   });
 }
 
+// History is reconstructed under the task lock. The same failure set on
+// another revision still counts, even if the explanation has changed.
+type Packet = ReturnType<typeof packet>;
+function repairBlock(request: Packet, prior: Packet[]): StopReason | 'already_assigned' | null {
+  if (request.failures.length === 0) return 'incomplete';
+  if (prior.some(item => item.run === request.run)) return 'already_assigned';
+  if (request.attempt > limit) return 'budget_exhausted';
+  const ids = request.failures.map(row => row.id);
+  return prior.some(item => item.planSha256 === request.planSha256 &&
+    isDeepStrictEqual(item.failures.map(row => row.id), ids)) ? 'repeated_failure' : null;
+}
+
 function assign(intake: Intake, result: VerificationRun, execution: Binding, pin: string): Feedback {
   const prior = history(intake, execution, pin);
   const attempt = prior.length + 1;
   const request = packet(result, execution, attempt);
-  if (request.failures.length === 0) return stop(intake, result, 'incomplete');
-  if (prior.some(item => item.run === result.run)) {
-    return decision('stop', 'already_assigned', 'Inspect the existing repair with its owner; do not dispatch it again.');
+  const blocked = repairBlock(request, prior);
+  if (blocked === 'already_assigned') {
+    return decision('stop', blocked, 'Inspect the existing repair with its owner; do not dispatch it again.');
   }
-  if (attempt > limit) return stop(intake, result, 'budget_exhausted');
+  if (blocked) return stop(intake, result, blocked);
 
-  // Verification stores checks in frozen criterion order. A different
-  // revision or reworded evidence does not make the same failure set new.
-  const ids = request.failures.map(row => row.id);
-  if (prior.some(item => item.planSha256 === result.planSha256 &&
-      isDeepStrictEqual(item.failures.map(row => row.id), ids))) {
-    return stop(intake, result, 'repeated_failure');
-  }
   save(intake, intake.task + '.repair@' + attempt + '.json', request);
   return {
     action: 'repair',

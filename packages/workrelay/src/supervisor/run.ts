@@ -15,7 +15,7 @@ import {
 } from './decision.js';
 import { inspect, repairHead, type Decision } from './inspection.js';
 import { readNotice, updateNotice } from './notice.js';
-import { checkpoint, loadIntake, openTask, originalRequest, type Task } from './task.js';
+import { checkpoint, claimedSupervision, loadIntake, openTask, originalRequest, readSupervision, revocationFile, type Task } from './task.js';
 
 export { loadIntake };
 type Control = {
@@ -116,6 +116,11 @@ async function deliver(ctx: Control, worker: Worker, repair?: Repair): Promise<T
   return {result, revision:evidence.revision};
 }
 
+function revoke(run: Task['run']) {
+  const name = revocationFile(run);
+  if (!present(join(run.records, name))) savePrivate(run.records, name, line({runId:run.runId}));
+}
+
 async function drive(ctx: Control): Promise<Fields> {
   const {task, opts, validator, boundary} = ctx;
   const {input, run, plan} = task;
@@ -123,12 +128,12 @@ async function drive(ctx: Control): Promise<Fields> {
   const authorize = () => opts.access === 'allowed' && task.checked().run.runId === run.runId;
   const bindTarget = async (seed: Pick<ActionSeed, 'slot' | 'kind'>): Promise<ActionSeed> =>
     ({...seed, target:await target(), retryOf:null});
-  const revoked = input.task + '.revoked-' + run.runId + '.json';
+  const revoked = revocationFile(run);
   const revocationExists = present(join(input.records, revoked));
   const entry = entryDecision(task.checked(), journalMode(ctx), opts, revocationExists);
   switch (entry.type) {
     case 'revoke':
-      if (!revocationExists) savePrivate(input.records, revoked, line({runId:run.runId}));
+      revoke(run);
       return status(ctx, 'needs_input', 'permission_denied');
     case 'initial-wait': {
       const wait = await beginWait(run, await bindTarget(entry.seed));
@@ -204,6 +209,20 @@ export async function run(opts: SuperviseOptions, signal:AbortSignal, onStart:(l
     return await withSupervisorLock(input.records, input.task, async () => {
       const prior = readNotice(input);
       if (prior && prior.provider !== opts.provider) throw new InvalidInput('Provider changed.');
+      // Withdrawing access from a claimed run must still work if the
+      // original validator was removed. Never open a new run or dispatch here.
+      if (opts.resume && opts.access === 'denied' && present(join(input.records, input.task + '.journal.json'))) {
+        return withTaskLock(input.records, input.task, () => {
+          if (loadIntake(opts.intake).sha256 !== input.sha256) throw new InvalidInput('Changed native task.');
+          const {journal, mode, validatorPath} = claimedSupervision(input, opts.provider);
+          if (validatorPath !== opts.validator) throw new InvalidInput('Validator path changed.');
+          revoke(journal.run);
+          onStart(mode.live);
+          const {status} = interpretJournal(journal, mode);
+          return {...updateNotice(input, {state:'needs_input', reason:'permission_denied', provider:opts.provider,
+            ...status}), liveVerification:mode.live};
+        });
+      }
       // Reject a changed source before probing providers or reusing an old
       // verified notice. openTask checks again under the task lock.
       if (prior) {
@@ -217,7 +236,11 @@ export async function run(opts: SuperviseOptions, signal:AbortSignal, onStart:(l
         }
       }
       const validator = new Validator(input.workspace.path, opts.validator, runner);
-      const live = !opts.verifyFirst && opts.access !== 'denied' && await validator.liveEnabled(opts.provider, opts.live);
+      // Revocation must not probe a provider or replace a recorded live mode
+      // with false. openTask still revalidates the complete binding under lock.
+      const live = opts.access === 'denied'
+        ? opts.resume && readSupervision(input).live === true
+        : !opts.verifyFirst && await validator.liveEnabled(opts.provider, opts.live);
       const task = await openTask(input, opts, live);
       const ctx = {task, opts, signal, validator, runner, live, boundary};
       onStart(live);

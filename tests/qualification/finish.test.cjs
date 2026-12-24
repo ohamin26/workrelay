@@ -282,6 +282,13 @@ for (const provider of ['codex', 'claude']) {
     f.tamper('execution-seal.json', seal => ({ ...seal, executionSha256: 'b'.repeat(64) }), () => {
       rejected(f.finish(run, provider, f.publication));
     });
+    f.tamper('journal.json', journal => ({
+      ...journal,
+      actions: journal.actions.map(action => action.id === run ? { ...action, slot: 'check-99' } : action),
+    }), () => {
+      rejected(f.finish(run, provider, f.publication));
+      rejected(f.cli('handoff', run, f.publication));
+    });
     f.tamper(run + '.observation.json', seal => ({ ...seal, digest: 'c'.repeat(64) }), () => {
       rejected(f.finish(run, provider, f.publication));
       rejected(f.cli('handoff', run, f.publication));
@@ -335,6 +342,57 @@ for (const provider of ['codex', 'claude']) {
     assert.equal(privateReceipt(f, run + '.merge.json').mergeSha, f.mergeSha);
     assert.deepEqual(f.mutations(), [create, put]);
   });
+
+  for (const handedOff of [false, true]) {
+    test(provider + ' a saved revocation blocks ' + (handedOff ? 'merge' : 'publication') +
+        ' before the status report is updated', t => {
+      const f = remoteFixture(t);
+      const execution = f.run(provider);
+      assert.equal(execution.status, 0, execution.stderr);
+      const { run } = JSON.parse(execution.stdout);
+      if (handedOff) {
+        f.configure({ mode: 'open' });
+        assert.equal(f.cli('handoff', run).data.status, 'handed_off');
+      }
+      const before = f.calls();
+      const file = f.record('supervisor-status.json');
+      const verified = fs.readFileSync(file);
+      const denied = f.run(provider, 'denied', 'off', 'resume');
+      assert.equal(denied.status, 1, denied.stderr);
+      assert.equal(JSON.parse(denied.stdout).reason, 'permission_denied');
+      const { runId } = privateReceipt(f, 'intake.json');
+      assert.deepEqual(privateReceipt(f, 'revoked-' + runId + '.json'), { runId });
+      // Model a crash between committing the revocation and publishing the new notice.
+      fs.writeFileSync(file, verified);
+      if (handedOff) {
+        rejected(f.cli('merge', run, f.approval));
+      } else {
+        rejected(f.finish(run, provider, f.publication));
+        rejected(f.cli('handoff', run, f.publication));
+      }
+      assert.deepEqual(f.calls(), before);
+      assert.deepEqual(f.mutations(), []);
+    });
+  }
+
+  for (const drift of ['rotated', 'removed']) {
+    test(provider + ' revocation survives a ' + drift + ' validator', t => {
+      const f = remoteFixture(t);
+      const execution = f.run(provider);
+      assert.equal(execution.status, 0, execution.stderr);
+      const { run } = JSON.parse(execution.stdout);
+      const validator = path.join(path.dirname(f.workspace), 'approved validator');
+      if (drift === 'removed') fs.unlinkSync(validator);
+      else fs.appendFileSync(validator, '\n// rotated\n');
+      const denied = f.run(provider, 'denied', 'off', 'resume');
+      assert.equal(denied.status, 1, denied.stderr);
+      assert.equal(JSON.parse(denied.stdout).reason, 'permission_denied');
+      const { runId } = privateReceipt(f, 'intake.json');
+      assert.deepEqual(privateReceipt(f, 'revoked-' + runId + '.json'), { runId });
+      rejected(f.finish(run, provider, f.publication));
+      assert.deepEqual(f.calls(), []);
+    });
+  }
 
   test(provider + ' denied supervisory task cannot publish or merge', t => {
     const f = remoteFixture(t);
@@ -425,5 +483,9 @@ for (const provider of ['codex', 'claude']) {
     assert.deepEqual(f.calls(), []);
     assert.equal(fs.existsSync(f.record('publish-attempt.json')), false);
     assert.equal(fs.existsSync(f.record('merge-attempt.json')), false);
+    const revoked = f.run(provider, 'denied', 'on', 'resume');
+    assert.equal(revoked.status, 1, revoked.stderr);
+    assert.equal(JSON.parse(revoked.stdout).reason, 'permission_denied');
+    assert.deepEqual(f.observe(), [{ stage: 'provisional' }]);
   });
 }
