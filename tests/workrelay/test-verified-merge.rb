@@ -788,10 +788,12 @@ class VerifiedMergeTest
   end
 end
 
-Dir.mktmpdir('workrelay-delayed-') do |directory|
-  VerifiedMergeTest.new(File.realpath(directory), delayed: true).delayed_checks
-end
+if $PROGRAM_NAME == __FILE__
+  Dir.mktmpdir('workrelay-delayed-') do |directory|
+    VerifiedMergeTest.new(File.realpath(directory), delayed: true).delayed_checks
+  end
 
-Dir.mktmpdir('workrelay-verified-merge-') do |directory|
-  VerifiedMergeTest.new(File.realpath(directory)).run
+  Dir.mktmpdir('workrelay-verified-merge-') do |directory|
+    VerifiedMergeTest.new(File.realpath(directory)).run
+  end
 end

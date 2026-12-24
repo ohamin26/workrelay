@@ -31,6 +31,8 @@ jobs:
           package-manager-cache: false
       - name: Verify current WorkRelay without the standalone runner
         run: npm test
+      - name: Compare runtime contracts and reproduce recovery boundaries
+        run: npm run test:parity
       - name: Check interoperability with the archived evidence producer
         shell: bash
         env:
