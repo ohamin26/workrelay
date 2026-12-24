@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { DeliveryObserver, LiveOutcome } from './agent.js';
+import type { LiveOutcome } from './agent.js';
+import type { Delivery } from './delivery.js';
 import type { Conversation } from './process.js';
 
 export const CODEX_LIVE_TOOL = 'workrelay_verify';
@@ -135,7 +136,7 @@ export function codexLiveArgv(): string[] {
 // The model chooses when to request an independent check. The host owns the
 // exact validator and supplies no model-controlled inputs to it.
 export async function runLiveCodex(
-  io: Conversation, workspace: string, prompt: string, verify: () => Promise<string>, observe?: DeliveryObserver,
+  io: Conversation, workspace: string, prompt: string, verify: () => Promise<string>, delivery: Delivery,
 ): Promise<LiveOutcome> {
   try {
     await io.sendJson({
@@ -157,17 +158,17 @@ export async function runLiveCodex(
       throw new ProtocolError();
     }
 
-    await observe?.({ sessionId: thread.id, stage: 'session' });
+    delivery.bind(thread.id);
     await io.sendJson({
       id: 4, method: 'turn/start',
       params: { threadId: thread.id, cwd: workspace, approvalPolicy: 'never',
         runtimeWorkspaceRoots: [workspace], sandboxPolicy: sandbox(workspace),
         input: [{ type: 'text', text: prompt }] },
-    });
+    }, delivery.input);
     const early: Frame[] = [];
     const { turn } = await result(io, 4, early);
     if (!frame(turn) || !key(turn.id)) throw new ProtocolError();
-    await observe?.({ sessionId: thread.id, turnId: turn.id, stage: 'acknowledged' });
+    delivery.acknowledge(turn.id);
     return await followTurn(io, thread.id, turn.id, early, verify);
   } catch (error) {
     if (error instanceof ProtocolError) return 'failed';

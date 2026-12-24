@@ -1,4 +1,5 @@
-import type { DeliveryObserver, LiveOutcome } from './agent.js';
+import type { LiveOutcome } from './agent.js';
+import type { Delivery } from './delivery.js';
 import type { Conversation } from './process.js';
 
 const SERVER = 'workrelay';
@@ -33,15 +34,12 @@ class Session {
   private readonly seenRequests = new Set<string>();
   private readonly seenCalls = new Set<number | string>();
   private readonly seenToolUses = new Set<string>();
-  private session?: string;
-  private acknowledged = false;
-  private promptSent = false;
   private listed = false;
   private initialized = false;
 
   constructor(
     private readonly io: Conversation, private readonly workspace: string, private readonly verify: () => Promise<string>,
-    private readonly observe?: DeliveryObserver,
+    private readonly delivery: Delivery,
   ) {}
 
   async run(prompt: string): Promise<LiveOutcome> {
@@ -55,15 +53,15 @@ class Session {
           if (!await this.respondToControl(message)) return 'failed';
           break;
         case 'control_response':
-          if (this.promptSent || !await this.sendPrompt(message.response, prompt)) return 'failed';
+          if (this.delivery.promptWritten || !await this.sendPrompt(message.response, prompt)) return 'failed';
           break;
         case 'system':
-          if (message.subtype === 'init' && !await this.activate(message)) return 'failed';
+          if (message.subtype === 'init' && !this.activate(message)) return 'failed';
           break;
         case 'assistant':
-          if (this.session && message.session_id === this.session &&
+          if (this.delivery.sessionId && message.session_id === this.delivery.sessionId &&
               frame(message.message) && message.message.role === 'assistant' && Array.isArray(message.message.content)) {
-            await this.acknowledge();
+            this.delivery.acknowledge();
           }
           break;
         case 'result': return this.outcome(message);
@@ -77,13 +75,12 @@ class Session {
     if (!frame(response) || response.request_id !== INIT_ID || response.subtype !== 'success') return false;
     await this.io.sendJson({
       type: 'user', session_id: '', parent_tool_use_id: null, message: { role: 'user', content: prompt },
-    });
-    this.promptSent = true;
+    }, this.delivery.input);
     return true;
   }
 
-  private async activate(message: Frame): Promise<boolean> {
-    if (this.session || !this.promptSent || !this.listed) return false;
+  private activate(message: Frame): boolean {
+    if (this.delivery.sessionId || !this.delivery.promptWritten || !this.listed) return false;
     if (typeof message.session_id !== 'string' || !message.session_id ||
         message.cwd !== this.workspace || message.permissionMode !== 'dontAsk') return false;
     const tools = message.tools;
@@ -92,22 +89,15 @@ class Session {
     if (!Array.isArray(message.mcp_servers) || message.mcp_servers.length !== 1) return false;
     const [server] = message.mcp_servers;
     if (!frame(server) || server.name !== SERVER || server.status !== 'connected' || server.source !== 'sdk') return false;
-    this.session = message.session_id;
-    await this.observe?.({ sessionId: this.session, stage: 'session' });
+    this.delivery.bind(message.session_id);
     return true;
   }
 
-  private async acknowledge(): Promise<void> {
-    if (!this.session || this.acknowledged) return;
-    await this.observe?.({ sessionId: this.session, stage: 'acknowledged' });
-    this.acknowledged = true;
-  }
-
-  private async outcome(message: Frame): Promise<LiveOutcome> {
-    if (!this.session || message.session_id !== this.session) return 'failed';
+  private outcome(message: Frame): LiveOutcome {
+    if (!this.delivery.sessionId || message.session_id !== this.delivery.sessionId) return 'failed';
     const denials = message.permission_denials;
     if (!Array.isArray(denials)) return 'failed';
-    if (message.subtype === 'success' && message.is_error === false) await this.acknowledge();
+    if (message.subtype === 'success' && message.is_error === false) this.delivery.acknowledge();
     if (denials.length) return 'needs_input';
     if (message.subtype !== 'success' || message.is_error !== false) return 'failed';
     return { marker: message.result };
@@ -151,7 +141,7 @@ class Session {
         return { tools: [{ name: TOOL, description: 'Ask WorkRelay to independently verify the current task. Takes no arguments.',
           inputSchema: { type: 'object', properties: {}, additionalProperties: false } }] };
       case 'tools/call': {
-        if (!this.session || !frame(params) ||
+        if (!this.delivery.sessionId || !frame(params) ||
             Object.keys(params).some(key => !['name', 'arguments', '_meta'].includes(key)) ||
             params.name !== TOOL || !empty(params.arguments) || !this.acceptToolUse(params._meta)) return;
         const content = await this.verify();
@@ -173,7 +163,7 @@ class Session {
 }
 
 export async function runLiveClaude(
-  io: Conversation, workspace: string, prompt: string, verify: () => Promise<string>, observe?: DeliveryObserver,
+  io: Conversation, workspace: string, prompt: string, verify: () => Promise<string>, delivery: Delivery,
 ): Promise<LiveOutcome> {
-  return new Session(io, workspace, verify, observe).run(prompt);
+  return new Session(io, workspace, verify, delivery).run(prompt);
 }

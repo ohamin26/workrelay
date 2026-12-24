@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
+const { verifyStaged } = require('./build-receipt.cjs');
 const root = path.resolve(__dirname, '..');
 const sourcePackage = path.join(root, 'packages', 'workrelay');
 const payload = path.join(root, 'skills', 'workrelay');
@@ -67,7 +68,8 @@ function run() {
     path.join(root, 'skills'), payload, path.dirname(runtime), runtime
   ]);
 
-  const manifest = JSON.parse(fs.readFileSync(path.join(sourcePackage, 'package.json'), 'utf8'));
+  const manifestBytes = fs.readFileSync(path.join(sourcePackage, 'package.json'));
+  const manifest = JSON.parse(manifestBytes);
   const repositoryManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   if (repositoryManifest.license !== 'MIT') {
     throw new Error('The repository package must declare the approved MIT license.');
@@ -106,7 +108,8 @@ function run() {
     copyRegularFile(path.join(sourcePackage, 'README.ko.md'), path.join(stage, 'docs', 'README.ko.md'));
     copyRegularFile(license, path.join(stage, 'LICENSE'));
     const stageManifestPath = path.join(stage, 'package.json');
-    const stageManifest = JSON.parse(fs.readFileSync(stageManifestPath, 'utf8'));
+    if (!fs.readFileSync(stageManifestPath).equals(manifestBytes)) throw new Error('Package metadata changed while staging.');
+    const stageManifest = { ...manifest };
     delete stageManifest.private;
     stageManifest.os = [process.platform];
     stageManifest.cpu = [process.arch];
@@ -148,14 +151,7 @@ function run() {
     if (notice !== 'No bundled third-party modules.\n') {
       throw new Error('The WorkRelay runtime bundle must have no third-party dependencies.');
     }
-    try {
-      const lock = require(path.join(stagedRuntime, 'flock.node'));
-      if (typeof lock.tryExclusiveLock !== 'function' || typeof lock.processGroupCallsDenied !== 'function') {
-        throw new Error('Missing lock or isolation probe');
-      }
-    } catch {
-      throw new Error('Invalid native lock module for this platform and architecture. Rebuild the runtime.');
-    }
+    verifyStaged(runtime, 'qualification', stage, manifestBytes);
     const result = spawnSync('npm', ['pack', '--offline', '--ignore-scripts', '--pack-destination', packOutput], {
         cwd: stage,
         encoding: 'utf8',
