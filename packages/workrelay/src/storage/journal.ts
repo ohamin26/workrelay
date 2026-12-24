@@ -359,6 +359,30 @@ export function readJournal(input: JournalKey): Journal {
   return load(validateKey(input)).state;
 }
 
+// Only the selected supervisor can take ownership of a prepared native task.
+// Both locks must be held. The original receipt remains byte-for-byte in
+// the journal. Publish the legacy write barrier last, before any delivery.
+export function claimPreparedTask(input: StartInput, runId: string): RunKey {
+  const key = validateKey(input);
+  const intake = validateReceipt(key, input.intake);
+  const executionSha256 = matches(input.executionSha256, shaPattern, 'execution digest');
+  const run = { ...key, runId: matches(runId, runPattern, 'supervisor ID') };
+  if (!intake || readUnlinked(guardPath(key), 'Original intake') !== intake) {
+    throw new InvalidInput('Prepared task was replaced.');
+  }
+  const guardRaw = line({ schemaVersion: SCHEMA_VERSION, format: FORMAT,
+    recordsDir: key.records, task: key.task, intakeSha256: key.intakeSha256, runId, executionSha256 });
+  const raw = serialize({ run, intake, executionSha256, waits: [], actions: [] }, guardRaw);
+  const path = join(key.records, journalName(key));
+  if (lstatSync(path, { throwIfNoEntry: false })) {
+    if (readUnlinked(path, 'Prepared journal') !== raw) throw new InvalidInput('Previous journal differs.');
+  } else {
+    savePrivate(key.records, journalName(key), raw);
+  }
+  replacePrivate(guardPath(key), guardRaw, intake);
+  return run;
+}
+
 async function update<T>(run: RunKey, edit: (journal: Journal) => T): Promise<T> {
   const key = validateKey(run);
   matches(run.runId, runPattern, 'supervisor ID');

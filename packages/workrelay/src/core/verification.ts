@@ -55,7 +55,7 @@ function runnerReceiptSha(
   return sha256(raw);
 }
 
-function checkedOutcomes(
+export function checkedOutcomes(
   intake: Intake,
   planSha: string,
   revision: string,
@@ -135,9 +135,15 @@ export function completedRun(intake: Intake, run: string): [VerificationRun, Bin
 // creation cannot interleave with any competing WorkRelay writer.
 export function recordRun(intake: Intake, options: Record<string, string>) {
   const run = slug(options['--run'], 'Run id');
-  const plan = currentPlan(intake);
   const raw = readRegular(options['--results']!, INPUT_LIMIT, 'Results');
-  const result = object(json(raw, 'Results'), RESULT_KEYS, 'Results');
+  return recordObservations(intake, run, json(raw, 'Results'));
+}
+
+// Direct and supervised observations must pass exactly the same gate.
+export function recordObservations(intake: Intake, run: string, value: unknown, beforeWrite?: (digest: string) => void) {
+  slug(run, 'Run id');
+  const plan = currentPlan(intake);
+  const result = object(value, RESULT_KEYS, 'Results');
   if (result.planSha256 !== plan.planSha256) {
     throw new InvalidInput('Results do not match the frozen verification plan digest.');
   }
@@ -170,6 +176,7 @@ export function recordRun(intake: Intake, options: Record<string, string>) {
   }
   const content = pretty(privateRecord);
   if (Buffer.byteLength(content) > RECORDED_RUN_LIMIT) throw new InvalidInput('Verification record is too large.');
+  beforeWrite?.(sha256(content));
   savePrivate(intake.records, `${intake.task}.${run}.verification.json`, content);
   const counts = {
     behavior: { pass: 0, fail: 0, unverified: 0 },

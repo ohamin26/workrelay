@@ -8,6 +8,8 @@ import { status } from '../core/status.js';
 import { checkpoint } from '../core/checkpoint.js';
 import { manage } from '../core/manage.js';
 import { InvalidInput, RecordError } from '../storage/files.js';
+import { supervise } from '../supervisor/cli.js';
+import { witnessMain } from '../providers/witness.js';
 
 const commands = { intake, request, destination, route, verify, checkpoint, manage, feedback, status };
 const failures: Record<keyof typeof commands, string> = {
@@ -23,8 +25,18 @@ const failures: Record<keyof typeof commands, string> = {
 };
 
 async function main([name, ...args]: string[]) {
+  if (name === '__witness') {
+    try { await witnessMain(args); return 0; }
+    catch { return 1; }
+  }
+  if (name === 'supervise') {
+    const result = await supervise(args);
+    process.stdout.write(result.stdout);
+    if (result.stderr) process.stderr.write(result.stderr);
+    return result.code;
+  }
   if (!name || !Object.hasOwn(commands, name)) {
-    process.stderr.write('Usage: node workrelay.cjs <' + Object.keys(commands).join('|') + '> ...\n');
+    process.stderr.write('Usage: node workrelay.cjs <' + [...Object.keys(commands), 'supervise'].join('|') + '> ...\n');
     return 64;
   }
   const command = name as keyof typeof commands;
