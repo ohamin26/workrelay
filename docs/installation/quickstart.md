@@ -26,6 +26,10 @@ These paths are defaults; a custom host configuration can use a different direct
 | Installed, but not visible | Check that you opened the host you installed to, check any custom host directory, and start a new conversation. |
 | `ruby: command not found` during intake | Install Ruby and check `ruby --version` in the environment used by the host. Local intake does not require GitHub login. |
 
+## Checking a development installation
+
+If the skill contains `runtime/workrelay.cjs`, it is a [migration candidate](npm.md). Check it with `node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help` in its test home. Before resuming a task across hosts, check that the builds and record formats match. If a runtime rejects another version’s records, preserve them and use the installation that created the task to inspect it.
+
 ## Shared behavior and boundaries
 
 - The same skill supports intake, verification records, and PR handoff. A real handoff needs Git, authenticated `gh`, and access to the destination repository. Installing WorkRelay does not authorize publishing work.

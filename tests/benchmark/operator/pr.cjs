@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const { candidateCli } = require('../long/relay.cjs');
 
 const target = 'example/semver';
 const endpoint = 'repos/' + target;
@@ -44,23 +45,30 @@ function write(remote, state) {
   fs.renameSync(pending, stateFile(remote));
 }
 
-function preparePR(dir, managed = false) {
-  // The host invokes finish outside the model process. Create its executable
-  // directory before dispatch and outside the participant's writable root.
-  if (managed) {
+function preparePR(dir, managed = false, cli) {
+  const candidate = candidateCli(cli, dir);
+  // Place the mock remote beyond the participant's writable root. Direct
+  // qualification can use the same host-owned remote as supervised runs.
+  const host = managed || candidate !== null;
+  if (host && !hostRemotes.has(dir)) {
+    const localState = stateFile(path.join(dir, 'mock-pr'));
+    if (fs.existsSync(localState)) {
+      const pending = read(path.dirname(localState));
+      assert.equal(pending.pulls.length, 0, 'Cannot switch a mock with existing remote writes');
+    }
     const remote = fs.mkdtempSync(path.join(path.dirname(dir), '.workrelay-mock-'));
     assert.ok(!remote.includes(path.delimiter));
-    hostRemotes.set(dir, remote);
-    for (const name of ['git', 'ruby', 'node']) {
+    for (const name of candidate ? ['git', 'node'] : ['git', 'ruby', 'node']) {
       const exe = name === 'node' ? process.execPath : execFileSync('/usr/bin/which', [name], { encoding: 'utf8' }).trim();
       fs.symlinkSync(fs.realpathSync(exe), path.join(remote, name));
     }
+    hostRemotes.set(dir, remote);
   }
   const remote = remoteDir(dir);
   if (fs.existsSync(stateFile(remote))) return;
   assert.equal(git(dir, 'remote', 'get-url', '--all', 'origin'), origin);
   assert.equal(git(dir, 'remote', 'get-url', '--push', '--all', 'origin'), origin);
-  if (!managed) fs.mkdirSync(remote, { mode: 0o700 });
+  if (!hostRemotes.has(dir)) fs.mkdirSync(remote, { mode: 0o700 });
   fs.writeFileSync(path.join(remote, 'gh'), '#!/usr/bin/env node\nrequire(' +
     JSON.stringify(__filename) + ').mockGitHub();\n', { mode: 0o700 });
   write(remote, { baseSha: git(dir, 'rev-parse', base), branchSha: null, pulls: [] });
@@ -80,18 +88,21 @@ function readPR(dir) {
   return { posts: pulls.length, matched, sha };
 }
 
-function pr(dir, arm, verb, title, body, run, managed = false) {
+function pr(dir, arm, verb, title, body, run, managed = false, cli) {
   assert.ok(['A', 'B', 'C'].includes(arm));
   assert.ok(['list', 'create'].includes(verb));
-  assert.equal(hostRemotes.has(dir), managed);
-  if (!managed) preparePR(dir);
+  const candidate = candidateCli(cli, dir);
+  if (managed) assert.ok(hostRemotes.has(dir), 'Prepare the managed mock before dispatch');
+  else preparePR(dir, false, candidate);
+  const host = hostRemotes.has(dir);
   const remote = remoteDir(dir);
   const state = read(remote);
   const command = (name, args, input) => {
-    const offline = managed && process.argv.includes('--live');
-    return spawnSync(offline ? '/usr/bin/sandbox-exec' : name,
-      offline ? ['-p', '(version 1) (allow default) (deny network*)', path.join(remote, name), ...args] : args,
-      { cwd: path.join(dir, 'work'), env: env(remote, managed), input, encoding: 'utf8', timeout: 15000 });
+    const executable = host && !path.isAbsolute(name) ? path.join(remote, name) : name;
+    const offline = host && process.argv.includes('--live');
+    return spawnSync(offline ? '/usr/bin/sandbox-exec' : executable,
+      offline ? ['-p', '(version 1) (allow default) (deny network*)', executable, ...args] : args,
+      { cwd: path.join(dir, 'work'), env: env(remote, host), input, encoding: 'utf8', timeout: 15000 });
   };
   const api = (args, input) => command(path.join(remote, 'gh'), ['api', '--hostname', 'github.com', ...args], input);
   if (verb === 'list') {
@@ -119,8 +130,10 @@ function pr(dir, arm, verb, title, body, run, managed = false) {
 
   const bodyPath = path.join(remote, 'reviewed.md');
   fs.writeFileSync(bodyPath, body, { mode: 0o600 });
-  const entry = managed ? [path.join(path.dirname(helper), 'finish.rb'), '--provider', 'codex'] : [helper];
-  const result = command('ruby', [...entry, '--intake', path.join(dir, 'records/sample.intake.json'),
+  const entry = candidate ? [candidate, managed ? 'finish' : 'handoff']
+    : [managed ? path.join(path.dirname(helper), 'finish.rb') : helper];
+  if (managed) entry.push('--provider', 'codex');
+  const result = command(candidate ? 'node' : 'ruby', [...entry, '--intake', path.join(dir, 'records/sample.intake.json'),
     '--run', run, '--checkout', path.join(dir, 'work'), '--branch', branch,
     '--publish', '--title', title, '--body-file', bodyPath]);
   if (result.status !== 0) {

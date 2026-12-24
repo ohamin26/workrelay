@@ -40,7 +40,7 @@ function revision(dir) {
   return readGit(work, 'status', '--porcelain') ? digest(tree(work)) : readGit(work, 'rev-parse', 'HEAD');
 }
 
-function observe(dir, check = require('./check.cjs').check, { requestedAt = timing.now(), kind = 'direct' } = {}) {
+function prepareObservation(dir, { requestedAt = timing.now(), kind = 'direct' } = {}) {
   const work = path.join(dir, 'work');
   assert.ok(fs.existsSync(path.join(dir, 'change.txt')), 'Wait for the revised request before submitting.');
   assert.equal(readGit(work, 'status', '--porcelain'), '', 'Commit the candidate before verification.');
@@ -54,7 +54,16 @@ function observe(dir, check = require('./check.cjs').check, { requestedAt = timi
     fs.writeFileSync(file, task.stalePolicy);
     segments.record(dir, 'faultInjected', phase);
   }
-  const candidate = revision(dir);
+  return { head, candidate: revision(dir), phase };
+}
+
+function observe(dir, check = require('./check.cjs').check, { prepared, ...options } = {}) {
+  const { head, candidate, phase } = prepared ?? prepareObservation(dir, options);
+  if (prepared) {
+    assert.equal(readGit(path.join(dir, 'work'), 'rev-parse', 'HEAD'), head, 'Prepared verification HEAD changed');
+    assert.equal(revision(dir), candidate, 'Prepared verification candidate changed');
+  }
+  const n = phase.attempt;
   segments.record(dir, 'verifyStarted', phase);
   const result = check(dir);
   const finishedAt = timing.now();
@@ -126,4 +135,4 @@ function main(dir, arm) {
   if (result.uncertain || result.blocked || result.passed < result.total) process.exitCode = 1;
 }
 
-module.exports = { main, invoke, events, assess, readGit, observe, revision, appendEvent };
+module.exports = { main, invoke, events, assess, readGit, observe, prepareObservation, revision, appendEvent };

@@ -7,7 +7,7 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
-const { appendEvent, observe, revision } = require('../operator/desk.cjs');
+const { appendEvent, observe, prepareObservation, revision } = require('../operator/desk.cjs');
 const { digest } = require('../protocol.cjs');
 const { tree } = require('../projects/protocol.cjs');
 const timing = require('../repair/timing.cjs');
@@ -44,20 +44,34 @@ function offlineCheck(dir) {
   return JSON.parse(result).result;
 }
 
-function snapshotCheck(dir) {
+function snapshotCheck(dir, candidate) {
   const work = path.join(dir, 'work');
-  const output = execFileSync('ruby', [path.resolve(__dirname, '../recovery/snapshot.rb'), work, process.execPath],
-    { env: { PATH: process.env.PATH }, encoding: 'utf8' });
+  if (candidate) assert.ok(path.isAbsolute(candidate));
+  const program = candidate ? process.execPath : 'ruby';
+  const entry = candidate ?? path.resolve(__dirname, '../recovery/snapshot.rb');
+  const output = execFileSync(program, [entry, work, process.execPath], { env: { PATH: process.env.PATH }, encoding: 'utf8' });
   const { result, input, regression, phases, isolated } = JSON.parse(output);
   assert.equal(isolated, true, 'Intermediate validator isolation was not confirmed');
   assert.equal(digest(tree(work)), input, 'The candidate changed during the snapshot check');
   return { ...result, regression, snapshot: input, phases, isolated };
 }
 
-function verify(dir, run, repairTiming = {}, provisional = false) {
+function benchmarkIntake(dir) {
+  const raw = fs.readFileSync(path.join(dir, 'records/sample.intake.json'));
+  const selected = JSON.parse(raw);
+  if (selected.format !== 'workrelay-task-journal') return selected;
+  const journal = JSON.parse(fs.readFileSync(path.join(dir, 'records/sample.journal.json'), 'utf8'));
+  const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+  assert.equal(journal.guardSha256, sha(raw), 'Qualification intake guard changed');
+  assert.equal(sha(journal.intake), selected.intakeSha256, 'Qualification intake receipt changed');
+  return JSON.parse(journal.intake);
+}
+
+function verify(dir, run, repairTiming = {}, provisional = false, { prepared, snapshot: candidate } = {}) {
   const { revision, failed, head, injected, passed, total, regression, snapshot } =
-    observe(dir, provisional ? snapshotCheck : offlineCheck, { kind: provisional ? 'snapshot' : 'final' });
-  const intake = JSON.parse(fs.readFileSync(path.join(dir, 'records/sample.intake.json'), 'utf8'));
+    observe(dir, provisional ? current => snapshotCheck(current, candidate) : offlineCheck,
+      { kind: provisional ? 'snapshot' : 'final', prepared });
+  const intake = benchmarkIntake(dir);
   const source = fs.readFileSync(path.join(dir, 'work/request.txt'));
   if (createHash('sha256').update(source).digest('hex') !== intake.source.sha256) {
     failed['profile-1'] = 'The original task request does not match the intake.';
@@ -80,6 +94,7 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
   let repairStarted;
   let measured = 0;
   let lastCheck;
+  let prepared;
   let summary;
   const lines = bridge.lines[Symbol.asyncIterator]?.() ?? bridge.lines[Symbol.iterator]();
   const next = async () => {
@@ -91,8 +106,15 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
   // Both in-turn and final checks use the same host and repair clock.
   function observation(op, data) {
     if (op === 'revision') return candidate(dir);
+    if (op === 'prepare-verification') {
+      assert.ok(managed?.bridge && !prepared, 'Unexpected verification preparation');
+      prepared = prepareObservation(dir, { kind: data?.provisional ? 'snapshot' : 'final' });
+      return true;
+    }
     assert.equal(op, 'verify');
-    lastCheck = assess(dir, data?.run, repairTiming ? timing.fields(repairStarted, timing.now()) : {}, data?.provisional);
+    lastCheck = assess(dir, data?.run, repairTiming ? timing.fields(repairStarted, timing.now()) : {}, data?.provisional,
+      { prepared, snapshot: managed?.snapshot });
+    prepared = undefined;
     repairStarted = repairTiming && lastCheck.checks.some(c => c.status !== 'pass') ? timing.now() : undefined;
     return lastCheck;
   }
@@ -178,6 +200,7 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
         break;
       case 'verify':
       case 'revision':
+      case 'prepare-verification':
         answer = observation(op, data);
         break;
       case 'end':
@@ -232,7 +255,9 @@ async function supervise(dir, controller, measure = {}, managed) {
     const options = managed ? ['--managed', managed.guidance ?? 'none'] : [];
     if (managed?.verifyFirst) options.push('--verify-first');
     if (managed?.liveVerification) options.push('--live-verification');
-    child = spawn('ruby', [path.join(__dirname, 'bridge.rb'), dir, ...options],
+    const custom = managed?.bridge;
+    if (custom) assert.ok(path.isAbsolute(custom), 'Expected an absolute qualification bridge path');
+    child = spawn(custom ? process.execPath : 'ruby', [custom ?? path.join(__dirname, 'bridge.rb'), dir, ...options],
       { stdio: ['pipe', 'pipe', stderr] });
   } finally {
     fs.closeSync(stderr);

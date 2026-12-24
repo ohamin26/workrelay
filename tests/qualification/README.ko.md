@@ -1,0 +1,41 @@
+# 실행기 전환 검증 · #124
+
+[계획 #116](https://github.com/ohamin26/workrelay/issues/116)과 [측정 사전 등록](https://github.com/ohamin26/workrelay/issues/124#issuecomment-8017729080)에 따라 [1단계 판정표](../migration/README.ko.md)를 적용한다. 공개 설치본은 Ruby를 사용한다. Node 후보는 개발용이며 운영 홈과 기록을 공유하지 않는다.
+
+## 후보와 기존 계약
+
+Node 22, [네이티브 잠금 빌드 환경](../feasibility/README.ko.md)과 기준 구현을 실행할 Ruby가 필요하다. 다음 명령은 저장소 루트에서 실행한다.
+
+```sh
+npm ci --ignore-scripts
+npm run typecheck
+npm run build
+npm run build:comparison
+npm run test:qualification
+npm run test:remote
+WORKRELAY_MIGRATION_LOCAL_RUNTIME="$PWD/.candidate/common/workrelay.cjs" npm run test:parity
+node tests/qualification/install-measure.cjs
+node tests/comparison/bench.cjs 12
+```
+
+- [설치 검사](install.test.cjs)는 로컬 tarball을 임시 홈에 설치한다. Codex·Claude Code·동시 설치, 같은 버전 재설치, 수정 파일 보호와 이전 설치본 교체를 별도로 확인한다. 아카이브와 캐시를 제거하고 각 호스트의 설치본에서만 직접 실행과 감독기 강제 종료 후 재개를 검사한다. [크기와 초기화 시간](install-measure.cjs)은 별도 빈 홈에서 두 호스트를 동시에 설치한 6쌍을 사용한다.
+- [최종 인계](finish.test.cjs)는 실제 CLI와 제공자 대역, 모의 GitHub를 사용한다. 감독기의 상태 요약만으로 인계를 허용하지 않는다. 현재 계획·실행·기록과 최종 독립 관찰이 한 커밋에 일치해야 한다. 작업 도중의 잠정 통과, 변경된 검증 결과나 진행 중 상태에서는 원격 요청을 거부한다. 게시 위임과 머지 승인은 별개다.
+- 바이트 단위로 일치해야 하는 과거 자료는 [이전 판독기와 원자료](../../docs/benchmark/balanced.ko.md)에 보존한다. `node tests/qualification/reliability.cjs "$BUNDLES_112"`는 로컬에 보관된 동일 과제의 제출물 여섯 개와 정상·결함 다섯 종류의 판정을 다시 검사한다. 제출물·인증 정보·작업 디렉터리는 저장소에 넣지 않는다.
+- 대역을 이용한 [5단계](../comparison/README.ko.md) 재현은 TS와 TG의 고정 입력 비교다. 인증된 Codex 결과와 합산하거나 그래프 단독 효과로 간주하지 않는다. Claude Code는 설치와 대역만 확인한다.
+
+## 인증된 Codex 실험
+
+#114와 같은 macOS 환경에서 Node 22.23.1, npm 10.9.8의 semver 7.7.4, Codex CLI 0.179.0, 모델 `gpt-6.2-sol`과 추론 강도 `low`를 사용한다. 실험에는 모델 호출 비용이 든다. 인증 정보는 개발 호스트에 두고 GitHub Actions에 전달하지 않는다.
+
+```sh
+node tests/qualification/bridge.cjs --build
+OUT="$(mktemp -d)"
+node tests/qualification/live.cjs --live "$OUT"
+node tests/qualification/report.cjs "$OUT/trials.jsonl" --platform darwin
+```
+
+각 물음에서 대리인은 `view`로 확인하고 해당 동작을 직접 입력한다. `start`와 `change`는 공통 조작이고 `resume`, `help`, `stop`은 추가 개입이다. 알림 대기는 명령을 확인하기 전까지이며 최초 시작 전 대기는 제외한다. 대리 조작은 확인부터 입력까지다. 실제 사람의 응답 속도는 측정하지 않는다. 모델 턴 안의 독립 검사 구간은 모델 시간에서 제외하고 한 번만 센다. 나머지 기계 시간은 실행기와 호스트의 준비·기록·정리·인계 등을 포함한다. 수정 구간은 실패 피드백부터 다음 검증 요청까지이며 합계에 다시 더하지 않는다.
+
+직접 실행 R·T는 같은 입력과 프롬프트를 받고 각각 Ruby·Node 명령을 호출한다. 감독 실행 RS·TS는 호스트가 실제 중단을 확인한 뒤 각각 기존 Ruby 감독기와 자체 TypeScript 감독기가 재개를 맡는다. [시험 브리지](bridge.cjs)는 TS의 모델 통신과 검증기 접점만 #114의 공통 호스트에 연결한다. 제품 감독기의 기록과 수정 한도, 독립 검증과 최종 인계 조건은 그대로 적용한다. 운영 CLI의 제공자 연결과 메모리 내 비교용 어댑터의 차이는 별도 통합 검사로 확인한다. 첫 검증에는 이전 정책을 주입한다. 작업 중 검증은 읽기 전용 복사본을 사용하며 종료 후 다시 모든 기준을 검사한다. 모의 원격은 첫 PR 생성 응답을 유실한다.
+
+홀수 회차는 R → T → TS → RS, 짝수 회차는 RS → TS → T → R 순서다. 각 조건은 같은 기준 커밋에서 시작한다. [보고서](report.cjs)는 OS별로 24건을 요구하며 누락과 실패를 따로 표시한다. 단일 OS의 결과만으로 전환할 수 없도록 부분 보고와 기준 미달은 종료 코드 1을 반환한다. 비용은 [#114의 단가](../../docs/benchmark/balanced.ko.md)로 계산한 추정치다. 입력 합계에는 캐시 읽기가 포함되므로 일반 입력은 차감해서 계산한다. 캐시 보정은 비교 쌍의 전체 입력 중 캐시 읽기 비율을 양쪽에 똑같이 적용한다.

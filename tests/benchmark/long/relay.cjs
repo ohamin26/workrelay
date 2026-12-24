@@ -2,6 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -11,8 +12,50 @@ const behaviorIds = ['api', 'cli', 'policy', 'tests'];
 const criterionIds = [...behaviorIds, 'scope'];
 const method = 'Run the independent check for this outcome on the candidate Git commit.';
 
-function relay(dir, { managed = false } = {}) {
+function candidateCli(cli, dir) {
+  if (cli == null) return null;
+  assert.ok(typeof cli === 'string' && path.isAbsolute(cli), 'Expected an absolute candidate bundle path');
+  const real = fs.realpathSync(cli);
+  const stat = fs.lstatSync(cli);
+  const trial = fs.realpathSync(dir);
+  assert.ok(real === cli && stat.isFile() && stat.nlink === 1 && stat.uid === process.geteuid() && (stat.mode & 0o022) === 0 &&
+    !real.startsWith(trial + path.sep), 'Expected a trusted candidate outside the participant directory');
+  return real;
+}
+
+function bytes(file, privateReceipt = false) {
+  const flags = fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | fs.constants.O_NOFOLLOW;
+  const fd = fs.openSync(file, flags);
+  try {
+    const before = fs.fstatSync(fd, { bigint: true });
+    const limit = 1024 * 1024;
+    assert.ok(before.isFile() && before.size <= BigInt(limit), 'Expected bounded local input');
+    if (privateReceipt) {
+      assert.ok(before.uid === BigInt(process.geteuid()) && before.nlink === 1n &&
+        (before.mode & 0o777n) === 0o600n, 'Expected a private receipt');
+    }
+    const buffer = Buffer.alloc(limit + 1);
+    let used = 0;
+    while (used <= limit) {
+      const count = fs.readSync(fd, buffer, used, limit + 1 - used, null);
+      if (count === 0) break;
+      used += count;
+    }
+    const named = fs.lstatSync(file, { bigint: true });
+    assert.ok(used <= limit && named.ino === before.ino && named.dev === before.dev &&
+      named.ctimeNs === before.ctimeNs, 'Input changed while reading');
+    const raw = buffer.subarray(0, used);
+    const text = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true }).decode(raw);
+    assert.ok(/[^\x00\t-\r ]/.test(text) && !text.includes('\x00'), 'Expected nonempty UTF-8 input');
+    return raw;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function relay(dir, { managed = false, cli } = {}) {
   assert.ok(path.isAbsolute(dir));
+  const candidate = candidateCli(cli, dir);
   const work = path.join(dir, 'work');
   const records = path.join(dir, 'records');
   const intake = path.join(records, task + '.intake.json');
@@ -27,14 +70,15 @@ function relay(dir, { managed = false } = {}) {
     return JSON.parse(fs.readFileSync(path.join(records, name), 'utf8'));
   }
 
-  function ruby(args) {
-    return JSON.parse(execFileSync('ruby', args, {
+  function execute(command, args) {
+    return JSON.parse(execFileSync(command, args, {
       cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
     }));
   }
 
   function call(name, ...args) {
-    return ruby([path.join(scripts, name + '.rb'), ...args]);
+    return candidate ? execute(process.execPath, [candidate, name, ...args])
+      : execute('ruby', [path.join(scripts, name + '.rb'), ...args]);
   }
 
   function verify(operation, ...args) {
@@ -42,9 +86,14 @@ function relay(dir, { managed = false } = {}) {
   }
 
   function matchesRequest() {
-    // Check the original file with WorkRelay's real reader and fingerprint
-    // routine. The benchmark supplies an immutable request file at recovery.
-    const result = ruby(['-r', path.join(scripts, 'request.rb'), '-e', [
+    // The candidate path has already validated the intake through verify or
+    // checkpoint. Compare the unmodified file bytes without retaining them.
+    if (candidate) {
+      const expected = JSON.parse(bytes(intake, true)).source;
+      const actual = createHash('sha256').update(bytes(path.join(work, 'request.txt'))).digest('hex');
+      return expected.type === 'file' && actual === expected.sha256;
+    }
+    const result = execute('ruby', ['-r', path.join(scripts, 'request.rb'), '-e', [
       'receipt = WorkRelayVerify.intake_snapshot(ARGV.fetch(0))',
       'text = WorkRelayIntake.read_regular("request.txt", WorkRelayIntake::REQUEST_LIMIT, "File request")',
       'puts JSON.generate(WorkRelayRequest.matches?(receipt, text))'
@@ -142,8 +191,9 @@ function relay(dir, { managed = false } = {}) {
   }
 
   function recover() {
+    if (candidate) assert.equal(call('checkpoint', 'resume', '--intake', intake).status, 'recovered');
     assert.ok(matchesRequest(), 'Original request does not match intake');
-    assert.equal(call('checkpoint', 'resume', '--intake', intake).status, 'recovered');
+    if (!candidate) assert.equal(call('checkpoint', 'resume', '--intake', intake).status, 'recovered');
     return read(task + '.checkpoint.json').notes.decisions[0];
   }
 
@@ -185,4 +235,4 @@ function relay(dir, { managed = false } = {}) {
   return { start, revise, save, recover, record };
 }
 
-module.exports = { relay };
+module.exports = { relay, candidateCli };

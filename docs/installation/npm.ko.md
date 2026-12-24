@@ -105,6 +105,17 @@ npm run pack:workrelay -- --out-dir "$LAB"
 
 `npm run test:workrelay-package`로 호스트 선택·재설치·충돌·첫 사용을 확인합니다. 패키징은 게시가 아닙니다. 유지보수자는 [릴리스 안내](../self-hosting/rollout.ko.md)([English](../self-hosting/rollout.md))를 따르세요.
 
+## 유지보수자용 Node 전환 후보
+
+게시된 버전에는 계속 Ruby가 필요합니다. 개발용 후보는 현재 운영체제와 CPU에 맞춰 빌드합니다. 저장소 루트에서 Node.js 22와 설치된 개발 의존성을 사용하세요. 다음 검사는 임시 홈에 Codex, Claude Code, 두 호스트 동시 설치를 각각 시험하고 작업을 중단한 뒤 재개합니다.
+
+```sh
+npm run build
+node --test tests/qualification/install.test.cjs
+```
+
+후보는 비공개 시험용입니다. 실제 사용 중인 홈과 작업 기록은 분리하세요. [후보 검증 범위](../../tests/qualification/README.ko.md)에서 남은 전환 조건을 확인할 수 있습니다.
+
 ## 호환성
 
 macOS와 Linux CI에서 검증했습니다. Windows는 검증하지 않았습니다.

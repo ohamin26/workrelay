@@ -64,11 +64,33 @@ async function bundle(engine) {
   fs.writeFileSync(path.join(out, 'NOTICE.txt'), notice);
 }
 
-if (require.main === module) {
-  Promise.all(['direct', 'graph'].map(bundle)).catch(error => {
-    console.error(error);
-    process.exitCode = 1;
+async function qualification() {
+  const version = fs.readFileSync(path.join(root, 'skills/workrelay/VERSION'), 'utf8').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(version)) throw new Error('Invalid skill version');
+  const result = await build({
+    absWorkingDir: root,
+    entryPoints: ['packages/workrelay/src/cli/workrelay.ts'],
+    platform: 'node', target: 'node22', bundle: true, minify: true, format: 'cjs',
+    legalComments: 'inline', metafile: true, write: false,
+    define: { WORKRELAY_BUILD_VERSION: JSON.stringify(version) },
   });
+  const notice = bundleNotices(result, false);
+  const directory = path.join(root, '.candidate', 'qualification');
+  fs.mkdirSync(directory, { recursive: true });
+  fs.copyFileSync(path.join(root, '.candidate/common/flock.node'), path.join(directory, 'flock.node'));
+  fs.writeFileSync(path.join(directory, 'workrelay.cjs'), result.outputFiles[0].contents);
+  fs.writeFileSync(path.join(directory, 'NOTICE.txt'), notice);
+}
+
+async function main() {
+  const flags = process.argv.slice(2);
+  if (flags.length === 0) await Promise.all([bundle('direct'), bundle('graph'), qualification()]);
+  else if (flags.length === 1 && flags[0] === '--qualification') await qualification();
+  else throw new Error('Usage: node scripts/build-candidates.cjs [--qualification]');
+}
+
+if (require.main === module) {
+  main().catch(error => { console.error(error); process.exitCode = 1; });
 }
 
 module.exports = { offlinePlugin, bundleNotices };
