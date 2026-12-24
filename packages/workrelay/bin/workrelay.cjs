@@ -6,7 +6,8 @@ const path = require('node:path');
 const os = require('node:os');
 const readline = require('node:readline');
 const { spawnSync } = require('node:child_process');
-const { version } = require('../package.json');
+const manifest = require('../package.json');
+const { version } = manifest;
 
 const payload = path.join(__dirname, '..', 'skills', 'workrelay');
 const hosts = {
@@ -131,7 +132,8 @@ async function main(args) {
   if (args.length === 1 && ['--version', '-v'].includes(args[0])) return console.log(version);
   if (args[0] !== 'init') throw new Error('알 수 없는 명령입니다. workrelay --help를 확인하세요.');
   const choice = await select(args.slice(1));
-  if (spawnSync('ruby', ['--version'], { stdio: 'ignore', timeout: 5000 }).status !== 0) {
+  const probe = manifest.private === true && manifest.name === 'workrelay-runtime-probe';
+  if (!probe && spawnSync('ruby', ['--version'], { stdio: 'ignore', timeout: 5000 }).status !== 0) {
     throw new Error('Ruby를 실행할 수 없습니다. Ruby를 설치하고 ruby --version을 확인한 뒤 다시 시도하세요.');
   }
   if (!stat(path.join(payload, 'SKILL.md'))?.isFile()) throw new Error('스킬 본문이 없는 패키지입니다. 검증된 npm 배포물을 사용하세요.');
