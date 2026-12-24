@@ -1,10 +1,11 @@
 'use strict';
 
 const { spawnSync } = require('node:child_process');
-const { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } = require('node:fs');
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } = require('node:fs');
 const { dirname, join, resolve } = require('node:path');
 const { buildSync } = require('esbuild');
 
+const { inputs, record } = require('./build-receipt.cjs');
 const platform = process.platform;
 if (platform !== 'darwin' && platform !== 'linux') {
   throw new Error('The WorkRelay lock binding requires macOS or Linux.');
@@ -24,6 +25,7 @@ if (!include) {
   throw new Error('Cannot find node_api.h. Set WORKRELAY_NODE_INCLUDE to the Node.js headers directory.');
 }
 
+const source = inputs();
 mkdirSync(output, { recursive: true });
 const staging = mkdtempSync(join(output, '.lock-build-'));
 try {
@@ -47,7 +49,10 @@ try {
     bundle: true,
     outfile: join(staging, 'lock.cjs'),
   });
-  for (const file of ['flock.node', 'lock.cjs']) renameSync(join(staging, file), join(output, file));
+  record(staging, 'common', source, {
+    'flock.node': readFileSync(join(staging, 'flock.node')), 'lock.cjs': readFileSync(join(staging, 'lock.cjs')),
+  });
+  for (const file of ['flock.node', 'lock.cjs', 'build.json']) renameSync(join(staging, file), join(output, file));
 } finally {
   rmSync(staging, { recursive: true, force: true });
 }

@@ -23,8 +23,8 @@ const skillFiles = () => [
   ...runtimeFiles.map(name => `runtime/${name}`),
 ].sort();
 const packInputs = [
-  'scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay',
-  ...runtimeFiles.map(name => `.candidate/qualification/${name}`),
+  'scripts', 'packages/workrelay', 'skills/workrelay', 'tsconfig.json', 'package-lock.json',
+  '.candidate/qualification',
 ];
 let temporary;
 let bin;
@@ -265,19 +265,141 @@ test('only the English packaged SKILL file has skill registration metadata', () 
   assert.doesNotMatch(readPackageFile('skills/workrelay/SKILL.ko.md'), /^---(?:\r?\n|$)/);
 });
 
+function copyBuild(checkout) {
+  for (const rel of ['package.json', 'LICENSE', ...packInputs]) {
+    const copy = path.join(checkout, rel);
+    fs.mkdirSync(path.dirname(copy), { recursive: true });
+    fs.cpSync(path.join(root, rel), copy, { recursive: true });
+  }
+}
+
+const skillVersion = 'skills/workrelay/VERSION';
+const npmManifest = 'packages/workrelay/package.json';
+const nativeSource = 'packages/workrelay/native/flock.c';
+const cliSource = 'packages/workrelay/src/cli/workrelay.ts';
+
+for (const [name, file, change] of [
+  ['skill version', skillVersion, value => value.trim() + '-other\n'],
+  ['npm version', npmManifest, value => JSON.stringify({ ...JSON.parse(value), version: '0.0.0-other' })],
+  ['TypeScript source', cliSource, value => value + '\n// changed\n'],
+  ['native source', nativeSource, value => value + '\n// changed\n'],
+  ['missing build receipt', '.candidate/qualification/build.json', null],
+]) {
+  test('packaging rejects stale inputs after a change to ' + name, () => {
+    const { cwd, env } = fixture();
+    copyBuild(cwd);
+    const input = path.join(cwd, file);
+    if (change) fs.writeFileSync(input, change(fs.readFileSync(input, 'utf8')));
+    else fs.rmSync(input, { force: true });
+    const output = directory(cwd, 'packed-');
+    const result = run(process.execPath, ['scripts/pack-workrelay.cjs', '--out-dir', output], { cwd, env });
+    rejected(result);
+    assert.match(result.stderr, /build receipt|build\.json/);
+    assert.deepEqual(fs.readdirSync(output), []);
+  });
+}
+
+test('packaging rejects mixed builds and reproduces the same archive after rebuilding', () => {
+  const { cwd, env } = fixture();
+  copyBuild(cwd);
+  env.NODE_PATH = path.join(root, 'node_modules');
+  if (process.env.WORKRELAY_NODE_INCLUDE) env.WORKRELAY_NODE_INCLUDE = process.env.WORKRELAY_NODE_INCLUDE;
+  if (process.env.CC) env.CC = process.env.CC;
+  const execute = (...args) => run(process.execPath, args, { cwd, env });
+  const build = () => {
+    success(execute('scripts/build-lock.cjs'));
+    success(execute('scripts/build-candidates.cjs'));
+  };
+  const packed = () => {
+    const out = directory(cwd, 'rebuild-');
+    success(execute('scripts/pack-workrelay.cjs', '--out-dir', out));
+    return fs.readFileSync(path.join(out, 'workrelay-' + packagedVersion + '.tgz'));
+  };
+  build();
+  const first = packed();
+  build();
+  assert.deepEqual(packed(), first);
+  const native = path.join(cwd, nativeSource);
+  const cli = path.join(cwd, cliSource);
+  const original = fs.readFileSync(native, 'utf8');
+  fs.writeFileSync(native, original.replace('Expected an open file descriptor.', 'Different build.'));
+  fs.appendFileSync(cli, '\nconsole.log("different build");\n');
+  fs.appendFileSync(path.join(cwd, 'packages/workrelay/src/feasibility/direct.ts'), '\nconsole.log("different build");\n');
+  const stale = execute('scripts/build-candidates.cjs');
+  rejected(stale);
+  assert.match(stale.stderr, /build receipt/);
+  build();
+  for (const [engine, file, script, args] of [
+    ['qualification', 'workrelay.cjs', 'pack-workrelay', []],
+    ['qualification', 'flock.node', 'pack-workrelay', []],
+    ['qualification', 'workrelay.cjs', 'pack-candidates', ['--qualification']],
+    ['direct', 'workrelay.cjs', 'pack-candidates', []],
+    ['common', 'flock.node', 'pack-candidates', []],
+    ['common', 'lock.cjs', 'pack-candidates', []],
+  ]) {
+    const rel = path.join('.candidate', engine, file);
+    const target = path.join(cwd, rel);
+    const saved = target + '.saved';
+    const out = directory(cwd, 'mixed-');
+    fs.renameSync(target, saved);
+    fs.copyFileSync(path.join(root, rel), target);
+    if (file === 'lock.cjs') fs.appendFileSync(target, '\n// changed\n');
+    assert.ok(!fs.readFileSync(target).equals(fs.readFileSync(saved)), file + ' did not change');
+    const result = execute('scripts/' + script + '.cjs', ...args, '--out-dir', out);
+    rejected(result);
+    assert.match(result.stderr, /build receipt/);
+    assert.deepEqual(fs.readdirSync(out), []);
+    fs.renameSync(saved, target);
+  }
+});
+
+for (const script of ['pack-workrelay', 'pack-candidates']) {
+  const pack = script === 'pack-workrelay' ? ['scripts/pack-workrelay.cjs'] :
+    ['scripts/pack-candidates.cjs', '--qualification'];
+
+  test(script + ' rejects a staged installer from a different build', () => {
+    const { cwd, env } = fixture();
+    copyBuild(cwd);
+    // Simulate a checkout switch between copying the installer and packing.
+    fs.writeFileSync(path.join(cwd, 'switch.cjs'), [
+      "const fs = require('node:fs');",
+      "const copy = fs.copyFileSync;",
+      "fs.copyFileSync = (from, to, flags) => {",
+      "  copy(from, to, flags);",
+      "  if (to.endsWith('/bin/workrelay.cjs')) fs.appendFileSync(to, '// other installer');",
+      "};",
+    ].join('\n'));
+    const out = directory(cwd, 'switched-');
+    const result = run(process.execPath, ['--require', './switch.cjs', ...pack, '--out-dir', out], { cwd, env });
+    rejected(result);
+    assert.match(result.stderr, /build receipt/);
+    assert.deepEqual(fs.readdirSync(out), []);
+  });
+
+  test(script + ' rejects an unloadable native module even with a matching receipt', () => {
+    const { cwd, env } = fixture();
+    copyBuild(cwd);
+    const build = path.join(cwd, '.candidate/qualification');
+    const receipt = path.join(build, 'build.json');
+    const record = JSON.parse(fs.readFileSync(receipt));
+    fs.writeFileSync(path.join(build, 'flock.node'), 'invalid');
+    record.outputs['flock.node'] = createHash('sha256').update('invalid').digest('hex');
+    fs.writeFileSync(receipt, JSON.stringify(record));
+    const out = directory(cwd, 'invalid-');
+    const result = run(process.execPath, [...pack, '--out-dir', out], { cwd, env });
+    rejected(result);
+    assert.match(result.stderr, /Invalid native lock module/);
+    assert.deepEqual(fs.readdirSync(out), []);
+  });
+}
+
 test('packaging refuses missing or mismatched publish inputs without creating an artifact', () => {
   for (const defect of [
     'missing-root', 'missing-skill', 'mismatched', 'missing-package-readme-ko', 'missing-skill-doc-ko',
     'unknown-skill-file', 'missing-runtime', 'bad-native-module',
   ]) {
     const checkout = directory(temporary, `pack-defect-${defect}-`);
-    fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
-    for (const rel of packInputs) {
-      const copy = path.join(checkout, rel);
-      fs.mkdirSync(path.dirname(copy), { recursive: true });
-      fs.cpSync(path.join(root, rel), copy, { recursive: true });
-    }
-    fs.copyFileSync(path.join(root, 'LICENSE'), path.join(checkout, 'LICENSE'));
+    copyBuild(checkout);
     if (defect === 'missing-root') fs.unlinkSync(path.join(checkout, 'LICENSE'));
     if (defect === 'missing-skill') fs.unlinkSync(path.join(checkout, 'skills/workrelay/LICENSE'));
     if (defect === 'mismatched') fs.appendFileSync(path.join(checkout, 'skills/workrelay/LICENSE'), '\nchanged\n');
@@ -299,7 +421,7 @@ test('packaging refuses missing or mismatched publish inputs without creating an
     } else if (defect === 'missing-runtime') {
       assert.match(result.stderr, /Missing package input.*workrelay\.cjs/);
     } else if (defect === 'bad-native-module') {
-      assert.match(result.stderr, /Invalid native lock module/);
+      assert.match(result.stderr, /Mismatched build receipt/);
     } else {
       assert.match(result.stderr, /Missing package input|license notices must match exactly/);
     }
@@ -563,12 +685,7 @@ test('tarball bytes do not depend on checkout read permissions', () => {
   for (const [label, mask] of [['shared', 0o022], ['private', 0o077]]) {
     const checkout = path.join(f.cwd, label);
     fs.mkdirSync(checkout);
-    fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
-    for (const rel of ['LICENSE', ...packInputs]) {
-      const copy = path.join(checkout, rel);
-      fs.mkdirSync(path.dirname(copy), { recursive: true });
-      fs.cpSync(path.join(root, rel), copy, { recursive: true });
-    }
+    copyBuild(checkout);
     for (const name of files(checkout)) {
       const file = path.join(checkout, name);
       const executable = fs.statSync(file).mode & 0o100;
