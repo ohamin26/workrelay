@@ -249,6 +249,17 @@ for (const provider of ['codex', 'claude']) {
     assert.equal(verify.revision, f.head);
     assert.ok(verify.checks.every(check => check.status === 'pass'));
 
+    const body = f.record(run + '.verification.json');
+    fs.renameSync(body, body + '.held');
+    try {
+      assert.ok(fs.existsSync(f.record(run + '.observation.json')));
+      rejected(f.finish(run, provider, f.publication));
+      rejected(f.cli('handoff', run, f.publication));
+      assert.deepEqual(f.calls(), []);
+    } finally {
+      fs.renameSync(body + '.held', body);
+    }
+
     rejected(f.finish(run, provider === 'codex' ? 'claude' : 'codex', f.publication));
     f.tamper('supervisor-status.json', status => ({ ...status, run: 'stale-run' }), () => {
       rejected(f.finish(run, provider, f.publication));

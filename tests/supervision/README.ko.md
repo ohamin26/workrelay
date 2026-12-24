@@ -11,6 +11,24 @@ node tests/feasibility/provider-probe.cjs codex "$(command -v codex)" 90000
 WORKRELAY_RECOVERY_AUTHENTICATED_CODEX="$(command -v codex)" node --test --test-name-pattern='authenticated Codex' tests/supervision/recovery.test.cjs
 ```
 
+## #141에서 고정한 동작
+
+기준은 [37f0b91](https://github.com/ohamin26/workrelay/tree/37f0b911e4be6581eaf49492f522abe5e75c5cfb)이다. `npm test`에서 아래 대역 시험을 실행하고 [보관 실행기 호환 검사](../compat/README.ko.md)로 등록 세션을 대조한다. 생성된 ID와 시각은 문자열을 지우기 전에 시도 간 연결과 선후 관계를 검사한다. 실제 모델의 수신 여부는 대역으로 판정할 수 없다.
+
+| 입력 또는 중단 위치 | 보존할 결과 | 검사 |
+|---|---|---|
+| 직접 기록 뒤 더 최근 또는 동률인 검사 | 기존 통과 결과를 사용하지 않는다. 외부 도구 호출 0회 | [검증 순서](../verification/order.test.cjs) |
+| 등록된 세션과 로그 | 원본 요청·세션·로그를 변경하지 않는다. 다른 HEAD와 변조된 로그를 거부한다. | [고정 생산자와 소비자](../verification/runner.cjs) |
+| 두 제공자에서 최초 검사 우선, 같은 승인 반복 | 정상이면 종료 0, 표준 오류 없음, 전체 검사 1회, 작업자 0회. 수정할 수 있는 실패라면 수정 후 같은 기준 전체를 다시 확인한다. | [승인](consent.test.cjs) · [수정](integration.test.cjs) |
+| 작업자 시작 뒤 감독기만 종료 | 수신 전 마지막 보고는 `running`이다. 두 번의 조회로 기록이 바뀌지 않는다. 동시 재개 뒤에도 작업자와 전체 검사는 각 1회다. | [복구](recovery.test.cjs) |
+| 독립 관찰을 저장하고 본문을 게시하기 직전 종료 | 재개 시 종료 1과 `needs_input`을 반환한다. 기존 관찰, 행동과 체크포인트를 유지하며 재검사와 수정은 0회다. | [게시 사이 중단](recovery.test.cjs) |
+| 승인·검증 본문·수정 배정 직후 종료 | 기존 승인과 시도를 재사용한다. 저장이 끝난 검사를 반복하지 않는다. | [동시 재개](recovery.test.cjs) |
+| 잘못된 작업 경로 | 두 제공자 모두 확인과 검증 0회다. Codex는 작업 문구를 쓰기 전에 거부하고 Claude Code 대역은 문구를 한 번 쓴 뒤 거부한다. | [전송 순서](agent.test.cjs) |
+| 시도만 기록되거나 재개 시 제공자 수신을 확인할 수 없는 경우 | `unknown_delivery`로 중단한다. 확인 불가 상태에서 추가 실행은 0회다. | [별도 관찰 프로세스](witness.test.cjs) |
+| PR 요청 전 예약 또는 원격 성공 후 응답 유실 | 원격 조회만으로 대조하고 각 동작의 POST·PUT은 최대 1회다. | [게시](../remote/handoff.test.cjs) · [머지](../remote/merge.test.cjs) |
+
+**수정할 사례**로 [혼합 빌드](../../docs/architecture/review.ko.md)를 분리했다. 임시 사본에서 빌드 후 스킬 VERSION만 바꾸고 다시 빌드하지 않은 채 패키징하면 기존 JS와 새 버전이 섞인다. 이 동작은 보존하지 않는다. #145에서 [패키징 거부 시험](../test-workrelay-package.cjs)에 추가하고 생성물이 남지 않는지 확인한다.
+
 ## 기록과 안전 조건
 
 - `supervise run`은 준비된 작업의 원본 접수증을 전용 일지에 바이트 그대로 보존하고, 기존 접수증 위치를 이전 실행기의 쓰기를 막는 형식으로 바꾼다. 후보를 시험할 때는 새 임시 작업을 쓴다. 호환되지 않는 실행기로 작업을 되돌리지 않는다.

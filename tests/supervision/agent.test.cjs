@@ -219,6 +219,18 @@ function claudeReady(changes = {}) {
       mcp_servers: [{ name: 'workrelay', status: 'connected', source: 'sdk' }], ...changes },
   ];
 }
+test('a rejected workspace has no confirmed session even when task text was written', async () => {
+  const codex = codexReady();
+  codex[2].result.thread.cwd = workspace + '-other';
+  const claude = claudeReady({ cwd: workspace + '-other' });
+  for (const [provider, frames, writes] of [['codex', codex, []], ['claude', claude, ['user']]]) {
+    const { sent, observed } = await live(provider, frames, 'failed', 0);
+    const containingPrompt = sent.filter(message => JSON.stringify(message).includes(prompt));
+    assert.deepEqual(containingPrompt.map(message => message.method ?? message.type), writes);
+    assert.deepEqual(observed, []);
+  }
+});
+
 const claudeResult = (changes = {}) => ({
   type: 'result', session_id: 'current-session', subtype: 'success', is_error: false,
   permission_denials: [], result: 'WORKRELAY_DONE', ...changes,
