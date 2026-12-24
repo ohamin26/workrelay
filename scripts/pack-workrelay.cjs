@@ -20,19 +20,6 @@ const payloadFiles = [
   'references/supervision.md', 'references/supervision.ko.md',
   'references/verification.md', 'references/verification.ko.md'
 ];
-// The legacy implementation is still used by compatibility tests in this
-// checkout. It is not part of the installed skill.
-const legacyFiles = [
-  'scripts/checkpoint.rb', 'scripts/destination.rb', 'scripts/feedback.rb', 'scripts/finish.rb', 'scripts/handoff.rb',
-  'scripts/intake.rb', 'scripts/manage.rb', 'scripts/merge.rb',
-  'scripts/request.rb', 'scripts/route.rb', 'scripts/status.rb', 'scripts/supervise.rb', 'scripts/verify.rb',
-  'scripts/lib/decision_notice.rb',
-  'scripts/lib/live_claude.rb', 'scripts/lib/live_codex.rb',
-  'scripts/lib/regression_evidence.rb', 'scripts/lib/verification_snapshot.rb', 'scripts/lib/validator_isolation.rb',
-  'scripts/lib/destination.rb', 'scripts/lib/execution_binding.rb', 'scripts/lib/github_merge.rb', 'scripts/lib/github_pull_request.rb',
-  'scripts/lib/plan_revisions.rb', 'scripts/lib/registered_session.rb', 'scripts/lib/repair_guidance.rb',
-  'scripts/lib/supervised_agent.rb', 'scripts/lib/supervised_process.rb', 'scripts/lib/supervisor.rb', 'scripts/lib/task_context.rb'
-];
 
 function parseArgs(args) {
   if (args.length === 1 && ['--help', '-h'].includes(args[0])) return { help: true };
@@ -136,7 +123,7 @@ function run() {
       }
     }
     collect(payload);
-    const allowedSources = new Set(payloadFiles.concat(legacyFiles));
+    const allowedSources = new Set(payloadFiles);
     const unexpected = actualFiles.filter(file => !allowedSources.has(file));
     const missing = payloadFiles.filter((file) => !actualFiles.includes(file));
     if (unexpected.length || missing.length) {

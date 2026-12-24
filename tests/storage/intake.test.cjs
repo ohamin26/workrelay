@@ -8,7 +8,6 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const scripts = path.resolve(__dirname, '../../skills/workrelay/scripts');
 const candidate = path.resolve(__dirname, '../../.candidate/common/workrelay.cjs');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -28,22 +27,17 @@ function fixture(t) {
   const task = 'compare';
   const args = ['--profile', profile, '--task', task, '--chat'];
   const receipt = path.join(records, task + '.intake.json');
-  function command(runtime, name, opts) {
-    return runtime === 'node'
-      ? [process.execPath, [candidate, name, ...opts]]
-      : ['ruby', [path.join(scripts, name + '.rb'), ...opts]];
-  }
-  function run(runtime, name, opts, input = '') {
-    const [exe, argv] = command(runtime, name, opts);
-    const result = spawnSync(exe, argv, { cwd: root, input, encoding: 'utf8', timeout: 10000 });
+  function run(name, opts, input = '') {
+    const argv = [candidate, name, ...opts];
+    const result = spawnSync(process.execPath, argv, { cwd: root, input, encoding: 'utf8', timeout: 10000 });
     assert.ifError(result.error);
     assert.equal(result.signal, null);
     return { status: result.status, stdout: result.stdout, stderr: result.stderr };
   }
-  function record(runtime, input) {
-    const [exe, argv] = command(runtime, 'intake', [...args, '--record']);
+  function record(input) {
+    const argv = [candidate, 'intake', ...args, '--record'];
     return new Promise((resolve, reject) => {
-      const child = spawn(exe, argv, { cwd: root, timeout: 10000 });
+      const child = spawn(process.execPath, argv, { cwd: root, timeout: 10000 });
       let stdout = '';
       let stderr = '';
       child.stdout.setEncoding('utf8').on('data', data => { stdout += data; });
@@ -54,25 +48,38 @@ function fixture(t) {
       child.stdin.end(input);
     });
   }
-  return { args, profile, receipt, records, run, record, task };
+  return { args, root, receipt, records, run, record, task };
 }
 
-test('intake produces identical Ruby and Node receipt bytes and preserves the request bytes', t => {
+test('intake matches the receipt byte format and hashes the original request bytes', t => {
   const f = fixture(t);
   const input = '입력 원문\r\n두 번째 줄\n';
-  const legacy = f.run('ruby', 'intake', f.args, input);
-  const migrated = f.run('node', 'intake', f.args, input);
-  assert.deepEqual(migrated, legacy);
-  assert.equal(migrated.status, 0);
-  assert.equal(migrated.stderr, '');
-  assert.doesNotMatch(migrated.stdout, /입력 원문/);
+  const result = f.run('intake', f.args, input);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  assert.doesNotMatch(result.stdout, /입력 원문/);
   assert.deepEqual(fs.readdirSync(f.records), []);
-  assert.deepEqual(JSON.parse(migrated.stdout).source, { type: 'chat', sha256: digest(input) });
+  const expected = {
+    receiptSchemaVersion: 1,
+    skillVersion: fs.readFileSync(path.join(__dirname, '../../skills/workrelay/VERSION'), 'utf8').trim(),
+    profile: { id: 'parity-profile', version: '1.0' },
+    task: f.task,
+    source: { type: 'chat', sha256: digest(input) },
+    workspace: { path: f.root, mode: 'directory' },
+    recordsDir: f.records,
+    roles: { verifier: '검증', implementer: '구현' },
+    verification: [{ outcome: '변경 사항 확인', method: '검사' }],
+    destination: null,
+    suggestedDestination: { target: 'fixture/suggested', base: 'main' },
+    publicationAuthority: 'not_granted',
+    implementationMethod: 'native',
+  };
+  assert.equal(result.stdout, JSON.stringify(expected, null, 2) + '\n');
 });
 
-test('concurrent Ruby and Node intake writers cannot replace the same receipt', async t => {
+test('concurrent intake processes cannot replace the same receipt', async t => {
   const f = fixture(t);
-  const results = await Promise.all([f.record('ruby', 'first\n'), f.record('node', 'second\r\n')]);
+  const results = await Promise.all([f.record('first\n'), f.record('second\r\n')]);
   const [winner, loser] = results.sort((a, b) => a.status - b.status);
   assert.equal(winner.status, 0, winner.stderr);
   assert.equal(winner.stderr, '');
@@ -82,29 +89,32 @@ test('concurrent Ruby and Node intake writers cannot replace the same receipt', 
     stderr: 'Error: This task already has an intake record. Inspect it and preview changes without --record.\n',
   });
   assert.equal(fs.readFileSync(f.receipt, 'utf8'), winner.stdout);
+  assert.ok(['first\n', 'second\r\n'].map(digest).includes(JSON.parse(winner.stdout).source.sha256));
   assert.equal(fs.statSync(f.receipt).mode & 0o777, 0o600);
   assert.deepEqual(fs.readdirSync(f.records), [path.basename(f.receipt)]);
 });
 
-test('both runtimes refuse a rewritten destination confirmation', t => {
+test('intake retains a destination confirmation and refuses rewritten bytes', t => {
   const f = fixture(t);
   const intake = ['--intake', f.receipt];
-  const chosen = ['--target', 'fixture/review', '--base', 'release/draft'];
-  assert.equal(f.run('node', 'intake', [...f.args, '--record'], 'work item').status, 0);
+  const destination = { target: 'fixture/review', base: 'release/draft' };
+  const chosen = ['--target', destination.target, '--base', destination.base];
+  assert.equal(f.run('intake', [...f.args, '--record'], 'work item').status, 0);
   const original = fs.readFileSync(f.receipt);
-  assert.equal(f.run('ruby', 'destination', ['confirm', ...intake, ...chosen]).status, 0);
+  assert.equal(f.run('destination', ['confirm', ...intake, ...chosen]).status, 0);
   const show = ['show', ...intake];
-  assert.deepEqual(f.run('node', 'destination', show), f.run('ruby', 'destination', show));
+  const confirmed = f.run('destination', show);
+  assert.equal(confirmed.status, 0, confirmed.stderr);
+  assert.deepEqual(JSON.parse(confirmed.stdout), {
+    destination, intakeSha256: digest(original), source: 'confirmation', publicationAuthority: 'not_granted',
+  });
   const confirmationName = fs.readdirSync(f.records).find(name => name.startsWith(f.task + '.destination@'));
   assert.ok(confirmationName);
   fs.appendFileSync(path.join(f.records, confirmationName), '\n');
-  for (const runtime of ['node', 'ruby']) {
-    const rejected = f.run(runtime, 'destination', show);
-    assert.deepEqual(rejected, {
-      status: 64,
-      stdout: '',
-      stderr: 'Error: Destination confirmation does not match the original intake.\n',
-    });
-  }
+  assert.deepEqual(f.run('destination', show), {
+    status: 64,
+    stdout: '',
+    stderr: 'Error: Destination confirmation does not match the original intake.\n',
+  });
   assert.deepEqual(fs.readFileSync(f.receipt), original);
 });

@@ -2,8 +2,8 @@
 
 const { isDeepStrictEqual } = require('node:util');
 
-// Suite names are the executable IDs from tests/workrelay/run.sh. Each entry
-// covers every case of the suite, including the two OS-specific branches.
+// Historical suite IDs at 6e75e1d include the two OS-specific branches.
+// Each entry maps the suite to the CLI commands it exercised.
 const suites = {
   'portable-intake': ['intake', 'request', 'destination'],
   'verification-evidence': ['verify'],

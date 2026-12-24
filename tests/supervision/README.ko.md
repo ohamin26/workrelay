@@ -1,6 +1,6 @@
 # 자체 감독기와 CLI 복구 시험 · #122
 
-[5단계 선택](../comparison/README.ko.md)에 따라 TypeScript 감독기 하나를 연결했다. 시험용 CLI는 `.candidate/common/workrelay.cjs`다. 설치 기본값은 그대로다. 실제 CLI 검사는 요청을 처리할 권한이 있는 Codex에서만 별도 실행한다.
+[5단계 선택](../comparison/README.ko.md)에 따라 TypeScript 감독기 하나를 연결했다. 시험용 CLI는 `.candidate/common/workrelay.cjs`다. #125부터 기본 설치본도 이 감독기를 사용한다. 실제 CLI 검사는 요청을 처리할 권한이 있는 Codex에서만 별도 실행한다.
 
 ```sh
 npm ci --ignore-scripts

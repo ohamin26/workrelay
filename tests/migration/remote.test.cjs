@@ -44,7 +44,7 @@ function assertHandoffRecord(step, output) {
   })
 }
 
-test('Ruby handoff defaults to read-only and writes an idempotent receipt only after matching a verified PR', () => {
+test('Recorded Ruby handoff defaults to read-only and writes an idempotent receipt only after matching a verified PR', () => {
   const observation = observeRemote('handoff')
   const [missing, confirmed, repeated] = observation.steps
   const output = handoffOutput(observation)
@@ -54,7 +54,7 @@ test('Ruby handoff defaults to read-only and writes an idempotent receipt only a
   assertStep(repeated, { code: 0, output, reads: 5 })
 })
 
-test('Ruby baseline reproduces repeated create attempts after a lost response and stale PR listing', () => {
+test('Recorded Ruby baseline shows repeated create attempts after a lost response and stale PR listing', () => {
   const observation = observeRemote('handoff-delayed-listing')
   const [first, repeated, confirmed] = observation.steps
   const failure = {
@@ -78,7 +78,7 @@ test('Ruby baseline reproduces repeated create attempts after a lost response an
 })
 
 for (const provider of ['codex', 'claude']) {
-  test(`Ruby finish binds the verified supervisor run to ${provider}`, () => {
+  test(`Recorded Ruby finish binds the verified supervisor run to ${provider}`, () => {
     const observation = observeRemote(`finish-${provider}`)
     const [missing, wrongProvider, confirmed] = observation.steps
     const failure = { code: 64, output: null, error: /Choose the verified run from the selected supervisor/ }
@@ -90,7 +90,7 @@ for (const provider of ['codex', 'claude']) {
   })
 }
 
-test('Ruby merge requires separate PR and HEAD approval and reconciles an unconfirmed PUT without resending', () => {
+test('Recorded Ruby merge requires separate PR and HEAD approval and reconciles an unconfirmed PUT without resending', () => {
   const { head, prUrl, steps } = observeRemote('merge')
   const [missing, wrongPR, unconfirmed, repeated, confirmed] = steps
   const binding = { verifiedHead: head, prUrl }

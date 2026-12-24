@@ -38,11 +38,13 @@ C의 모델 턴은 작업당 3회에서 5회로 늘었다. 중단 뒤 복구, �
 
 [사전 등록](https://github.com/ohamin26/workrelay/issues/84#issuecomment-7979185372)과 [실행 버전](https://github.com/ohamin26/workrelay/tree/a05922e3107301e9da93648f7babe10b272042f3/tests/benchmark/supervised)을 기준으로 2026-12-23 macOS arm64에서 semver 7.7.4의 라이브러리·CLI를 변경했다. Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex 0.179.0, `gpt-6.2-sol` low를 사용했다. 같은 입력 지문과 요구 변경을 적용하고 ABC와 CBA 순서로 병행했다. 한 과제를 조건별 두 번 실행한 결과여서 일반적인 속도나 품질 우열을 판단하기에는 표본이 작다.
 
-A·B는 [기존 수동 절차](operator.ko.md)를 유지했다. C에서는 실험 호스트가 실제로 진행 중인 턴을 중단하고 앱 서버를 닫은 뒤 [제품 감독기](../../skills/workrelay/scripts/lib/supervisor.rb)에 중단을 알렸다. 감독기가 복구와 재검증·수정을 결정했다. 호스트가 새 Codex 세션에서 체크포인트를 복원하도록 지시하고, 검증 통과 후 기존 인계 도구로 모의 PR을 확인하도록 별도 턴을 보냈다. 검증, 프로세스 간 통신 등 모델 외 실행 시간은 `auto-verify`에 합산했다.
+A·B는 [기존 수동 절차](operator.ko.md)를 유지했다. C에서는 실험 호스트가 실제로 진행 중인 턴을 중단하고 앱 서버를 닫은 뒤 [제품 감독기](https://github.com/ohamin26/workrelay/blob/6e75e1d7fe92a3b34138709376ff8e40301644f3/skills/workrelay/scripts/lib/supervisor.rb)에 중단을 알렸다. 감독기가 복구와 재검증·수정을 결정했다. 호스트가 새 Codex 세션에서 체크포인트를 복원하도록 지시하고, 검증 통과 후 기존 인계 도구로 모의 PR을 확인하도록 별도 턴을 보냈다. 검증, 프로세스 간 통신 등 모델 외 실행 시간은 `auto-verify`에 합산했다.
 
-[독립 CLI](../../skills/workrelay/references/supervision.ko.md)는 로컬 검증까지 담당한다. 감독기 자체가 종료되거나 컴퓨터가 재부팅된 상황은 측정하지 않았다. 실제 Codex CLI의 파일 수정과 완료 신호를 별도로 확인했다. Claude Code 2.1.357은 로컬 모의 API에서 실제 CLI의 입력, 쓰기, 완료 응답과 SIGTERM 처리를 확인했다. 두 제공자의 전체 복구 경로는 테스트 대역으로도 검사했다. Claude는 인증이 없어 실제 모델 성능을 측정하지 않았다.
+[독립 CLI](https://github.com/ohamin26/workrelay/blob/a05922e3107301e9da93648f7babe10b272042f3/skills/workrelay/references/supervision.ko.md)는 로컬 검증까지 담당한다. 감독기 자체가 종료되거나 컴퓨터가 재부팅된 상황은 측정하지 않았다. 실제 Codex CLI의 파일 수정과 완료 신호를 별도로 확인했다. Claude Code 2.1.357은 로컬 모의 API에서 실제 CLI의 입력, 쓰기, 완료 응답과 SIGTERM 처리를 확인했다. 두 제공자의 전체 복구 경로는 테스트 대역으로도 검사했다. Claude는 인증이 없어 실제 모델 성능을 측정하지 않았다.
 
 저장된 수치는 아래 명령으로 확인한다. 공개 JSONL에는 시간·사용량·검사 이력과 커밋 지문이 들어 있다. 비공개 대화와 작업 파일은 제외했다.
+
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/operator.jsonl
@@ -51,6 +53,8 @@ npm run test:benchmark
 ```
 
 실시간 실행에는 위의 환경, 인증된 Codex, 대화형 터미널, macOS `sandbox-exec`가 필요하다. 민감한 자료가 없는 격리 환경을 사용한다. **실험용 호출 수와 시간 상한이 없으며 계정 사용량이 발생한다.** 대기 중인 각 조건을 `A view`로 열고 `A start`, `A change`, `A resume 메시지`, `A help 메시지`, `A stop` 중 해당하는 입력을 보낸다. 문자를 조건에 맞춰 바꾼다. C의 자동 처리 중에는 입력하지 않는다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/a05922e3107301e9da93648f7babe10b272042f3)에서 실행한다.
 
 ```sh
 OUT=$(mktemp -d)

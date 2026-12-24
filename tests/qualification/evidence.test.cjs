@@ -84,3 +84,37 @@ test('each live observation has a single interruption, a failed check, final ver
     assert.equal(buildReport(text).qualification,'blocked');
   }
 });
+
+test('both cutover packages meet the recorded six-pair installation limits against the same archive', () => {
+  const first = require('./install-125-darwin.json');
+  const final = require('./install-125-final-darwin.json');
+  const { stats: sampleStats } = require('../benchmark/balanced/report.cjs');
+  assert.deepEqual(final.archives.R, first.archives.R);
+  for (const report of [first, final]) {
+    assert.equal(report.os, 'darwin');
+    assert.equal(report.command, 'init --agent both');
+    assert.equal(report.samples.length, 12);
+    assert.equal(report.orders.length, 6);
+    assert.equal(report.orders.filter(order => order[0] === 'R').length, 3);
+    for (const [i, order] of report.orders.entries()) {
+      assert.deepEqual([...order].sort(), ['R', 'TS']);
+      const pair = report.samples.filter(s => s.round === i + 1);
+      assert.deepEqual(pair.map(s => s.variant), order);
+      for (const s of pair) {
+        assert.equal(s.codexBytes, s.installedBytes);
+        assert.equal(s.claudeBytes, s.installedBytes);
+      }
+    }
+    for (const [metric, limit] of Object.entries({ archiveBytes: 1024 ** 2, installedBytes: 4 * 1024 ** 2, initMs: 100 })) {
+      const median = variant => {
+        const actual = sampleStats(report.samples.filter(s => s.variant === variant).map(s => s[metric]));
+        assert.deepEqual(report.summary[variant][metric], actual);
+        return actual.median;
+      };
+      const deltaFromR = median('TS') - median('R');
+      assert.ok(deltaFromR <= limit);
+      assert.deepEqual(report.gates[metric], { deltaFromR, limit, pass: true });
+    }
+    assert.equal(report.pass, true);
+  }
+});

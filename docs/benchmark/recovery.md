@@ -62,12 +62,14 @@ C saved 253,142 cached input tokens over A. The additional 18,179 uncached input
 
 - [Replay](recovery-reliability.json) compared six #98 submissions and 30 defects in API, CLI, policy, tests and scope. The previous version, current direct checks and current snapshot checks agreed on all 36 verdicts and caught every defect. All 150 prior Ruby cases and four more CLI cases passed in the comparison.
 - [Offline regrading](recovery-regrade.json) confirmed 4/11 required checks with stale policy, then 11/11 required and 8/8 additional checks for all six new submissions. Each had one confirmed mock PR on the verified commit despite losing the first creation response. External PR latency was excluded.
-- [In-turn feedback](../../skills/workrelay/references/supervision.md) remains **off by default** for Codex and Claude Code. With `--live-verification`, only the intermediate check uses a separate copy. Copy errors and detected changes to either tree stop the check. A provisional result cannot authorize handoff. The default path keeps the full check after provider exit.
+- [In-turn feedback](https://github.com/ohamin26/workrelay/blob/ee5420744d062478574ea25e173b6411bb92e921/skills/workrelay/references/supervision.md) remains **off by default** for Codex and Claude Code. With `--live-verification`, only the intermediate check uses a separate copy. Copy errors and detected changes to either tree stop the check. A provisional result cannot authorize handoff. The default path keeps the full check after provider exit.
 - Read-only permissions and change detection cannot prevent all access by processes running under the same OS account to the original checkout, credentials and verification records. Links, linked worktrees, shallow repositories and copies over the size limit are unsupported. Enable the option only with a trusted validator and separate access controls. Agreement on these cases cannot establish safety in arbitrary environments.
 
 ## Reproduction
 
 The [frozen code](https://github.com/ohamin26/workrelay/tree/ee5420744d062478574ea25e173b6411bb92e921/tests/benchmark) ran on macOS arm64 on 2026-12-23. The task modified the semver 7.7.4 library and CLI with Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex CLI 0.179.0 and `gpt-6.2-sol` low. The same initial request and change as #98 ran concurrently in ABC then CBA order. The host interrupted the turn and closed the session 500 ms after readiness began. C used the three existing repair hints and all four changes together. Separate integration checks exercised the real Codex CLI and Claude Code 2.1.357 CLI. Claude used a local mock API. Performance figures cover Codex only.
+
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/recovery.jsonl
@@ -75,6 +77,8 @@ npm run test:benchmark
 ```
 
 Replay requires the six #98 Git bundles and the baseline commit. For a live run use macOS `sandbox-exec`, authenticated Codex and an interactive terminal following the [operator procedure](supervised.md). Live runs consume account usage without an experiment-level call or time cap.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/ee5420744d062478574ea25e173b6411bb92e921).
 
 ```sh
 OUT=$(mktemp -d)

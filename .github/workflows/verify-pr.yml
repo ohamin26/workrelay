@@ -24,50 +24,30 @@ jobs:
           node-version: "22"
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run typecheck
-      - run: npm run build
+      - name: Verify default runtime without Ruby
+        shell: bash
+        env:
+          WORKRELAY_REQUIRE_ISOLATION: "1"
+        run: |
+          guard="$RUNNER_TEMP/no-ruby"
+          mkdir "$guard"
+          printf '#!/bin/sh\necho unexpected >> "%s/ruby-called"\nexit 127\n' "$RUNNER_TEMP" > "$guard/ruby"
+          chmod +x "$guard/ruby"
+          PATH="$guard:$PATH" npm test
+          test ! -e "$RUNNER_TEMP/ruby-called"
       - name: Check default and isolated candidate packaging
         run: |
           npm run pack:workrelay -- --out-dir "$RUNNER_TEMP/default"
           npm run pack:workrelay:candidate -- --out-dir "$RUNNER_TEMP/probes"
-      - name: Verify the default installer and the legacy publication barrier
-        run: |
-          npm run test:workrelay-package
-          node tests/compat/publication.cjs "$PWD" "$PWD/.candidate/qualification/workrelay.cjs"
-      - run: npm run test:feasibility
-      - run: npm run test:storage
-      - run: npm run test:verification
-      - run: npm run test:remote
-      - name: Check direct and supervised local contracts against the candidate
-        run: WORKRELAY_MIGRATION_LOCAL_RUNTIME="$PWD/.candidate/common/workrelay.cjs" node --test tests/migration/local.test.cjs
-      - run: npm run build:comparison
-      - run: npm run test:comparison
-      - run: npm run test:supervision
-        env:
-          WORKRELAY_REQUIRE_ISOLATION: "1"
-      - run: npm run test:qualification
-        env:
-          WORKRELAY_REQUIRE_ISOLATION: "1"
-  verify:
-    name: WorkRelay PR verification
-    needs: candidates
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  legacy:
+    name: Archived compatibility (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
-      - name: Require successful candidate checks on both platforms
-        if: ${{ needs.candidates.result != 'success' }}
-        run: exit 1
-      - name: Check source branch name
-        shell: bash
-        env:
-          BRANCH_NAME: ${{ github.head_ref }}
-          LC_ALL: C
-        run: |
-          if ! [[ "$BRANCH_NAME" =~ ^(feature|fix|refactor|docs|test|ci|chore)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
-            echo 'Expected <type>/<lowercase-kebab-slug>. Types: feature, fix, refactor, docs, test, ci, chore.' >&2
-            exit 1
-          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -75,14 +55,19 @@ jobs:
         with:
           node-version: "22"
           package-manager-cache: false
-      - name: Verify current WorkRelay without the standalone runner
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Load the immutable pre-cutover fixture tree
+        shell: bash
+        env:
+          BASELINE: 6e75e1d7fe92a3b34138709376ff8e40301644f3
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          npm test
-      - name: Compare runtime contracts and reproduce recovery boundaries
-        run: npm run test:parity
+          git fetch --no-tags --depth=1 https://github.com/ohamin26/workrelay.git "$BASELINE"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$BASELINE"
+      - run: npm run build && npm run build:comparison
+      - name: Replay original assertions and mixed-client recovery
+        run: npm run test:legacy
       - name: Check interoperability with the archived evidence producer
+        if: runner.os == 'Linux'
         shell: bash
         env:
           RUNNER_COMMIT: 9e6631f90e9f2d15bdaf795be2c0362c1798d733
@@ -94,4 +79,23 @@ jobs:
           test "$(git -C "$archive" rev-parse 'FETCH_HEAD^{commit}')" = "$RUNNER_COMMIT"
           git -C "$archive" checkout --quiet --detach "$RUNNER_COMMIT"
           npm run test:runner-compat -- "$archive/bin/orchestrator"
-          node tests/verification/runner.cjs "$archive/bin/orchestrator"
+  verify:
+    name: WorkRelay PR verification
+    needs: [candidates, legacy]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require successful default and archived checks on both platforms
+        if: ${{ needs.candidates.result != 'success' || needs.legacy.result != 'success' }}
+        run: exit 1
+      - name: Check source branch name
+        shell: bash
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+          LC_ALL: C
+        run: |
+          if ! [[ "$BRANCH_NAME" =~ ^(feature|fix|refactor|docs|test|ci|chore)/[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo 'Expected <type>/<lowercase-kebab-slug>. Types: feature, fix, refactor, docs, test, ci, chore.' >&2
+            exit 1
+          fi

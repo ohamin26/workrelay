@@ -8,7 +8,6 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const scripts = path.resolve(__dirname, '../../skills/workrelay/scripts');
 const candidate = process.env.WORKRELAY_MIGRATION_LOCAL_RUNTIME ||
   path.resolve(__dirname, '../../.candidate/common/workrelay.cjs');
 const task = 'migration-plan';
@@ -32,11 +31,8 @@ function fixture(t) {
   const original = write('request.json', '검토할 내용\n');
   const criteria = write('criteria.json', [scope, check]);
   const receipt = path.join(root, task + '.intake.json');
-  function run(runtime, command, args, status = 0) {
-    const legacy = runtime === 'ruby';
-    const result = spawnSync(legacy ? 'ruby' : process.execPath, [
-      ...(legacy ? [path.join(scripts, command + '.rb')] : [candidate, command]), ...args,
-    ], { cwd: root, encoding: 'utf8', timeout: 10000 });
+  function run(command, args, status = 0) {
+    const result = spawnSync(process.execPath, [candidate, command, ...args], { cwd: root, encoding: 'utf8', timeout: 10000 });
     assert.ifError(result.error);
     assert.equal(result.signal, null);
     assert.equal(result.status, status, result.stderr);
@@ -49,9 +45,9 @@ function fixture(t) {
     assert.ok(!result.stderr.includes(root));
     return result.stderr;
   }
-  run('ruby', 'intake', ['--profile', profile, '--task', task, '--file', original, '--record']);
-  function verify(runtime, command, args = [], status = 0) {
-    return run(runtime, 'verify', [command, '--intake', receipt, ...args], status);
+  run('intake', ['--profile', profile, '--task', task, '--file', original, '--record']);
+  function verify(command, args = [], status = 0) {
+    return run('verify', [command, '--intake', receipt, ...args], status);
   }
   function read(name) {
     const file = path.join(root, task + '.' + name);
@@ -63,71 +59,65 @@ function fixture(t) {
   return { root, write, verify, read, criteria };
 }
 
-for (const initialRuntime of ['ruby', 'node']) {
-  test(`${initialRuntime} plan history survives alternating Ruby and Node readers and writers`, t => {
-    const { root, write, verify, read, criteria } = fixture(t);
-    const otherRuntime = initialRuntime === 'ruby' ? 'node' : 'ruby';
-    const original = verify(initialRuntime, 'plan', ['--criteria', criteria]);
-    const originalBytes = read('verification-plan.json');
-    assert.equal(sha256(originalBytes), original.planSha256);
-    assert.deepEqual(verify(otherRuntime, 'current'), { planVersion: 1, ...original });
+test('plan history survives reopening in fresh CLI processes', t => {
+  const { root, write, verify, read, criteria } = fixture(t);
+  const original = verify('plan', ['--criteria', criteria]);
+  const originalBytes = read('verification-plan.json');
+  assert.equal(sha256(originalBytes), original.planSha256);
+  assert.deepEqual(verify('current'), { planVersion: 1, ...original });
 
-    const first = {
-      reason: '서로 다른 키 순서와 \\ 역슬래시',
-      previousPlanSha256: original.planSha256,
-      criteria: [{ ...check, required: true }, scope],
-      summary: '두 번째 결과도 필수로 확인',
-    };
-    const firstPath = write('change.json', first);
-    const beforeProposal = fs.readdirSync(root).sort();
-    const proposal = verify('ruby', 'propose', ['--change', firstPath]);
-    assert.deepEqual(verify('node', 'propose', ['--change', firstPath]), proposal);
-    assert.deepEqual(fs.readdirSync(root).sort(), beforeProposal);
-    const firstArgs = ['--change', firstPath, '--approve-change', proposal.proposalSha256, '--approval-ref', 'decision-one'];
-    const second = verify(otherRuntime, 'revise', firstArgs);
-    assert.equal(second.planVersion, 2);
-    assert.deepEqual(verify(initialRuntime, 'current'), second);
-    assert.match(verify(otherRuntime, 'revise', firstArgs, 64), /stale parent/);
+  const first = {
+    reason: '서로 다른 키 순서와 \\ 역슬래시',
+    previousPlanSha256: original.planSha256,
+    criteria: [{ ...check, required: true }, scope],
+    summary: '두 번째 결과도 필수로 확인',
+  };
+  const firstPath = write('change.json', first);
+  const beforeProposal = fs.readdirSync(root).sort();
+  const proposal = verify('propose', ['--change', firstPath]);
+  assert.equal(proposal.proposalSha256, sha256(JSON.stringify(first)));
+  assert.deepEqual(fs.readdirSync(root).sort(), beforeProposal);
+  const firstArgs = ['--change', firstPath, '--approve-change', proposal.proposalSha256, '--approval-ref', 'decision-one'];
+  const second = verify('revise', firstArgs);
+  assert.equal(second.planVersion, 2);
+  assert.deepEqual(verify('current'), second);
+  assert.match(verify('revise', firstArgs, 64), /stale parent/);
 
-    const secondPath = write('second-change.json', {
-      previousPlanSha256: second.planSha256,
-      summary: '필수 조건을 원복',
-      reason: '기존 범위만 재검증',
-      criteria: [scope, check],
-    });
-    const secondProposal = verify(otherRuntime, 'propose', ['--change', secondPath]);
-    const third = verify(initialRuntime, 'revise', ['--change', secondPath,
-      '--approve-change', secondProposal.proposalSha256, '--approval-ref', 'decision-two']);
-    assert.equal(third.planVersion, 3);
-    assert.notEqual(third.planSha256, original.planSha256);
-    assert.deepEqual(verify(otherRuntime, 'current'), third);
-    assert.equal(read('verification-plan.json'), originalBytes);
-    assert.equal(read('approved-plans.sha256'), second.planSha256 + '\n' + third.planSha256 + '\n');
-    const thirdFile = path.join(root, task + '.verification-plan@3.json');
-    fs.renameSync(thirdFile, thirdFile + '.moved-away');
-    for (const runtime of ['ruby', 'node']) {
-      assert.match(verify(runtime, 'current', [], 64), /Incomplete or ambiguous verification plan history/);
-    }
+  const secondPath = write('second-change.json', {
+    previousPlanSha256: second.planSha256,
+    summary: '필수 조건을 원복',
+    reason: '기존 범위만 재검증',
+    criteria: [scope, check],
   });
-}
+  const secondProposal = verify('propose', ['--change', secondPath]);
+  const third = verify('revise', ['--change', secondPath,
+    '--approve-change', secondProposal.proposalSha256, '--approval-ref', 'decision-two']);
+  assert.equal(third.planVersion, 3);
+  assert.notEqual(third.planSha256, original.planSha256);
+  assert.deepEqual(verify('current'), third);
+  assert.equal(read('verification-plan.json'), originalBytes);
+  assert.equal(read('approved-plans.sha256'), second.planSha256 + '\n' + third.planSha256 + '\n');
+  const thirdFile = path.join(root, task + '.verification-plan@3.json');
+  fs.renameSync(thirdFile, thirdFile + '.moved-away');
+  assert.match(verify('current', [], 64), /Incomplete or ambiguous verification plan history/);
+});
 
 test('approval boundaries and runner warning match the existing verification plan contract', t => {
   const { write, verify, criteria } = fixture(t);
-  const current = verify('node', 'plan', ['--criteria', criteria]);
+  const current = verify('plan', ['--criteria', criteria]);
   const base = {
     previousPlanSha256: current.planSha256, summary: 'Check archived runner', reason: 'Exact scope',
   };
-  const runner = write('runner-change.json', { ...base, criteria: [scope, {
+  const runnerChange = { ...base, criteria: [scope, {
     ...check, required: true, runnerCommand: 'printf check',
-  }] });
-  const proposal = verify('ruby', 'propose', ['--change', runner]);
-  assert.deepEqual(verify('node', 'propose', ['--change', runner]), proposal);
+  }] };
+  const runner = write('runner-change.json', runnerChange);
+  const proposal = verify('propose', ['--change', runner]);
+  assert.equal(proposal.proposalSha256, sha256(JSON.stringify(runnerChange)));
   assert.ok(proposal.runnerWarning);
   const noOp = write('reordered-change.json', { ...base, criteria: [check, scope] });
-  for (const runtime of ['ruby', 'node']) {
-    assert.match(verify(runtime, 'propose', ['--change', noOp], 64), /must change verification criteria/);
-    assert.match(verify(runtime, 'revise', ['--change', runner, '--approve-change', proposal.proposalSha256,
-      '--approval-ref', 'runner-approval'], 64), /archived runner cannot certify/);
-    assert.equal(verify(runtime, 'current').planVersion, 1);
-  }
+  assert.match(verify('propose', ['--change', noOp], 64), /must change verification criteria/);
+  assert.match(verify('revise', ['--change', runner, '--approve-change', proposal.proposalSha256,
+    '--approval-ref', 'runner-approval'], 64), /archived runner cannot certify/);
+  assert.deepEqual(verify('current'), { ...current, planVersion: 1 });
 });

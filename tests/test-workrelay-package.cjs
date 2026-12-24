@@ -19,7 +19,7 @@ const canonicalSkill = path.join(root, 'skills', 'workrelay');
 const builtRuntime = path.join(root, '.candidate', 'qualification');
 const runtimeFiles = ['NOTICE.txt', 'flock.node', 'workrelay.cjs'];
 const skillFiles = () => [
-  ...files(canonicalSkill).filter(name => !name.startsWith('scripts/')),
+  ...files(canonicalSkill),
   ...runtimeFiles.map(name => `runtime/${name}`),
 ].sort();
 const packInputs = [
@@ -199,7 +199,9 @@ test('tarball installs only the public npm package and canonical skill files', (
     assert.equal(fs.statSync(path.join(packageRoot, 'skills/workrelay/runtime', file)).mode & 0o111, 0);
   }
   assert.equal(readPackageFile('skills/workrelay/runtime/NOTICE.txt'), 'No bundled third-party modules.\n');
-  assert.ok(!readPackageFile('skills/workrelay/runtime/workrelay.cjs').includes(root));
+  const bundled = readPackageFile('skills/workrelay/runtime/workrelay.cjs');
+  assert.ok(!bundled.includes(root));
+  assert.doesNotMatch(bundled, /@langchain\/langgraph|(?:status|destination)\.rb/);
   checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
 });
 

@@ -114,7 +114,7 @@ if (!isMainThread && require.main === module) {
   (dir, action, message) => {
     if (liveVerification && action === 'start') {
       const start = performance.now();
-      execFileSync('ruby', [path.resolve(__dirname, '../recovery/snapshot.rb'),
+      execFileSync(process.execPath, [require.resolve('../../qualification/snapshot.cjs'),
         path.join(dir, 'work'), process.execPath, '--preflight']);
       appendEvent(dir, { verb: 'live-preflight', preflightMs: performance.now() - start, enabled: true });
     }

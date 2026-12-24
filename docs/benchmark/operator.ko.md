@@ -51,12 +51,16 @@ C는 A보다 4.3% 비쌌고 B보다 13.9% 저렴했다. 중단된 턴을 포함�
 
 기록된 수치를 재계산하고 검사를 실행한다. 저장소에 공개한 JSONL에는 제출 코드와 비공개 대화가 포함되지 않는다.
 
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
+
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/operator.jsonl
 npm run test:benchmark
 ```
 
 2026-12-23 macOS arm64, Node 22.23.1과 npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex 0.179.0, `gpt-6.2-sol` low에서 실행했다. 새 실험에는 같은 배포본, 인증된 Codex, 인터랙티브 터미널과 macOS의 sandbox-exec가 필요하다. 별도의 민감한 자료가 없는 환경에서 진행한다. **실시간 실행은 실험용 호출·시간 상한 없이 계정 사용량이 발생한다.**
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/c6a1b09048998cfc232730b1fe1e4e187199ff1b)에서 실행한다.
 
 ```sh
 OUT=$(mktemp -d)

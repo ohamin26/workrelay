@@ -12,7 +12,6 @@ const base = 'main';
 const branch = 'feature/release-plan';
 const origin = 'https://github.com/' + target + '.git';
 const lostResponseCode = 69;
-const helper = path.resolve(__dirname, '../../../skills/workrelay/scripts/handoff.rb');
 const stateFile = remote => path.join(remote, 'state.json');
 const hostRemotes = new Map();
 const remoteDir = dir => hostRemotes.get(dir) ?? path.join(dir, 'mock-pr');
@@ -46,10 +45,10 @@ function write(remote, state) {
 }
 
 function preparePR(dir, managed = false, cli) {
-  const candidate = candidateCli(cli, dir);
+  if (cli != null) candidateCli(cli, dir);
   // Place the mock remote beyond the participant's writable root. Direct
   // qualification can use the same host-owned remote as supervised runs.
-  const host = managed || candidate !== null;
+  const host = managed || cli != null;
   if (host && !hostRemotes.has(dir)) {
     const localState = stateFile(path.join(dir, 'mock-pr'));
     if (fs.existsSync(localState)) {
@@ -58,7 +57,7 @@ function preparePR(dir, managed = false, cli) {
     }
     const remote = fs.mkdtempSync(path.join(path.dirname(dir), '.workrelay-mock-'));
     assert.ok(!remote.includes(path.delimiter));
-    for (const name of candidate ? ['git', 'node'] : ['git', 'ruby', 'node']) {
+    for (const name of ['git', 'node']) {
       const exe = name === 'node' ? process.execPath : execFileSync('/usr/bin/which', [name], { encoding: 'utf8' }).trim();
       fs.symlinkSync(fs.realpathSync(exe), path.join(remote, name));
     }
@@ -91,9 +90,8 @@ function readPR(dir) {
 function pr(dir, arm, verb, title, body, run, managed = false, cli) {
   assert.ok(['A', 'B', 'C'].includes(arm));
   assert.ok(['list', 'create'].includes(verb));
-  const candidate = candidateCli(cli, dir);
   if (managed) assert.ok(hostRemotes.has(dir), 'Prepare the managed mock before dispatch');
-  else preparePR(dir, false, candidate);
+  else preparePR(dir, false, cli);
   const host = hostRemotes.has(dir);
   const remote = remoteDir(dir);
   const state = read(remote);
@@ -128,12 +126,13 @@ function pr(dir, arm, verb, title, body, run, managed = false, cli) {
     return summarize(JSON.parse(result.stdout));
   }
 
+  const candidate = candidateCli(cli, dir);
   const bodyPath = path.join(remote, 'reviewed.md');
   fs.writeFileSync(bodyPath, body, { mode: 0o600 });
-  const entry = candidate ? [candidate, managed ? 'finish' : 'handoff']
-    : [managed ? path.join(path.dirname(helper), 'finish.rb') : helper];
-  if (managed) entry.push('--provider', 'codex');
-  const result = command(candidate ? 'node' : 'ruby', [...entry, '--intake', path.join(dir, 'records/sample.intake.json'),
+  const supervised = managed || fs.existsSync(path.join(dir, 'supervised'));
+  const entry = [candidate, supervised ? 'finish' : 'handoff'];
+  if (supervised) entry.push('--provider', 'codex');
+  const result = command(process.execPath, [...entry, '--intake', path.join(dir, 'records/sample.intake.json'),
     '--run', run, '--checkout', path.join(dir, 'work'), '--branch', branch,
     '--publish', '--title', title, '--body-file', bodyPath]);
   if (result.status !== 0) {

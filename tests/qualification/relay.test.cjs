@@ -38,7 +38,7 @@ function trial(t, cli) {
   return { dir, work, git, root, sha: git('rev-parse', 'HEAD') };
 }
 
-for (const [runtime, cli] of [['Ruby', null], ['TypeScript', bundle]]) {
+for (const [runtime, cli] of [['Node default', null], ['Node explicit', bundle]]) {
   test(runtime + ' direct relay rechecks independently and reuses one mock PR', t => {
     const { dir, work, sha } = trial(t, cli);
     const local = relay(dir, { cli });

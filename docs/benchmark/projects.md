@@ -70,6 +70,8 @@ The targets were real package sources bundled with npm 10.9.8. We designed the f
 
 Aggregate the published observations and test the protocol from the repository root without model access. The public files contain digests and scores. Regrading the original submissions requires their retained workspaces.
 
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
+
 ```sh
 PROJ=tests/benchmark/projects
 node "$PROJ/report.cjs" docs/benchmark/projects.jsonl
@@ -77,6 +79,8 @@ npm run test:benchmark
 ```
 
 For a new sample, use a separate full clone in an isolated environment without sensitive files, with the tool versions above and the exact npm 10.9.8 bundled package files in the official Node installation tree. The baseline control is offline. Only the final `--live` command uses an authenticated account for 18 metered calls. Preserve interrupted runs separately and never fill missing rows from another run.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/ed7784eb332682b27faaa8f99a2b357005ffa865).
 
 ```sh
 PROJ=tests/benchmark/projects

@@ -34,8 +34,8 @@ const usage = { inputTokens: 100, cachedInputTokens: 21, outputTokens: 10 };
 const response = message => ({ message, status: 'completed', commands: 1, responses: 1, usage });
 const ids = ['profile-1', 'api', 'cli', 'policy', 'tests', 'scope'];
 
-test('actual Ruby bridge recovers once, repairs once and opens one matching PR', async t => {
-  const { dir, flow } = fixture(t);
+test('actual Node bridge recovers once, repairs once and opens one matching PR', async t => {
+  const { dir } = fixture(t);
   const turns = [], prompts = [];
   let opens = 0, verifications = 0;
   const summary = await supervise(dir, {
@@ -43,8 +43,7 @@ test('actual Ruby bridge recovers once, repairs once and opens one matching PR',
     turn: async prompt => {
       prompts.push(prompt);
       if (prompts.length === 1) {
-        assert.match(prompt, /desk\.cjs recover/);
-        assert.match(flow.recover(), /Restore the checkout/);
+        assert.match(prompt, /Restore the checkout/);
       } else if (prompts.length === 2) {
         assert.match(prompt, /"id":"policy"/);
       } else {
@@ -56,12 +55,13 @@ test('actual Ruby bridge recovers once, repairs once and opens one matching PR',
     },
     append: turn => turns.push(turn)
   }, {
+    prepareObservation: () => ({}),
     verify: (dir, run) => {
       const fail = ++verifications === 1;
       const sha = revision(dir);
       const checks = ids.map(id => ({ id, status: fail && id === 'policy' ? 'fail' : 'pass', evidence: 'Fixture check' }));
       appendEvent(dir, { verb: 'verify', run, revision: sha, passed: fail ? 4 : 11, total: 11 });
-      return { revision: sha, checks };
+      return { revision: sha, head: sha, checks };
     }
   });
   assert.equal(summary.state, 'verified');

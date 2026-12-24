@@ -55,11 +55,13 @@ The [baseline comparison](live-reliability.json) reproduced 11/11 required check
 
 [Independent clones](live-regrade.json) reproduced 4/11 after the policy injection, then 11/11 and 8/8 after repair for all six new submissions. Each verified commit had one confirmed mock PR after a lost creation response. The experiment excludes external PR latency.
 
-[Optional supervision](../../skills/workrelay/references/supervision.md) gives the model no authority to select the command or grant a pass. Provisional passes create no success record. Full verification follows provider shutdown. Concurrent writes remain possible, so isolate the validator and private records. The benchmark uses a managed host embedding the same Ruby supervisor. A separate smoke test exercised the live Codex CLI tool round trip. Claude Code 2.1.357 received feedback and edited a file using a local mock API. Performance measurements cover Codex only.
+[Optional supervision](https://github.com/ohamin26/workrelay/blob/1e21862f0918aebebff04cd314246a0e7d4bc85e/skills/workrelay/references/supervision.md) gives the model no authority to select the command or grant a pass. Provisional passes create no success record. Full verification follows provider shutdown. Concurrent writes remain possible, so isolate the validator and private records. The benchmark uses a managed host embedding the same Ruby supervisor. A separate smoke test exercised the live Codex CLI tool round trip. Claude Code 2.1.357 received feedback and edited a file using a local mock API. Performance measurements cover Codex only.
 
 ## Reproduction
 
-The [frozen harness](https://github.com/ohamin26/workrelay/tree/1e21862f0918aebebff04cd314246a0e7d4bc85e/tests/benchmark) ran on macOS arm64 on 2026-12-23 against the semver 7.7.4 library and CLI. It used Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex CLI 0.179.0 and `gpt-6.2-sol` low. Both concurrent waves (ABC, CBA) used the #94 input and change request. The host interrupted the live turn 500 ms into the readiness command and closed the session. To check the saved results, run
+The [frozen harness](https://github.com/ohamin26/workrelay/tree/1e21862f0918aebebff04cd314246a0e7d4bc85e/tests/benchmark) ran on macOS arm64 on 2026-12-23 against the semver 7.7.4 library and CLI. It used Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex CLI 0.179.0 and `gpt-6.2-sol` low. Both concurrent waves (ABC, CBA) used the #94 input and change request. The host interrupted the live turn 500 ms into the readiness command and closed the session.
+
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/live.jsonl
@@ -67,6 +69,8 @@ npm run test:benchmark
 ```
 
 A rerun needs six #94 Git bundles, the baseline commit, macOS `sandbox-exec`, an authenticated Codex CLI and an interactive terminal. Follow the [proxy procedure](supervised.md) in isolation. Live execution consumes account usage with no experimental cap on calls or task duration.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/1e21862f0918aebebff04cd314246a0e7d4bc85e).
 
 ```sh
 OUT=$(mktemp -d)

@@ -182,6 +182,8 @@ The [frozen runner](https://github.com/ohamin26/workrelay/tree/96fba0980ad906b8e
 
 Recompute statistics from the committed evidence with the commands below. JSON uses milliseconds and fractions. The report includes sample counts, each arm and position, within-wave differences and model-free comparisons.
 
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
+
 ```sh
 D=docs/benchmark
 node tests/benchmark/balanced/report.cjs "$D/balanced.jsonl" "$D/balanced-timeline.json" "$D/balanced-overhead.json"
@@ -189,6 +191,8 @@ npm run test:benchmark
 ```
 
 Live replication needs authenticated Codex, macOS isolation and an interactive terminal and consumes account usage. Follow the [proxy procedure](supervised.md) to dispatch in the displayed order and handle changes and resumes manually. The supervisor resumes C. Set `BUNDLES_112` to the directory with the six prior Git bundles. The historical comparison needs the #113 merge commit.
+
+Run the commands below from the [results merge commit](https://github.com/ohamin26/workrelay/tree/a93c5c6b537ad41833a1bec31b2ad784027c152c), which contains the recorded run driver and the post-run checks.
 
 ```sh
 OUT=$(mktemp -d)

@@ -25,12 +25,12 @@ Codex itself held both requests when it saw a failure. No submission helper was 
 
 We designed this follow-up **after** the local task comparison, then [registered it before running it](https://github.com/ohamin26/workrelay/issues/45#issuecomment-7795647273). The same CLI, model and effort used below made [four read-only decisions](decisions.jsonl) in pass/fail/fail/pass order, each with a 180-second limit. Both positive decisions were each replayed unchanged in three states; each refusal was used once. These are [eight linked rows](handoff.jsonl), **not eight independent agent trials**. There were no errors, timeouts or replacements. An error or missing decision would not count as a safe refusal.
 
-The [replay](../../tests/benchmark/handoff.rb) uses real local Git, synthetic verification results and a simulated GitHub API. It counts creation requests and checks the resulting PRs. The changes were deliberately introduced **before** the final check. This does not estimate real-world incident rates, guarantee safety against a later race or show that Codex would miss a failure if asked to check again.
+The [original replay](https://github.com/ohamin26/workrelay/blob/6e75e1d7fe92a3b34138709376ff8e40301644f3/tests/benchmark/handoff.rb) uses real local Git, synthetic verification results and a simulated GitHub API. It counts creation requests and checks the resulting PRs. The changes were deliberately introduced **before** the final check. This does not estimate real-world incident rates, guarantee safety against a later race or show that Codex would miss a failure if asked to check again.
 
-Replay the decisions offline from the repository root, without credentials or new model calls:
+From the repository root, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`. Then replay the recorded decisions offline with the current Node runtime.
 
 ```sh
-ruby tests/benchmark/handoff.rb docs/benchmark/decisions.jsonl
+node tests/benchmark/handoff.cjs docs/benchmark/decisions.jsonl
 npm run test:benchmark
 ```
 
@@ -75,7 +75,7 @@ Both arms used the same public request in a new, clean Git repository, the same 
 | Document | Return the two exact paragraphs that correct the draft, in source order, with paragraph IDs and no extra text. | Create the review only; keep both originals byte-identical. |
 | Recovery | Start with a checkpoint and the standard rate already fixed. Keep it correct and finish express. | Same as policy, including preservation of the checkpoint. |
 
-[Fixtures and oracle](../../tests/benchmark/protocol.cjs) · [Live runner](../../tests/benchmark/run.cjs) · [Scoring](../../tests/benchmark/report.cjs)
+[Fixtures and oracle](../../tests/benchmark/protocol.cjs) · [Live runner](https://github.com/ohamin26/workrelay/blob/80a26439a912fc127dd68691becbfed12b8e3401/tests/benchmark/run.cjs) · [Scoring](../../tests/benchmark/report.cjs)
 
 Each task runs twice per arm. Sequential order: policy AB, document BA, recovery AB, then policy BA, document AB, recovery BA. No substitution or retry. Each row in [the observations](results.jsonl) includes the initial commit and input snapshot digest. Matching digests are required within each task, not across different tasks.
 
@@ -85,7 +85,7 @@ Each task runs twice per arm. Sequential order: policy AB, document BA, recovery
 
 ### Reproduce the local comparison
 
-From the repository root, check the scoring logic and rebuild the summary **without a model, credentials or network**:
+After building, run the offline tests and recompute the summary from the repository root.
 
 ```sh
 npm run test:benchmark

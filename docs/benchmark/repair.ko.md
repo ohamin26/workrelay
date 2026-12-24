@@ -64,13 +64,15 @@ C가 A보다 오래 걸린 기계 실행 20.91초 중 13.33초가 수정 구간�
 
 이번 26건은 모두 정책 오류 주입 후 4/11로 실패했고 수정 한 번 후 11/11과 추가 검사 8/8을 통과했다. 첫 생성 응답 유실 후 검증 커밋별 모의 PR 한 건이 확인됐다. [전체 작업 6건은 별도 복제본으로 다시 채점](repair-regrade.json)했다. 실제 PR 게시와 외부 리뷰 지연은 포함하지 않았다.
 
-[공통 수정 지원](../../skills/workrelay/references/supervision.ko.md)은 Codex와 Claude Code에서 사용할 수 있다. 실제 Codex CLI의 파일 수정과 완료를 확인했다. Claude Code 2.1.357은 로컬 모의 API로 실제 CLI에 세 기능이 전달되고 파일 수정과 완료 처리가 되는지 검사했다. Claude 실모델 성능을 측정하지 않았다.
+[공통 수정 지원](https://github.com/ohamin26/workrelay/blob/b720c832973ce7cd9fb188bfca1832d702845ab6/skills/workrelay/references/supervision.ko.md)은 Codex와 Claude Code에서 사용할 수 있다. 실제 Codex CLI의 파일 수정과 완료를 확인했다. Claude Code 2.1.357은 로컬 모의 API로 실제 CLI에 세 기능이 전달되고 파일 수정과 완료 처리가 되는지 검사했다. Claude 실모델 성능을 측정하지 않았다.
 
 ## 재현
 
 [고정 코드](https://github.com/ohamin26/workrelay/tree/b720c832973ce7cd9fb188bfca1832d702845ab6/tests/benchmark)로 2026-12-23 macOS arm64에서 semver 7.7.4 라이브러리와 CLI를 변경했다. Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex CLI 0.179.0, `gpt-6.2-sol` low를 사용했다. #89와 같은 입력과 변경 요청으로 ABC·CBA를 병행했다. 준비 대기 명령 500ms 후 실제 턴을 중단하고 앱 서버를 닫았다. A·B에는 외부 재개·수정 자동화를 추가하지 않았다. C는 세 기능을 모두 켰다.
 
 저장된 결과는 다음 명령으로 확인한다.
+
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
 
 ```sh
 node tests/benchmark/repair/report.cjs
@@ -79,6 +81,8 @@ npm run test:benchmark
 ```
 
 재실행에는 #89 Git 번들 6개와 기준 커밋, 인증된 Codex, 대화형 터미널, macOS `sandbox-exec`가 필요하다. 민감한 자료가 없는 격리 환경에서 [대리 조작 절차](supervised.ko.md)를 따른다. `--check`는 모델 호출 전에 중단한다. `--live`는 실험용 호출·시간 상한 없이 계정 사용량을 소비한다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/b720c832973ce7cd9fb188bfca1832d702845ab6)에서 실행한다.
 
 ```sh
 OUT=$(mktemp -d)

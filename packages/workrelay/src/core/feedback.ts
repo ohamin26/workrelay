@@ -28,7 +28,7 @@ const stops = {
   incomplete: 'Finish or resume the missing checks and record a fresh full run.',
   repeated_failure: 'Stop automatic edits. Review the repeated failures with the user before a manual correction.',
   budget_exhausted: 'No automatic repairs remain. Report both attempts and request manual intervention.',
-  handoff_blocked: 'Inspect the local handoff prerequisites with status.rb; do not publish.',
+  handoff_blocked: 'Do not publish. Inspect the local handoff prerequisites with the status command.',
 };
 const recheck = 'Observe every active criterion at the candidate revision and record a new run.';
 
@@ -186,7 +186,7 @@ export function decide(intake: Intake, options: Record<string, string>): Feedbac
 
   // The user can confirm the destination later while retaining this result.
   if (!resolveDestination(intake)) {
-    return decision('stop', 'destination_required', 'Confirm the repository and base explicitly with destination.rb.');
+    return decision('stop', 'destination_required', 'Confirm the repository and base explicitly with the destination command.');
   }
   try {
     localPrerequisites(intake, result, execution);

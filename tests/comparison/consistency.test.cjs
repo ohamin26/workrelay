@@ -36,15 +36,15 @@ for (const engine of ['ts', 'tg']) {
     assert.ok(!Object.keys(before).some(n => /checkpoint|repair@/.test(n)));
   });
 
-  test(engine + ': legacy writers cannot change pending or unconfirmed records after release', t => {
+  test(engine + ': direct Node writers cannot change pending or unconfirmed records after release', t => {
     for (const scenario of ['pending','unknown']) {
       const {log, snapshot} = create(t, engine, scenario);
       const before = snapshot();
-      const legacy = spawnSync('ruby', [
-        path.resolve(__dirname, '../../skills/workrelay/scripts/route.rb'),
+      const direct = spawnSync(process.execPath, [
+        path.resolve(__dirname, '../../.candidate/common/workrelay.cjs'), 'route',
         '--intake', path.join(log, 'compare.intake.json')
       ], {encoding:'utf8'});
-      assert.equal(legacy.status, 64, legacy.stderr);
+      assert.equal(direct.status, 64, direct.stderr);
       assert.deepEqual(snapshot(), before);
     }
   });

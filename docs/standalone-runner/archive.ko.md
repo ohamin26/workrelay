@@ -23,7 +23,9 @@ export ORCHESTRATION_CONFIG="/absolute/path/to/your/existing/orchestration.confi
 
 등록 세션 호환성은 기존에 구성한 linked worktree와 연결된 프롬프트·로그를 유지합니다. 실행기가 WorkRelay의 접수나 PR 목적지를 결정하거나, 이동·정리·커밋·푸시·머지를 허가하는 것은 아닙니다. 실행기를 사용할 수 없으면 원래 프로젝트/운영자의 복구 절차를 따르세요. 새 세션을 만들어 상태를 재구성하지 마세요.
 
-기존 세션을 처음 연결할 때에는 현재 스킬의 `ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADATA"`에 원래 등록 파일을 전달하세요. 연결 후에만 위 검증을 실행합니다. 프로젝트 기록을 건드리지 않고 연동 자체를 테스트하려면 WorkRelay 소스 루트에서 `npm run test:runner-compat -- "$RUNNER"`를 실행하세요. 테스트는 임시 worktree·설정·로그를 사용합니다.
+기존 세션을 처음 연결할 때는 `node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --session "$SESSION_METADATA"`에 원래 등록 파일을 전달하세요. 연결한 뒤 위 검증을 실행합니다.
+
+선택형 호환성 시험은 임시 worktree·설정·로그를 사용합니다. WorkRelay 저장소 루트에서 `npm ci --ignore-scripts`, `npm run build`, `npm run test:runner-compat -- "$RUNNER"`를 차례로 실행하세요. 이 시험에는 Ruby가 필요하며 [고정된 호환성 커밋](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3)을 로컬 Git에서 참조할 수 있어야 합니다.
 
 ## 기존 도우미의 안전한 업그레이드·중단
 

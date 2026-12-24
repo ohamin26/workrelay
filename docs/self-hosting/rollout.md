@@ -7,7 +7,7 @@ This guide describes the current skill/package release checks. The old self-host
 ## Before a package release
 
 1. Confirm the intended source commit and that `packages/workrelay/package.json` carries the intended npm version. The skill's `skills/workrelay/VERSION` is independent of the npm package version.
-2. Run `npm test` from the repository root. It runs `test:docs`, `test:workrelay`, and `test:workrelay-package`.
+2. On macOS or Linux with Node.js 22 or later, run `npm ci --ignore-scripts` and then `npm test` from the repository root. This builds the runtime and runs the current Node-based checks.
 3. When checking interoperability with the archived validation producer, check out the pinned `standalone-runner-v0.1.0` source, then run the compatibility test with its executable path:
 
    ```sh
@@ -15,10 +15,10 @@ This guide describes the current skill/package release checks. The old self-host
    npm run test:runner-compat -- "$RUNNER_DIR/bin/orchestrator"
    ```
 
-   This optional source-compatibility check is not required for ordinary WorkRelay use and does not restore or publish the standalone runner.
-4. Inspect the package tarball with `npm run pack:workrelay -- --out-dir <temporary-directory>` and test the generated archive. Packing is not publishing.
+   This optional check uses Ruby and fixtures from the [pinned compatibility checkout](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3), whose commit must be available locally. Run it after building the current Node runtime. Ordinary WorkRelay use requires Node.js 22 or later.
+4. Run `npm run build` before packaging if you have not already built this checkout. Run `npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR"` with an empty output directory. Test the archive on the operating system and CPU architecture that built it.
 5. Publish only the exact reviewed package artifact and matching Git tag/commit when separately authorized. Never overwrite an existing npm version or tag. Preserve prior versions for rollback; do not copy runner state into the skill installation.
 
-The GitHub Actions workflow is `.github/workflows/verify-pr.yml`; its check name remains **WorkRelay PR verification**. It runs `npm test` and separately verifies archived-runner interoperability. For historical `v1.0.0` evidence, see [the archived release record](stable/release.md); current source/package/release verification is recorded with this release issue, not inferred from that history.
+The required **WorkRelay PR verification** check combines the current Node tests and separate compatibility checks against pinned Ruby-era fixtures and the archived evidence producer. See the [GitHub Actions workflow](../../.github/workflows/verify-pr.yml) and the [v1.0.0 release record](stable/release.md).
 
 Release evidence for this source change is maintained with the release issue: preserve the reviewed source commit, package tarball/integrity, live npm version, Git tag/Release target, and verification results together. The v1.0.0 record above is historical and does not substantiate this release. Use the [installation guide](../installation/npm.md) to smoke-test an installed package and the [standalone runner archive](../standalone-runner/archive.md) for the separate compatibility boundary.

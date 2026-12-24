@@ -51,12 +51,16 @@ For the new comparison the on-demand check uses the same Node installation and o
 
 Recalculate the metrics and run the checks. Public JSONL excludes submission code and private conversations.
 
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
+
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/operator.jsonl
 npm run test:benchmark
 ```
 
 The trials ran on 2026-12-23 with macOS arm64, Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex 0.179.0 and `gpt-6.2-sol` low. New trials require the same distribution, authenticated Codex, an interactive terminal and macOS sandbox-exec. Use a separate environment free of sensitive data. **Live runs consume account usage without an experimental call or time cap.**
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/c6a1b09048998cfc232730b1fe1e4e187199ff1b).
 
 ```sh
 OUT=$(mktemp -d)

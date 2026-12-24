@@ -64,13 +64,15 @@ The [comparison against the prior version](repair-reliability.json) shows that b
 
 All 26 new trials failed at 4/11 with the stale policy and reached 11/11 and 8/8 after one repair. Each produced one confirmed mock PR for the verified commit after the first creation response was lost. [Independent clones reproduced all six complete task grades](repair-regrade.json). Live PR publication and external review latency were excluded.
 
-[Repair guidance](../../skills/workrelay/references/supervision.md) supports Codex and Claude Code. A separate real Codex CLI test confirmed file editing and completion. Claude Code 2.1.357 received all three aids and performed a file write and completion with the actual CLI against a local mock API. We did not measure live Claude model performance.
+[Repair guidance](https://github.com/ohamin26/workrelay/blob/b720c832973ce7cd9fb188bfca1832d702845ab6/skills/workrelay/references/supervision.md) supports Codex and Claude Code. A separate real Codex CLI test confirmed file editing and completion. Claude Code 2.1.357 received all three aids and performed a file write and completion with the actual CLI against a local mock API. We did not measure live Claude model performance.
 
 ## Reproduction
 
 The [frozen code](https://github.com/ohamin26/workrelay/tree/b720c832973ce7cd9fb188bfca1832d702845ab6/tests/benchmark) ran on macOS arm64 on 2026-12-23. The semver 7.7.4 API and CLI task used Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex CLI 0.179.0 and `gpt-6.2-sol` at low effort. Concurrent ABC and CBA waves reused the #89 input and change request. We interrupted the active turn 500 ms into the readiness command and closed the app server. A and B had no external resume or repair automation. C enabled all three features.
 
 To check the recorded results, run the following commands.
+
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
 
 ```sh
 node tests/benchmark/repair/report.cjs
@@ -79,6 +81,8 @@ npm run test:benchmark
 ```
 
 Reproduction requires the six #89 Git bundles, the reference commit, an authenticated Codex installation, an interactive terminal and macOS `sandbox-exec`. Use the [operator procedure](supervised.md) in an isolated environment without sensitive data. The preflight stops before dispatching a model. Live trials incur account usage and have no experimental call or time cap.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/b720c832973ce7cd9fb188bfca1832d702845ab6).
 
 ```sh
 OUT=$(mktemp -d)

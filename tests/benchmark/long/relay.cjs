@@ -6,14 +6,14 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const scripts = path.resolve(__dirname, '../../../skills/workrelay/scripts');
+const runtime = path.resolve(__dirname, '../../../.candidate/common/workrelay.cjs');
 const task = 'sample';
 const behaviorIds = ['api', 'cli', 'policy', 'tests'];
 const criterionIds = [...behaviorIds, 'scope'];
 const method = 'Run the independent check for this outcome on the candidate Git commit.';
 
 function candidateCli(cli, dir) {
-  if (cli == null) return null;
+  cli ??= runtime;
   assert.ok(typeof cli === 'string' && path.isAbsolute(cli), 'Expected an absolute candidate bundle path');
   const real = fs.realpathSync(cli);
   const stat = fs.lstatSync(cli);
@@ -70,15 +70,10 @@ function relay(dir, { managed = false, cli } = {}) {
     return JSON.parse(fs.readFileSync(path.join(records, name), 'utf8'));
   }
 
-  function execute(command, args) {
-    return JSON.parse(execFileSync(command, args, {
+  function call(name, ...args) {
+    return JSON.parse(execFileSync(process.execPath, [candidate, name, ...args], {
       cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
     }));
-  }
-
-  function call(name, ...args) {
-    return candidate ? execute(process.execPath, [candidate, name, ...args])
-      : execute('ruby', [path.join(scripts, name + '.rb'), ...args]);
   }
 
   function verify(operation, ...args) {
@@ -86,19 +81,9 @@ function relay(dir, { managed = false, cli } = {}) {
   }
 
   function matchesRequest() {
-    // The candidate path has already validated the intake through verify or
-    // checkpoint. Compare the unmodified file bytes without retaining them.
-    if (candidate) {
-      const expected = JSON.parse(bytes(intake, true)).source;
-      const actual = createHash('sha256').update(bytes(path.join(work, 'request.txt'))).digest('hex');
-      return expected.type === 'file' && actual === expected.sha256;
-    }
-    const result = execute('ruby', ['-r', path.join(scripts, 'request.rb'), '-e', [
-      'receipt = WorkRelayVerify.intake_snapshot(ARGV.fetch(0))',
-      'text = WorkRelayIntake.read_regular("request.txt", WorkRelayIntake::REQUEST_LIMIT, "File request")',
-      'puts JSON.generate(WorkRelayRequest.matches?(receipt, text))'
-    ].join("\n"), intake]);
-    return result === true;
+    const expected = JSON.parse(bytes(intake, true)).source;
+    const actual = createHash('sha256').update(bytes(path.join(work, 'request.txt'))).digest('hex');
+    return expected.type === 'file' && actual === expected.sha256;
   }
 
   function criteria(requirements, scope) {
@@ -191,9 +176,8 @@ function relay(dir, { managed = false, cli } = {}) {
   }
 
   function recover() {
-    if (candidate) assert.equal(call('checkpoint', 'resume', '--intake', intake).status, 'recovered');
+    assert.equal(call('checkpoint', 'resume', '--intake', intake).status, 'recovered');
     assert.ok(matchesRequest(), 'Original request does not match intake');
-    if (!candidate) assert.equal(call('checkpoint', 'resume', '--intake', intake).status, 'recovered');
     return read(task + '.checkpoint.json').notes.decisions[0];
   }
 

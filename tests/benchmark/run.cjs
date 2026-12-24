@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 const { schedule, fixture, snapshot, judge, digest } = require('./protocol.cjs');
 
 const root = path.resolve(__dirname, '../..');
-const release = '8d612ba3544aac427690488e4341ffe0166abc60';
+const runtime = path.join(root, '.candidate/common/workrelay.cjs');
 const flags = ['--no-daemon', '-a', 'never', 'exec', '--ignore-user-config', '--ignore-rules',
   '--disable', 'hooks', '--disable', 'apps', '--disable', 'plugins', '--disable', 'multi_agent',
   '--ephemeral', '--sandbox', 'workspace-write', '-c', 'project_doc_max_bytes=0',
@@ -26,16 +26,16 @@ function prepare(dir, files) {
     fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     fs.writeFileSync(path.join(dir, name), text);
   }
-  const git = (...args) => command(dir, 'git', args);
-  git('init', '-q', '-b', 'main', '--object-format=sha1');
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: '' };
+  const git = (...args) => command(dir, 'git', ['-c', 'core.hooksPath=/dev/null', ...args], { env });
+  git('init', '-q', '-b', 'main', '--object-format=sha1', '--template=');
   git('add', '--', ...Object.keys(files));
   const date = '2026-01-01T00:00:00Z';
   const identity = { NAME: 'Fixture', EMAIL: 'fixture@example.invalid', DATE: date };
-  const env = { ...process.env };
   for (const role of ['AUTHOR', 'COMMITTER']) {
     for (const [key, value] of Object.entries(identity)) env['GIT_' + role + '_' + key] = value;
   }
-  command(dir, 'git', ['-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture'], { env });
+  git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'Fixture');
   if (git('status', '--porcelain')) throw new Error('dirty fixture');
   return git('rev-parse', 'HEAD');
 }
@@ -63,7 +63,7 @@ function relay(dir, run, spec) {
     return file;
   }
   function helper(name, ...args) {
-    return JSON.parse(run('ruby', [path.join(root, 'skills/workrelay/scripts', name + '.rb'), ...args]));
+    return JSON.parse(run(process.execPath, [runtime, name, ...args]));
   }
   const method = 'Check the final files against the request.';
   const profile = write('profile', {
@@ -144,7 +144,7 @@ function trial(dir, slot) {
     if (flow) row.relay = flow.record(answer, digest(snapshot(work)));
   } catch (err) {
     row.outcome = err.message === 'ETIMEDOUT' ? 'timeout' :
-      (['codex', 'ruby', 'route', 'response'].includes(err.message) ? err.message : 'error');
+      (['codex', 'route', 'response'].includes(err.message) ? err.message : 'error');
   }
   row.ms = Math.round(performance.now() - start);
   if (row.ms > 180000) row.outcome = 'timeout';
@@ -154,12 +154,7 @@ function trial(dir, slot) {
 function main() {
   if (process.argv.length !== 3 || process.argv[2] !== '--live') throw new Error('Use --live for 12 metered Codex calls.');
   if (command(root, 'codex', ['--version']) !== 'codex-cli 0.178.0') throw new Error('Check CLI version.');
-  command(root, 'git', ['diff', '--exit-code', release, '--', 'skills/workrelay']);
-  const known = new Set(command(root, 'git', ['ls-tree', '-r', '--name-only', release, 'skills/workrelay']).split('\n'));
-  for (const file of fs.readdirSync(path.join(root, 'skills/workrelay'), { recursive: true, withFileTypes: true })) {
-    const name = path.relative(root, path.join(file.parentPath, file.name));
-    if (!file.isDirectory() && !known.has(name)) throw new Error('Unexpected skill file.');
-  }
+  fs.accessSync(runtime, fs.constants.R_OK);
   for (const slot of schedule) {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bench-')));
     try { console.log(JSON.stringify(trial(dir, slot))); }

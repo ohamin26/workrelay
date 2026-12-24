@@ -8,21 +8,24 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { suites, invalid, targets, compare } = require('./contracts.cjs');
 
-const scripts = path.resolve(__dirname, '../../skills/workrelay/scripts');
-const commands = fs.readdirSync(scripts).filter(f => f.endsWith('.rb')).map(f => f.slice(0, -3)).sort();
+const runtime = process.env.WORKRELAY_MIGRATION_LOCAL_RUNTIME
+  ? path.resolve(process.env.WORKRELAY_MIGRATION_LOCAL_RUNTIME)
+  : path.resolve(__dirname, '../../.candidate/common/workrelay.cjs');
+const commands = Object.keys(invalid).sort();
 
-test('shipped commands and full legacy suites have explicit mappings', () => {
-  const manifest = fs.readFileSync(path.resolve(__dirname, '../workrelay/run.sh'), 'utf8');
-  const legacy = [...manifest.matchAll(/^\s*test-([\w-]+)\.rb\b/gm)].map(match => match[1]);
-  assert.equal(legacy.length, 20);
-  assert.equal(commands.length, 13);
-  assert.deepEqual(Object.keys(suites).sort(), legacy.sort());
+test('the Node CLI advertises every command covered by the historical suite map', () => {
+  const usage = spawnSync(process.execPath, [runtime, '--help'], { encoding: 'utf8', timeout: 10000 });
+  assert.ifError(usage.error);
+  assert.equal(usage.status, 64);
+  assert.equal(usage.stdout, '');
+  const match = /^Usage: node workrelay\.cjs <([a-z|]+)> \.\.\.\n$/.exec(usage.stderr);
+  assert.ok(match, usage.stderr);
+  const advertised = match[1].split('|').sort();
+  assert.equal(Object.keys(suites).length, 20);
+  assert.equal(advertised.length, 13);
   assert.deepEqual([...new Set(Object.values(suites).flat())].sort(), commands);
-  assert.deepEqual(Object.keys(invalid).sort(), commands);
-  for (const name of legacy) {
-    assert.ok(suites[name].length);
-    assert.ok(fs.statSync(path.join(__dirname, '../workrelay/test-' + name + '.rb')).isFile());
-  }
+  assert.deepEqual(advertised, commands);
+  for (const mapping of Object.values(suites)) assert.ok(mapping.length);
 });
 
 for (const command of commands) {
@@ -34,20 +37,16 @@ for (const command of commands) {
     for (const tool of ['gh', 'git', 'codex', 'claude', 'ssh', 'curl']) {
       fs.writeFileSync(path.join(bin, tool), '#!/bin/sh\necho "$0" >> "$HOME/calls"\nexit 93\n', { mode: 0o700 });
     }
-    function reject(runtime, args) {
-      const result = spawnSync(runtime, args, {
-        cwd: tmp, input: '', encoding: 'utf8', timeout: 10000,
-        env: { HOME: tmp, PATH: bin + path.delimiter + process.env.PATH }
-      });
-      assert.ifError(result.error);
-      assert.deepEqual({ code: result.status, stdout: result.stdout, stderr: result.stderr,
-        files: fs.readdirSync(tmp) }, {
-        code: command === 'merge' ? 1 : 64, stdout: '', stderr: invalid[command] + '\n', files: ['bin']
-      });
-    }
-    reject('ruby', [path.join(scripts, command + '.rb')]);
-    const candidate = process.env.WORKRELAY_MIGRATION_LOCAL_RUNTIME;
-    if (candidate) reject(process.execPath, [path.resolve(candidate), command]);
+    const result = spawnSync(process.execPath, [runtime, command], {
+      cwd: tmp, input: '', encoding: 'utf8', timeout: 10000,
+      env: { HOME: tmp, PATH: bin + path.delimiter + process.env.PATH },
+    });
+    assert.ifError(result.error);
+    assert.deepEqual({
+      code: result.status, stdout: result.stdout, stderr: result.stderr, files: fs.readdirSync(tmp),
+    }, {
+      code: command === 'merge' ? 1 : 64, stdout: '', stderr: invalid[command] + '\n', files: ['bin'],
+    });
   });
 }
 
