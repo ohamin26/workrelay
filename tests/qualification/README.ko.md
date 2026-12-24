@@ -13,28 +13,43 @@
 
 ## 후보와 기존 계약
 
-Node 22, [네이티브 잠금 빌드 환경](../feasibility/README.ko.md)이 필요하다. 과거 설치본의 시간 비교에는 별도로 Ruby가 필요하다. 다음 명령은 저장소 루트에서 실행한다.
+Node 22, [네이티브 잠금 빌드 환경](../feasibility/README.ko.md)이 필요하다. 다음 명령은 현재 저장소 루트에서 실행한다.
 
 ```sh
 npm ci --ignore-scripts
 npm run typecheck
 npm run build
 npm run build:comparison
+npm run test:comparison
 npm run test:qualification
 npm run test:remote
 WORKRELAY_MIGRATION_LOCAL_RUNTIME="$PWD/.candidate/common/workrelay.cjs" npm run test:parity
-node tests/qualification/install-measure.cjs "$TRUSTED_RUBY_TARBALL"
-node tests/comparison/bench.cjs 12
 ```
 
 - [설치 검사](install.test.cjs)는 로컬 tarball을 임시 홈에 설치한다. Codex·Claude Code·동시 설치, 같은 버전 재설치, 수정 파일 보호와 이전 설치본 교체를 별도로 확인한다. 아카이브와 캐시를 제거하고 각 호스트의 설치본에서만 직접 실행과 감독기 강제 종료 후 재개를 검사한다. [크기와 초기화 시간](install-measure.cjs)은 별도 빈 홈에서 두 호스트를 동시에 설치한 6쌍을 사용한다.
 - [최종 인계](finish.test.cjs)는 실제 CLI와 제공자 대역, 모의 GitHub를 사용한다. 감독기의 상태 요약만으로 인계를 허용하지 않는다. 현재 계획·실행·기록과 최종 독립 관찰이 한 커밋에 일치해야 한다. 작업 도중의 잠정 통과, 변경된 검증 결과나 진행 중 상태에서는 원격 요청을 거부한다. 게시 위임과 머지 승인은 별개다.
 - 바이트 단위로 일치해야 하는 과거 자료는 [이전 판독기와 원자료](../../docs/benchmark/balanced.ko.md)에 보존한다. `node tests/qualification/reliability.cjs "$BUNDLES_112"`는 로컬에 보관된 동일 과제의 제출물 여섯 개와 정상·결함 다섯 종류의 판정을 다시 검사한다. 제출물·인증 정보·작업 디렉터리는 저장소에 넣지 않는다.
-- 대역을 이용한 [5단계](../comparison/README.ko.md) 재현은 TS와 TG의 고정 입력 비교다. 인증된 Codex 결과와 합산하거나 그래프 단독 효과로 간주하지 않는다. Claude Code는 설치와 대역만 확인한다.
+
+## #124의 고정 입력 비교 재현
+
+[당시 통합 후보](https://github.com/ohamin26/workrelay/tree/3a18dbfbfea41329a6dbb4cd9ab8b2a8935b93c4)를 별도 경로에 체크아웃한다. 두 OS의 원래 CI는 Node 22.24.0을 사용했다. 아래 절차는 Ruby 설치본과 Node 설치본의 설치 측정, [#121에서 사용한 15개 시나리오](../comparison/README.ko.md)의 TS·TG 재검사를 실행한다.
+
+```sh
+git worktree add --detach ../workrelay-124-replay 3a18dbfbfea41329a6dbb4cd9ab8b2a8935b93c4
+cd ../workrelay-124-replay
+npm ci --ignore-scripts
+npm run build
+npm run build:comparison
+node tests/qualification/install-measure.cjs > install.json
+node tests/comparison/bench.cjs 12 > trials.json
+node tests/comparison/evidence.cjs
+```
+
+설치 측정에는 Ruby가 필요하다. TS와 TG의 모델 외 시간은 동일한 작업자 대역과 검증기로 측정했다. 인증된 Codex 시험은 R·T와 RS·TS를 비교했으며, Claude Code는 설치와 대역 시험으로 확인했다. [고정 입력 비교 결과](results.ko.md#고정-입력으로-5단계-결정-재확인) · [macOS 원자료](darwin-124.jsonl) · [Linux 원자료](linux-124.jsonl)
 
 ## 인증된 Codex 실험
 
-최초 실험을 재현하려면 [전환 직전 커밋](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3)을 별도 경로에 준비한다. 그 커밋에서 만든 기존 패키지의 절대 경로가 위 설치 비교용 `TRUSTED_RUBY_TARBALL`이다. 과거 두 OS를 모두 요구하는 보고서 자체는 그대로 두었다. `--platform darwin`은 `scope_only`이고 종료 코드 1을 반환한다. 이번 결정은 [검산 테스트](evidence.test.cjs)가 확인하는 macOS의 실행 순서, 표본 수, 품질과 각 한도에 근거한다.
+최초 실험을 재현하려면 [전환 직전 커밋](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3)을 별도 경로에 준비한다. 과거 보고서는 두 OS의 실측을 요구한다. `--platform darwin`은 `scope_only`이고 종료 코드 1을 반환한다. 이번 결정은 [검산 테스트](evidence.test.cjs)가 확인하는 macOS의 실행 순서, 표본 수, 품질과 각 한도에 근거한다. 현재 트리에서 설치 측정만 재현하려면 `node tests/qualification/install-measure.cjs "$TRUSTED_RUBY_TARBALL"`을 실행한다. 이때 변수에는 전환 직전 커밋에서 만든 신뢰할 수 있는 Ruby 패키지의 절대 경로를 넣는다.
 
 #114와 같은 macOS 환경에서 Node 22.23.1, npm 10.9.8의 semver 7.7.4, Codex CLI 0.179.0, 모델 `gpt-6.2-sol`과 추론 강도 `low`를 사용한다. 실험에는 모델 호출 비용이 든다. 인증 정보는 개발 호스트에 두고 GitHub Actions에 전달하지 않는다.
 

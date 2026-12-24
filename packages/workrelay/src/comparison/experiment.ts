@@ -16,7 +16,8 @@ import {
   type ActionSeed, type ActionTarget,
 } from '../storage/journal.js';
 import { observe, restoreSummary } from './observations.js';
-import type { Context, Drive, Phase, Step } from './protocol.js';
+import { drive } from './ts.js';
+import type { Context, Phase, Step } from './protocol.js';
 
 const task = 'compare';
 const head = '1'.repeat(40);
@@ -26,8 +27,8 @@ const criteria = [{ id: 'scope', kind: 'scope', required: true, method: 'Compare
 
 // This executable exists exclusively in the experiment bundles. All external
 // inputs are deterministic. Durable effects and Core decisions use the same
-// paths as the candidate; a graph checkpoint is never delivery evidence.
-export async function experiment(drive: Drive) {
+// paths as the candidate. A checkpoint is never delivery evidence.
+async function experiment() {
   const [root, scenario = '', mode, version] = process.argv.slice(3);
   if (!root || !scenario || !['start', 'resume'].includes(mode!) || !['1', '2'].includes(version!) ||
       ![...directStart, ...needsApproval, 'verification', 'assignment'].includes(scenario)) throw Error('Unknown experiment.');
@@ -62,7 +63,7 @@ export async function experiment(drive: Drive) {
       const journal = () => readJournal(key);
       const current = journal();
       if (!fresh && (current.actions.length || current.waits.length) &&
-          !present(join(directory, 'ts-checkpoint.json')) && !present(join(directory, 'graph-checkpoints.json'))) {
+          !present(join(directory, 'ts-checkpoint.json'))) {
         throw Error('Lost checkpoint with outstanding execution evidence.');
       }
       const run = current.run;
@@ -239,3 +240,5 @@ export async function experiment(drive: Drive) {
     process.stdout.write(line({ state: 'busy' }));
   }
 }
+
+void experiment();

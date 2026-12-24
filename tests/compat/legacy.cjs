@@ -9,6 +9,19 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const revision = '6e75e1d7fe92a3b34138709376ff8e40301644f3';
 
+// The pinned suites iterate over both candidates inside the tests themselves.
+// Select the surviving implementation only in the extracted copy. Keep every
+// original assertion, including the real Ruby writer and both provider probes.
+function selectSupervisor(archive) {
+  for (const [suite, count] of [['consistency', 2], ['interventions', 1]]) {
+    const file = path.join(archive, 'tests/comparison', suite + '.test.cjs');
+    const source = fs.readFileSync(file, 'utf8');
+    const engines = /\['ts', ?'tg'\]/g;
+    if (source.match(engines)?.length !== count) throw Error('Unexpected archived engine list in ' + suite);
+    fs.writeFileSync(file, source.replace(engines, "['ts']"));
+  }
+}
+
 function withArchive(action) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-compat-')));
   const archive = path.join(tmp, 'frozen');
@@ -35,6 +48,7 @@ if (require.main === module) {
     run('bash', ['tests/workrelay/run.sh']);
     run(process.execPath, [path.join(__dirname, 'publication.cjs'), archive,
       path.join(root, '.candidate/qualification/workrelay.cjs')]);
+    selectSupervisor(archive);
     run(process.execPath, ['--test', '--test-concurrency=3',
       ...['migration', 'storage', 'remote'].flatMap(dir =>
         fs.readdirSync(path.join(archive, 'tests', dir)).filter(f => f.endsWith('.test.cjs'))

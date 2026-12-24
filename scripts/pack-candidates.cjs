@@ -47,13 +47,12 @@ function qualificationDoc(text, name) {
 }
 
 function pack(engine, output, buildDir = path.join(root, '.candidate')) {
-  const comparison = ['ts', 'tg'].includes(engine);
   const qualification = engine === 'qualification';
-  if (!comparison && !qualification && !['direct', 'graph'].includes(engine)) throw new Error('Unknown candidate');
+  if (!qualification && engine !== 'direct') throw new Error('Unknown candidate');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-stage-'));
   const stage = path.join(tmp, 'package');
   const src = path.join(root, 'packages/workrelay');
-  const engineDir = comparison ? path.join(buildDir, 'comparison', engine) : path.join(buildDir, engine);
+  const engineDir = path.join(buildDir, engine);
   const manifest = {
     name: 'workrelay-runtime-probe', private: true, version: '0.0.0-' + engine,
     engines: { node: '>=22' }, os: [process.platform], cpu: [process.arch],
@@ -65,19 +64,15 @@ function pack(engine, output, buildDir = path.join(root, '.candidate')) {
     [skill + 'LICENSE']: path.join(root, 'LICENSE'),
     [skill + 'SKILL.md']: path.join(src, 'probe/SKILL.md'),
     [skill + 'SKILL.ko.md']: path.join(src, 'probe/SKILL.ko.md'),
-    [runtime + 'flock.node']: path.join(comparison || qualification ? engineDir : path.join(buildDir, 'common'), 'flock.node'),
+    [runtime + 'flock.node']: path.join(qualification ? engineDir : path.join(buildDir, 'common'), 'flock.node'),
     [runtime + 'workrelay.cjs']: path.join(engineDir, 'workrelay.cjs'),
     [runtime + 'NOTICE.txt']: path.join(engineDir, 'NOTICE.txt')
   };
-  if (comparison || qualification) {
-    // Include the same auxiliary documents and assets as R for installation
-    // accounting. Keep the bilingual probe entry points for both candidates.
+  if (qualification) {
     for (const name of commonDocs) allowed[skill + name] = path.join(root, skill, name);
     allowed['README.md'] = path.join(src, 'README.md');
     allowed['docs/README.ko.md'] = path.join(src, 'README.ko.md');
-    if (qualification) {
-      for (const name of ['SKILL.md', 'SKILL.ko.md']) allowed[skill + name] = path.join(root, skill, name);
-    }
+    for (const name of ['SKILL.md', 'SKILL.ko.md']) allowed[skill + name] = path.join(root, skill, name);
   } else {
     allowed[runtime + 'lock.cjs'] = path.join(buildDir, 'common/lock.cjs');
   }
@@ -121,7 +116,7 @@ if (require.main === module) {
   const output = path.resolve(args[1]);
   fs.mkdirSync(output, { recursive: true });
   if (!fs.lstatSync(output).isDirectory() || fs.readdirSync(output).length) throw new Error('Expected an empty output directory');
-  for (const engine of qualification ? ['qualification'] : ['direct', 'graph']) console.log(pack(engine, output));
+  console.log(pack(qualification ? 'qualification' : 'direct', output));
 }
 
 module.exports = { pack };

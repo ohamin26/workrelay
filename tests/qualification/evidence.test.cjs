@@ -12,41 +12,54 @@ function records(name) {
 
 for (const platform of ['darwin','linux']) {
   test(platform+' checks both execution orders and the installation budget from recorded trials', () => {
-    const [meta, ...recordsForOS] = records(platform+'-124');
-    assert.equal(meta.environment.platform,platform);
-    assert.ok(meta.pass && !meta.interrupted && meta.install.pass);
-    assert.equal(meta.install.samples.length,12);
-    const summaries = recordsForOS.filter(row => row.byEngine);
-    assert.equal(summaries.length,15);
-    assert.deepEqual(summaries.map(row=>row.scenario),meta.scenariosRequested);
-    assert.equal(recordsForOS.length,195);
-    for (const summary of summaries) {
-      const pairs = recordsForOS.filter(row => row.scenario===summary.scenario && row.trials);
-      assert.equal(pairs.length,12);
-      for (const [i,pair] of pairs.entries()) {
-        assert.equal(pair.pair,i+1);
-        assert.deepEqual(pair.order,i%2 ? ['tg','ts']:['ts','tg']);
-        assert.deepEqual(pair.trials.map(t=>t.engine),pair.order);
-        for (const trial of pair.trials) {
-          assert.deepEqual(trial.errors,[]);
-          const observed = [trial.start,...trial.resumes,trial.replay].map(step=>step?.result)
-            .filter(result=>result && result.state!=='busy').at(-1);
-          for(const [field,value] of Object.entries(summary.expected)) assert.deepEqual(observed[field],value);
-        }
-      }
-      for (const engine of ['ts','tg']) {
-        const totals = pairs.map(p=>p.trials.find(t=>t.engine===engine).times.totalMs);
-        const observed = stats(totals);
-        const recorded = summary.byEngine[engine];
-        assert.equal(recorded.passed,12);
-        assert.equal(recorded.totalMs.median,observed.median);
-        assert.ok(Math.abs(recorded.totalMs.sd-observed.sampleSd)<1e-5);
-      }
-      const {ts,tg}=summary.byEngine;
-      const baseline=ts.totalMs.median;
-      assert.equal(summary.limit.pass,tg.totalMs.median-baseline<=Math.max(100,0.1*baseline));
-    }
+    const [meta, ...rows] = records(platform+'-124');
+    assert.ok(meta.install.pass);
+    assert.equal(meta.install.samples.length, 12);
+    verifyComparison(platform, meta, rows);
   });
+
+  test(platform+' preserves the original #121 comparisons without running the retired engine', () => {
+    const [meta, ...rows] = records('../comparison/'+platform+'-121');
+    assert.equal(meta.commit, 'fcda41ff9861a2590543dfef63197af50abcb53a');
+    assert.equal(meta.install.samples.length, 36);
+    assert.ok(meta.install.budget.TS.pass && meta.install.budget.TG.pass);
+    verifyComparison(platform, meta, rows);
+  });
+}
+
+function verifyComparison(platform, meta, recordsForOS) {
+  assert.equal(meta.environment.platform,platform);
+  assert.ok(meta.pass && !meta.interrupted);
+  const summaries = recordsForOS.filter(row => row.byEngine);
+  assert.equal(summaries.length,15);
+  assert.deepEqual(summaries.map(row=>row.scenario),meta.scenariosRequested);
+  assert.equal(recordsForOS.length,195);
+  for (const summary of summaries) {
+    const pairs = recordsForOS.filter(row => row.scenario===summary.scenario && row.trials);
+    assert.equal(pairs.length,12);
+    for (const [i,pair] of pairs.entries()) {
+      assert.equal(pair.pair,i+1);
+      assert.deepEqual(pair.order,i%2 ? ['tg','ts']:['ts','tg']);
+      assert.deepEqual(pair.trials.map(t=>t.engine),pair.order);
+      for (const trial of pair.trials) {
+        assert.deepEqual(trial.errors,[]);
+        const observed = [trial.start,...trial.resumes,trial.replay].map(step=>step?.result)
+          .filter(result=>result && result.state!=='busy').at(-1);
+        for(const [field,value] of Object.entries(summary.expected)) assert.deepEqual(observed[field],value);
+      }
+    }
+    for (const engine of ['ts','tg']) {
+      const totals = pairs.map(p=>p.trials.find(t=>t.engine===engine).times.totalMs);
+      const observed = stats(totals);
+      const recorded = summary.byEngine[engine];
+      assert.equal(recorded.passed,12);
+      assert.equal(recorded.totalMs.median,observed.median);
+      assert.ok(Math.abs(recorded.totalMs.sd-observed.sampleSd)<1e-5);
+    }
+    const {ts,tg}=summary.byEngine;
+    const baseline=ts.totalMs.median;
+    assert.equal(summary.limit.pass,tg.totalMs.median-baseline<=Math.max(100,0.1*baseline));
+  }
 }
 
 test('each live observation has a single interruption, a failed check, final verification and a confirmed PR', () => {
