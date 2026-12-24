@@ -2,7 +2,7 @@
 
 [English](quickstart.md) | [한국어](quickstart.ko.md)
 
-먼저 [README의 한 줄 설치](../../README.ko.md#1-설치)를 실행하세요. 같은 스킬을 Codex와 Claude Code에서 사용할 수 있습니다. OMX와 pstack은 선택 사항이며 설치에 필요하지 않습니다.
+npm에 게시된 릴리스와 소스로 빌드한 Node 패키지 중 설치할 항목을 선택하세요. 둘 다 Codex와 Claude Code에서 사용할 수 있습니다. OMX와 pstack은 선택 사항입니다. [WorkRelay 설치](../../README.ko.md#1-설치) · [소스에서 빌드하고 설치](npm.ko.md#소스에서-빌드하고-설치)
 
 ## 설치 확인
 
@@ -20,13 +20,14 @@
 | 증상 | 해결 방법 |
 |---|---|
 | `npx: command not found` | npm/npx가 포함된 Node.js 22 이상을 설치하고 새 터미널에서 `node --version`, `npx --version`을 확인하세요. |
-| 다른 설치본이 이미 존재한다는 메시지 | 강제로 덮어쓰지 마세요. 정식 npm 설치본은 [백업을 보존하는 업그레이드 절차](npm.ko.md#이전-npm-설치본-업그레이드)를, GitHub CLI 베타는 [베타 교체 절차](npm.ko.md#재설치하거나-github-베타-교체)를 따르세요. |
+| 다른 설치본이 이미 존재한다는 메시지 | 교체 전에 기존 스킬을 호스트 검색 경로 밖에 백업하세요. [업그레이드 절차](npm.ko.md#이전-npm-설치본-업그레이드) · [베타 교체 절차](npm.ko.md#재설치하거나-github-베타-교체) |
 | 설치했지만 호스트에서 보이지 않음 | 설치한 호스트를 열었는지, 사용자 지정 경로가 올바른지 확인한 뒤 새 대화를 시작하세요. |
-| 접수 중 `ruby: command not found` | Ruby를 설치하고 호스트 환경에서 `ruby --version`을 확인하세요. 로컬 접수에는 GitHub 로그인이 필요하지 않습니다. |
+| 게시된 1.2.0으로 접수 중 `ruby: command not found` | Ruby를 설치하고 호스트 환경에서 `ruby --version`을 확인하세요. 로컬 접수에는 GitHub 로그인이 필요하지 않습니다. |
+| Node 실행기가 네이티브 모듈을 읽지 못함 | Node 버전과 패키지의 운영체제·CPU 아키텍처가 설치 환경과 일치하는지 확인하세요. 해당 환경에 맞춰 빌드한 패키지를 사용하세요. |
 
-## 개발용 설치에서 실행기를 찾지 못하는 경우
+## 로컬 Node 설치 확인
 
-설치 경로에 `runtime/workrelay.cjs`가 있다면 [전환 후보](npm.ko.md)를 사용 중입니다. 해당 홈에서 `node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help`로 확인하세요. 두 호스트에서 같은 작업을 이어간다면 빌드와 기록 형식이 일치하는지 먼저 확인하세요. 다른 버전이 쓴 기록에서 재개가 거부되면 기록을 보존하고 해당 작업을 만든 설치본에서 확인하세요.
+`SKILL_DIR`에 설치한 스킬 경로를 지정하고 `node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help`를 실행하세요. Node 패키지에는 이 실행기와 네이티브 잠금 모듈이 들어 있습니다. 두 호스트에서 같은 작업을 이어가려면 빌드와 기록 형식이 서로 호환되는지 먼저 확인하세요. 실행기가 작업 기록을 거부하면 기록을 보존하고 호환되는 설치본을 복구하세요. [이전 설치본 복귀와 작업 재개](npm.ko.md#이전-설치본으로-복귀하거나-작업-재개)
 
 ## 공통 동작과 권한 경계
 

@@ -16,6 +16,16 @@ const packageSource = path.join(root, 'packages', 'workrelay');
 const sourceManifest = JSON.parse(fs.readFileSync(path.join(packageSource, 'package.json'), 'utf8'));
 const packagedVersion = sourceManifest.version;
 const canonicalSkill = path.join(root, 'skills', 'workrelay');
+const builtRuntime = path.join(root, '.candidate', 'qualification');
+const runtimeFiles = ['NOTICE.txt', 'flock.node', 'workrelay.cjs'];
+const skillFiles = () => [
+  ...files(canonicalSkill).filter(name => !name.startsWith('scripts/')),
+  ...runtimeFiles.map(name => `runtime/${name}`),
+].sort();
+const packInputs = [
+  'scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay',
+  ...runtimeFiles.map(name => `.candidate/qualification/${name}`),
+];
 let temporary;
 let bin;
 let packageRoot;
@@ -98,12 +108,14 @@ function files(base) {
 }
 
 function checkCanonicalSkill(installed) {
-  const expected = files(canonicalSkill);
+  const expected = skillFiles();
   assert.deepEqual(files(installed), expected);
   for (const name of expected) {
+    const source = name.startsWith('runtime/') ? path.join(builtRuntime, path.basename(name)) :
+      path.join(canonicalSkill, name);
     assert.deepEqual(
       fs.readFileSync(path.join(installed, name)),
-      fs.readFileSync(path.join(canonicalSkill, name)),
+      fs.readFileSync(source),
       name,
     );
   }
@@ -152,6 +164,8 @@ test('tarball installs only the public npm package and canonical skill files', (
   assert.equal(manifest.private, undefined);
   assert.equal(manifest.version, packagedVersion);
   assert.equal(manifest.license, 'MIT');
+  assert.deepEqual(manifest.os, [process.platform]);
+  assert.deepEqual(manifest.cpu, [process.arch]);
   assert.deepEqual(manifest.repository, {
     type: 'git',
     url: 'git+https://github.com/ohamin26/workrelay.git',
@@ -170,7 +184,7 @@ test('tarball installs only the public npm package and canonical skill files', (
     'bin/workrelay.cjs',
     'docs/README.ko.md',
     'package.json',
-    ...files(canonicalSkill).map((name) => `skills/workrelay/${name}`),
+    ...skillFiles().map((name) => `skills/workrelay/${name}`),
   ].sort());
   // The public package carries the host installer and skill, never the
   // repository's legacy orchestration CLI, private config, or tmux payload.
@@ -180,6 +194,12 @@ test('tarball installs only the public npm package and canonical skill files', (
   `legacy executable/config/tmux content leaked into tarball: ${packedFiles.join(', ')}`);
   assert.deepEqual(fs.readFileSync(path.join(packageRoot, 'LICENSE')),
     fs.readFileSync(path.join(root, 'LICENSE')));
+  assert.equal(packedFiles.some(name => name.endsWith('.rb')), false);
+  for (const file of runtimeFiles) {
+    assert.equal(fs.statSync(path.join(packageRoot, 'skills/workrelay/runtime', file)).mode & 0o111, 0);
+  }
+  assert.equal(readPackageFile('skills/workrelay/runtime/NOTICE.txt'), 'No bundled third-party modules.\n');
+  assert.ok(!readPackageFile('skills/workrelay/runtime/workrelay.cjs').includes(root));
   checkCanonicalSkill(path.join(packageRoot, 'skills', 'workrelay'));
 });
 
@@ -196,13 +216,14 @@ test('packed npm README editions match their canonical source files', () => {
 test('packed npm READMEs expose localized installation and task examples', () => {
   const english = readPackageFile('README.md');
   const korean = readPackageFile('docs/README.ko.md');
+  const localInstall = 'npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init';
   assert.match(english, /^# WorkRelay\n\n\*\*English\*\*/);
-  assert.ok(english.includes(`npx workrelay@${packagedVersion} init`));
+  assert.ok(english.includes(localInstall));
   assert.match(english, /\$workrelay Review this README/);
   assert.match(english, /\/workrelay Review this README/);
   assert.match(english, /blob\/main\/packages\/workrelay\/README\.ko\.md/);
   assert.match(korean, /^# WorkRelay\n\n\[English\]/);
-  assert.ok(korean.includes(`npx workrelay@${packagedVersion} init`));
+  assert.ok(korean.includes(localInstall));
   assert.match(korean, /blob\/main\/packages\/workrelay\/README\.md/);
   assert.match(korean, /OWNER\/REPO/);
 });
@@ -243,10 +264,13 @@ test('only the English packaged SKILL file has skill registration metadata', () 
 });
 
 test('packaging refuses missing or mismatched publish inputs without creating an artifact', () => {
-  for (const defect of ['missing-root', 'missing-skill', 'mismatched', 'missing-package-readme-ko', 'missing-skill-doc-ko']) {
+  for (const defect of [
+    'missing-root', 'missing-skill', 'mismatched', 'missing-package-readme-ko', 'missing-skill-doc-ko',
+    'unknown-skill-file', 'missing-runtime', 'bad-native-module',
+  ]) {
     const checkout = directory(temporary, `pack-defect-${defect}-`);
     fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
-    for (const rel of ['scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
+    for (const rel of packInputs) {
       const copy = path.join(checkout, rel);
       fs.mkdirSync(path.dirname(copy), { recursive: true });
       fs.cpSync(path.join(root, rel), copy, { recursive: true });
@@ -257,6 +281,9 @@ test('packaging refuses missing or mismatched publish inputs without creating an
     if (defect === 'mismatched') fs.appendFileSync(path.join(checkout, 'skills/workrelay/LICENSE'), '\nchanged\n');
     if (defect === 'missing-package-readme-ko') fs.unlinkSync(path.join(checkout, 'packages/workrelay/README.ko.md'));
     if (defect === 'missing-skill-doc-ko') fs.unlinkSync(path.join(checkout, 'skills/workrelay/references/merge.ko.md'));
+    if (defect === 'unknown-skill-file') fs.writeFileSync(path.join(checkout, 'skills/workrelay/unlisted.md'), 'unlisted');
+    if (defect === 'missing-runtime') fs.unlinkSync(path.join(checkout, '.candidate/qualification/workrelay.cjs'));
+    if (defect === 'bad-native-module') fs.writeFileSync(path.join(checkout, '.candidate/qualification/flock.node'), 'invalid');
 
     const output = path.join(checkout, 'output');
     const result = run(process.execPath,
@@ -265,6 +292,12 @@ test('packaging refuses missing or mismatched publish inputs without creating an
     rejected(result);
     if (defect === 'missing-skill-doc-ko') {
       assert.match(result.stderr, /Canonical skill file set mismatch.*missing: references\/merge\.ko\.md/);
+    } else if (defect === 'unknown-skill-file') {
+      assert.match(result.stderr, /Canonical skill file set mismatch.*unexpected: unlisted\.md/);
+    } else if (defect === 'missing-runtime') {
+      assert.match(result.stderr, /Missing package input.*workrelay\.cjs/);
+    } else if (defect === 'bad-native-module') {
+      assert.match(result.stderr, /Invalid native lock module/);
     } else {
       assert.match(result.stderr, /Missing package input|license notices must match exactly/);
     }
@@ -302,6 +335,47 @@ for (const selection of [...hosts, 'both']) {
   });
 }
 
+test('installing both hosts succeeds with a PATH containing only Node', () => {
+  const f = fixture();
+  const nodeOnly = path.join(f.cwd, 'node-only');
+  fs.mkdirSync(nodeOnly);
+  fs.symlinkSync(process.execPath, path.join(nodeOnly, 'node'));
+  f.env.PATH = nodeOnly;
+  success(f.init(['--agent', 'both']));
+  for (const host of hosts) checkCanonicalSkill(f.destination(host));
+});
+
+test('a mismatched host declaration rejects the package before changing either config root', () => {
+  const f = fixture();
+  const incompatible = path.join(f.cwd, 'incompatible-package');
+  fs.cpSync(packageRoot, incompatible, { recursive: true });
+  const entry = path.join(incompatible, 'bin/workrelay.cjs');
+  const manifestPath = path.join(incompatible, 'package.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  for (const [key, value] of [
+    ['os', process.platform === 'darwin' ? ['linux'] : ['darwin']],
+    ['cpu', process.arch === 'arm64' ? ['x64'] : ['arm64']],
+  ]) {
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, [key]: value }));
+    const result = run(process.execPath, [entry, 'init', '--agent', 'both'], { cwd: f.cwd, env: f.env });
+    rejected(result);
+    assert.match(result.stderr, /플랫폼|아키텍처/);
+    assert.deepEqual(fs.readdirSync(f.home), []);
+  }
+});
+
+test('an unloadable native module fails before initializing either host', () => {
+  const f = fixture();
+  const broken = path.join(f.cwd, 'broken-package');
+  fs.cpSync(packageRoot, broken, { recursive: true });
+  fs.writeFileSync(path.join(broken, 'skills/workrelay/runtime/flock.node'), 'invalid');
+  const result = run(process.execPath, [path.join(broken, 'bin/workrelay.cjs'), 'init', '--agent', 'both'],
+    { cwd: f.cwd, env: f.env });
+  rejected(result);
+  assert.match(result.stderr, /파일 잠금 모듈/);
+  assert.deepEqual(fs.readdirSync(f.home), []);
+});
+
 for (const host of hosts) {
   test(`the ${host} installation records a private first request without granting publication`, () => {
     const f = fixture();
@@ -313,8 +387,9 @@ for (const host of hosts) {
     const profile = path.join(scenario, 'profile.json');
     fs.copyFileSync(path.join(skill, 'assets', 'document-review.example.json'), profile);
     const original = 'Review this README but preserve the original.\n';
-    const receipt = JSON.parse(success(run('ruby', [
-      path.join(skill, 'scripts', 'intake.rb'), '--profile', profile,
+    const runtime = path.join(skill, 'runtime', 'workrelay.cjs');
+    const receipt = JSON.parse(success(run(process.execPath, [
+      runtime, 'intake', '--profile', profile,
       '--task', 'first-request', '--chat', '--record',
     ], { cwd: scenario, env: f.env, input: original })));
     assert.equal(receipt.source.type, 'chat');
@@ -324,13 +399,13 @@ for (const host of hosts) {
     const stored = path.join(records, 'first-request.intake.json');
     assert.deepEqual(JSON.parse(fs.readFileSync(stored)), receipt);
     assert.equal(fs.statSync(stored).mode & 0o777, 0o600);
-    const inspect = () => JSON.parse(success(run('ruby', [
-      path.join(skill, 'scripts', 'status.rb'), '--intake', stored,
+    const inspect = () => JSON.parse(success(run(process.execPath, [
+      runtime, 'status', '--intake', stored,
     ], { cwd: scenario, env: f.env })));
     const before = snapshot(records);
     assert.equal(inspect().actions.handoff.status, 'blocked');
     assert.deepEqual(snapshot(records), before);
-    success(run('ruby', [path.join(skill, 'scripts', 'route.rb'), '--intake', stored],
+    success(run(process.execPath, [runtime, 'route', '--intake', stored],
       { cwd: scenario, env: f.env }));
     assert.equal(inspect().state.route, 'valid');
   });
@@ -487,7 +562,7 @@ test('tarball bytes do not depend on checkout read permissions', () => {
     const checkout = path.join(f.cwd, label);
     fs.mkdirSync(checkout);
     fs.copyFileSync(path.join(root, 'package.json'), path.join(checkout, 'package.json'));
-    for (const rel of ['LICENSE', 'scripts/pack-workrelay.cjs', 'packages/workrelay', 'skills/workrelay']) {
+    for (const rel of ['LICENSE', ...packInputs]) {
       const copy = path.join(checkout, rel);
       fs.mkdirSync(path.dirname(copy), { recursive: true });
       fs.cpSync(path.join(root, rel), copy, { recursive: true });

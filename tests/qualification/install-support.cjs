@@ -6,7 +6,6 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { pack } = require('../../scripts/pack-candidates.cjs');
 
 const project = path.resolve(__dirname, '../..');
 const hosts = { codex: '.codex', 'claude-code': '.claude' };
@@ -40,15 +39,15 @@ function links(directory, programs) {
   return directory;
 }
 
-function buildPackages(root) {
-  const artifacts = mkdir(path.join(root, 'artifacts'));
-  const baseline = mkdir(path.join(artifacts, 'baseline'));
-  execFileSync(process.execPath, [path.join(project, 'scripts/pack-workrelay.cjs'), '--out-dir', baseline], {
-    cwd: baseline, stdio: 'pipe', timeout: 60_000,
+function buildPackage(directory) {
+  mkdir(directory);
+  const builder = path.join(project, 'scripts/pack-workrelay.cjs');
+  execFileSync(process.execPath, [builder, '--out-dir', directory], {
+    cwd: directory, stdio: 'pipe', timeout: 60_000,
   });
-  const names = fs.readdirSync(baseline).filter(name => name.endsWith('.tgz'));
+  const names = fs.readdirSync(directory).filter(name => name.endsWith('.tgz'));
   assert.equal(names.length, 1);
-  return { R: path.join(baseline, names[0]), TS: pack('qualification', artifacts) };
+  return path.join(directory, names[0]);
 }
 
 function unpack(archive, directory) {
@@ -92,5 +91,5 @@ function assertIsolated(directory) {
   }
 }
 
-module.exports = { assertIsolated, buildPackages, candidates, executable, hosts, installed, inventory, links, mkdir,
+module.exports = { assertIsolated, buildPackage, candidates, executable, hosts, installed, inventory, links, mkdir,
   project, scratch, size, unpack };

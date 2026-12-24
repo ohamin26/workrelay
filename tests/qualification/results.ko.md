@@ -1,6 +1,8 @@
 # 실행기 전환 실험 결과 · #124
 
-**자체 TypeScript 감독기 선택을 유지한다.** macOS 실제 비교에서 두 후보 모두 사전 허용 범위를 만족했다. [1단계 측정 기준](../migration/README.ko.md)의 OS별 실측 중 Linux 자료가 남아 있어 기본 설치본 전환은 보류한다. 현행 Ruby와 새 Node 후보의 비교에 이전 A·B·C 결과를 넣지 않았다.
+**자체 TypeScript 감독기 선택을 유지한다.** macOS 실제 비교에서 두 후보 모두 사전 허용 범위를 만족했다. 현행 Ruby와 새 Node 후보의 비교에 이전 A·B·C 결과를 넣지 않았다.
+
+**판정 범위 변경**　[최초 판정](https://github.com/ohamin26/workrelay/issues/124#issuecomment-8021491156)에서는 Linux 인증 실측이 없어 보류했다. 측정 후 [#124](https://github.com/ohamin26/workrelay/issues/124)에서 인증 실측 범위를 macOS Codex로 한정했다. 최초 24건에서 두 비교의 다섯 기준이 각각 통과해 [#125](https://github.com/ohamin26/workrelay/issues/125) 전환을 진행한다. Linux의 실제 모델 결과는 알 수 없다. 두 운영체제의 설치·대역·복구 시험과 기존 독립 검증은 유지한다.
 
 ## 사전 등록한 24건
 
@@ -94,4 +96,4 @@
 - TG는 30개 중 29개 시간 기준을 넘었고 [기존 비교](../comparison/README.ko.md)에서 확인하지 못했던 복구 또는 추가 개입 이점도 나타나지 않았다. 자체 감독기 선택을 유지한다.
 - 인증된 측정은 macOS arm64, Node 22.23.1, Codex CLI 0.179.0, `gpt-6.2-sol` / `low`에서 실행했다. [실험 호스트](live.cjs)는 #114와 같은 입력과 중단 지점을 사용한다. 실제 모델 통신과 독립 검증을 호스트에 연결한 [어댑터](bridge.cjs)를 사용했으며 제품 CLI의 설치·복구는 별도 통합 시험으로 확인했다. 실측을 시작한 뒤 [원문 변경 시 표시 수정](https://github.com/ohamin26/workrelay/issues/122#issuecomment-8017975346)을 반영한 병합본을 별도 체크아웃에서 검증했다. 이 수정은 기존 감독 기록이 있는 작업의 원문 변경 처리에 해당한다. 실측은 매번 새 접수에서 시작했다.
 - Linux의 설치·복구·대역 시험은 통과했다. [Ruby](../../skills/workrelay/scripts/lib/validator_isolation.rb)와 [TypeScript](../../packages/workrelay/src/providers/isolation.ts)의 실시간 격리는 모두 macOS의 `sandbox-exec`를 요구한다. Linux에서 이 조건을 유지한 인증 실측은 0/24건이다. 실시간 검사를 끈 결과로 대체하지 않았다. 두 호스트의 설치와 제공자 대역 시험을 유지했다. Claude Code의 실제 세션 복구·성능·비용은 [조정한 실측 범위](https://github.com/ohamin26/workrelay/issues/118)에 따라 미검증으로 분리했다.
-- [#124](https://github.com/ohamin26/workrelay/issues/124)는 OS별 실측 증거가 미완료인 상태다. [#125](https://github.com/ohamin26/workrelay/issues/125)에서 기본 설치본을 교체하거나 Ruby 실행기를 제거하지 않는다.
+- 최초 사전 등록대로 두 OS 실측을 요구하면 여전히 자료 부족이다. [검산 테스트](evidence.test.cjs)에서 이 판정과 macOS 24건의 합격 기준을 각각 확인한다.

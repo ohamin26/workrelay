@@ -20,10 +20,10 @@ The intake's source workspace and submission checkout are separate; do not assum
 
 ## Query first; create only if needed
 
-Git and an authenticated GitHub CLI (`gh api --paginate --slurp` support) are required. Begin with a remote read; this command does not change GitHub:
+Use Git and an authenticated GitHub CLI with `gh api --paginate --slurp` support. Set `SKILL_DIR` to the installed Node skill. Begin with a read-only query.
 
 ```sh
-ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
+node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
 ```
 
 If a matching open PR exists, hand off that PR. The helper does not push if the remote work branch does not exist. **Only after confirming the user's publication request, repository visibility, actual access rights, both `origin` fetch and push URLs, the work branch, and the verified SHA**, push that commit normally to the named work branch. Do not push directly to the default branch, force-push, or automatically re-verify.
@@ -31,7 +31,7 @@ If a matching open PR exists, hand off that PR. The helper does not push if the 
 If the remote branch exists but has no PR, create one with a reviewed public title and body. `--publish` requests creation of this PR; it does not grant blanket authority from a profile.
 
 ```sh
-ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" --publish --title "$REVIEWED_TITLE" --body-file "$REVIEWED_PR_BODY"
+node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" --publish --title "$REVIEWED_TITLE" --body-file "$REVIEWED_PR_BODY"
 ```
 
 Prepare the body in a separate plain-text file outside the private records directory. Do not copy intake/verification files or raw logs. The command does not automatically edit, anonymize, or attach verification evidence to the PR body. It does not overwrite the body of an existing PR. Only for WorkRelay's own development, include `Closes #ISSUE_NUMBER` and separately follow the [project board and verified-merge policy](../github-project/workflow.md). General users finish handoff without a board, issue, or merge.
@@ -40,7 +40,7 @@ Prepare the body in a separate plain-text file outside the private records direc
 
 ## Resume safely
 
-- Query again with the same task and branch. If a create response was lost, re-read the remote and find the existing PR. A local handoff record is not a substitute for a remote query.
+- Query again with the same task and branch. If a create response was lost, use the command without `--publish` to reconcile the existing attempt with the remote PR. Keep the attempt record if the result is still unconfirmed.
 - A SHA mismatch, wrong destination, ambiguous candidate, draft or closed PR, or query failure is not a completed handoff. If access cannot be confirmed, do not create another PR. Do not switch branches to create a duplicate.
 - Reuse the same PR URL on later verification runs for the same task. You may update an existing work branch with a newly verified commit, but do not open a replacement PR if the previously handed-off PR cannot be found.
 - GitHub's create request accepts a branch, not a SHA. PR creation and a change to the remote HEAD cannot be locked into one operation. The helper therefore rechecks the remote ref and PR details rather than treating the create response as success. If the state changes during this check or cannot be queried, do not hand off.

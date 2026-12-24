@@ -2,13 +2,13 @@
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-`workrelay` 스킬은 요청 출처와 결과를 제출할 목적지를 분리한다. 이번 단계의 `intake.rb`는 프로필과 요청을 확인하고 접수 정보를 출력한다. Git 저장소가 아닌 폴더에서도 실행할 수 있다. **PR 생성, 원격 접근, 작업 수행과 검증은 이 명령의 기능이 아니다.**
+`workrelay` 스킬은 요청 출처와 결과를 제출할 목적지를 분리한다. 이번 단계의 `intake`는 프로필과 요청을 확인하고 접수 정보를 출력한다. Git 저장소가 아닌 폴더에서도 실행할 수 있다. **PR 생성, 원격 접근, 작업 수행과 검증은 이 명령의 기능이 아니다.**
 
 처음 설치하려면 [Codex·Claude Code 빠른 시작](../../README.ko.md#1-설치)을 먼저 보세요. 아래는 에이전트가 하는 접수를 직접 재현하려는 사용자용입니다.
 
 ## 프로필 준비
 
-스킬 디렉터리 경로를 `SKILL_DIR`로 지정한다. 다음 예는 Ruby가 필요하며, 현재 폴더가 Git 저장소일 필요는 없다. `/path/to/skills/workrelay`는 받은 스킬 폴더의 실제 경로로 바꾼다.
+스킬 디렉터리 경로를 `SKILL_DIR`로 지정한다. 다음 예는 Node.js 22 이상과 Node 실행기가 포함된 설치본을 사용한다. Git 저장소 밖에서도 실행할 수 있다. `/path/to/skills/workrelay`는 받은 스킬 폴더의 실제 경로로 바꾼다.
 
 ```sh
 SKILL_DIR="/path/to/skills/workrelay"
@@ -39,7 +39,7 @@ cd "$PRIVATE_DIR"
 
 ```sh
 printf '%s\n' '모바일에서 세 링크를 키보드로 열 수 있게 한다.' | \
-  ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/dev/profile.json" --task mobile-links \
+  node "$SKILL_DIR/runtime/workrelay.cjs" intake --profile "$PRIVATE_DIR/dev/profile.json" --task mobile-links \
     --chat --target example/web --base main --record
 ```
 
@@ -51,7 +51,7 @@ printf '%s\n' '모바일에서 세 링크를 키보드로 열 수 있게 한다.
 
 ```sh
 printf '%s\n' '원본을 보존하고 문서 검토 보고서를 작성한다.' > request.txt
-ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" \
+node "$SKILL_DIR/runtime/workrelay.cjs" intake --profile "$PRIVATE_DIR/docs/profile.json" \
   --task document-review --file request.txt
 ```
 
@@ -60,9 +60,9 @@ ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" \
 목적지 없이 접수했다면 최초 기록을 유지한다. 사용자가 명시적으로 선택한 저장소와 대상 브랜치에 한해 아래 명령을 실행한다. `show` 출력은 비공개로 다룬다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
-ruby "$SKILL_DIR/scripts/destination.rb" confirm --intake "$INTAKE" --target "$TARGET" --base "$BASE"
-ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" destination show --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" destination confirm --intake "$INTAKE" --target "$TARGET" --base "$BASE"
+node "$SKILL_DIR/runtime/workrelay.cjs" destination show --intake "$INTAKE"
 ```
 
 `source`가 `unselected`에서 `confirmation`으로 바뀌고 `intakeSha256`은 그대로다. 접수 시 선택한 경우에는 `intake`이며 교체할 수 없다. 나중에 확정하면 원래 접수 옆에 해당 작업 전용 비공개 이벤트를 한 번만 남긴다. 미리보기·프로필 추천·Git 원격은 확정이 아니다. PR 인계와 병합은 같은 선택을 실제 PR과 대조하며 누락·모호함·불일치 시 멈춘다. 확정은 원격 쓰기를 하지 않는다. 기존 PR 조회, 브랜치 또는 PR 게시, 특정 PR과 HEAD의 병합 승인은 각각 별도 행동이다. 구버전에서 이미 중단 기록(예: `handoff_blocked`)을 저장했다면 해당 기록을 보존하고 원인을 해결한 뒤 새 실행 ID로 재검증한다. 확정은 중단을 해제하지 않는다.

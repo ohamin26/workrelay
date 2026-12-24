@@ -4,12 +4,12 @@
 
 <a id="완료-조건과-검증-근거-기록"></a>
 
-`skills/workrelay/scripts/verify.rb` links a verification plan and the operator's observations to an intake receipt. `plan` freezes the criteria; `record` adds a run state and observations. The tool **does not run checks or independently judge whether a claim is true**. A recorded `completed` state describes the report; it does not mean that a PR was created, approved, or merged. The workflow also works without Git.
+`verify` links a verification plan and the operator's observations to an intake receipt. `plan` freezes the criteria; `record` adds a run state and observations. The tool **does not run checks or independently judge whether a claim is true**. A recorded `completed` state describes the report; it does not mean that a PR was created, approved, or merged. The workflow also works without Git.
 
 Before accepting completion, confirm the bound route; see the [execution reference](../../skills/workrelay/references/execution.md) for legacy recovery. To inspect local status for a specific run:
 
 ```sh
-ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
+node "$SKILL_DIR/runtime/workrelay.cjs" status --intake "$INTAKE" --run "$RUN"
 ```
 
 Status takes no lock, runs no commands, and does not check the submission checkout, GitHub, or publication authority. `state.run=verified` means that run passed; `actions.handoff.status` also checks whether it is still the latest. A later failed check can leave the former `verified` and the latter `blocked`. Handoff and merge repeat the check under the task lock. See [verification observations](../../skills/workrelay/references/verification.md) for timestamp ties and older records.
@@ -18,8 +18,8 @@ Status takes no lock, runs no commands, and does not check the submission checko
 
 ## Prepare
 
-- Ruby's standard library and an installed WorkRelay skill are required.
-- Start with an intake receipt created by `intake.rb --record`. A verification plan is tied to that receipt.
+- Node.js 22 or later and the installed Node edition of the WorkRelay skill are required.
+- Start with an intake receipt created by `intake --record`. A verification plan is tied to that receipt.
 - Prepare separate behavior and scope criteria using the [example criteria file](../../skills/workrelay/assets/verification-criteria.example.json). A saved plan cannot be edited.
 - Choose the actual revision to verify. For Git work, use `git rev-parse HEAD`. For a non-Git artifact, use its content SHA-256; for multiple files, define a fixed manifest that represents the whole artifact. If the content changes, verify the new revision rather than reusing old evidence.
 
@@ -28,7 +28,7 @@ With task ID `TASK` and skill directory `SKILL_DIR`:
 ```sh
 TASK='document-review'
 SKILL_DIR='/path/to/skills/workrelay'
-ruby "$SKILL_DIR/scripts/verify.rb" plan --intake "$RECORDS_DIR/$TASK.intake.json" --criteria "$PRIVATE_DIR/criteria.json" > "$PRIVATE_DIR/plan.json"
+node "$SKILL_DIR/runtime/workrelay.cjs" verify plan --intake "$RECORDS_DIR/$TASK.intake.json" --criteria "$PRIVATE_DIR/criteria.json" > "$PRIVATE_DIR/plan.json"
 ```
 
 `plan` creates `$TASK.verification-plan.json` next to the intake receipt in `recordsDir`. Its JSON output includes `planSha256`, the SHA-256 of the plan file bytes, and the plan criteria. Keep the plan private and do not leak stdout into a public log. Every profile verification item is also added as a required behavior criterion beginning with `profile-1`. The command refuses to overwrite a conflicting plan.
@@ -37,7 +37,7 @@ ruby "$SKILL_DIR/scripts/verify.rb" plan --intake "$RECORDS_DIR/$TASK.intake.jso
 
 **Source skill 0.7.0 or later.** The published npm package 1.1.0 predates this command. Do not mix older helpers into a revised task. A failed check by itself is not a requirement change: fix the work and record another run. When the user changes the outcome, use the [approval steps](../../skills/workrelay/references/verification.md) instead.
 
-For example, the original request required preserving a document. The user now requires a paragraph citation for each finding too. Read the current plan with `ruby "$SKILL_DIR/scripts/verify.rb" current --intake "$INTAKE"` and prepare a private change file like this:
+For example, the original request required preserving a document. The user now requires a paragraph citation for each finding too. Read the current plan with `node "$SKILL_DIR/runtime/workrelay.cjs" verify current --intake "$INTAKE"` and prepare a private change file like this:
 
 ```json
 {
@@ -117,7 +117,7 @@ A `fail` means an out-of-scope change was **actually found** in the diff. `unver
 Record the result using the plan hash in `results.json`:
 
 ```sh
-ruby "$SKILL_DIR/scripts/verify.rb" record --intake "$RECORDS_DIR/$TASK.intake.json" --run 'review-1' --results "$PRIVATE_DIR/results.json"
+node "$SKILL_DIR/runtime/workrelay.cjs" verify record --intake "$RECORDS_DIR/$TASK.intake.json" --run 'review-1' --results "$PRIVATE_DIR/results.json"
 ```
 
 The command creates `$TASK.review-1.verification.json`; it does not overwrite it. Stdout reports state and behavior/scope pass, fail, and unverified counts without the sensitive evidence. Keep detailed evidence in private local records. If that run ID already exists, choose a new run ID for the same task; do not overwrite the prior attempt.
@@ -127,7 +127,7 @@ The command creates `$TASK.review-1.verification.json`; it does not overwrite it
 **Source skill 0.8.0 or later; not in npm 1.1.0.** For the example above, check the submission checkout and the authority to fix the extra file. Set `REVISION` to the actual commit or artifact digest. Use `ACCESS=allowed` only if the fix is authorized; otherwise use `denied` or `needs_input`.
 
 ```sh
-ruby "$SKILL_DIR/scripts/feedback.rb" --intake "$RECORDS_DIR/$TASK.intake.json" \
+node "$SKILL_DIR/runtime/workrelay.cjs" feedback --intake "$RECORDS_DIR/$TASK.intake.json" \
   --run review-1 --revision "$REVISION" --access "$ACCESS"
 ```
 

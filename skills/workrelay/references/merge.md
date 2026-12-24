@@ -11,7 +11,7 @@
 ### Inspect and resume
 
 ```sh
-ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" merge --intake "$INTAKE" --run "$RUN" \
   --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
 ```
 
@@ -26,7 +26,7 @@ The explicitly supplied `RUN` must still be the unique most recent verification 
 Independently confirm the **full URL of the approved PR and its verified 40-character HEAD** through a trusted channel. Do not automatically populate them from current remote values. If standing delegation applies to development in the repository itself, verify that policy's repository, contributor, target branch, checks, and review conditions, then apply it only to the specific PR.
 
 ```sh
-ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" merge --intake "$INTAKE" --run "$RUN" \
   --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" \
   --approve-pr "$APPROVED_PR_URL" --approve-head "$APPROVED_FULL_SHA"
 ```

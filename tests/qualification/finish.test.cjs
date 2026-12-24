@@ -6,6 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { fixture: supervise } = require('../supervision/integration-fixture.cjs');
+const { pack } = require('../../scripts/pack-candidates.cjs');
+const { assertIsolated, buildPackage, executable, installed, inventory, mkdir, scratch, unpack } =
+  require('./install-support.cjs');
 
 const runtime = process.env.WORKRELAY_QUALIFICATION_RUNTIME ||
   path.resolve(__dirname, '../../.candidate/common/workrelay.cjs');
@@ -17,8 +20,8 @@ const put = `PUT repos/${target}/pulls/42/merge`;
 const task = 'supervisor-integration';
 const quote = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
-function remoteFixture(t) {
-  const f = supervise(t, 'pass', runtime);
+function remoteFixture(t, { active = runtime, verifyFirst = false } = {}) {
+  const f = supervise(t, verifyFirst ? 'verify-first' : 'pass', active);
   const root = path.dirname(f.workspace);
   const records = path.join(root, 'records');
   const bin = path.join(root, 'bin');
@@ -29,6 +32,7 @@ function remoteFixture(t) {
   const script = path.join(bin, 'gh');
   fs.writeFileSync(script, '#!/bin/sh\nexec ' + quote(process.execPath) + ' ' +
     quote(path.join(__dirname, 'finish-gh.cjs')) + ' "$@"\n', { mode: 0o700 });
+  fs.symlinkSync(executable('git'), path.join(bin, 'git'));
   const draft = path.join(root, 'reviewed.md');
   const title = 'Approved qualification report';
   const body = 'Reviewed report for publication.\n';
@@ -50,10 +54,10 @@ function remoteFixture(t) {
   const refs = f.git('for-each-ref');
   const approval = ['--approve-pr', prUrl, '--approve-head', head];
   const publication = ['--publish', '--title', title, '--body-file', draft];
-  const cli = (command, run, extra = []) => {
-    const result = spawnSync(process.execPath, [runtime, command, '--intake', intake, '--run', run,
+  const cli = (command, run, extra = [], install = { cli: active, home: root }) => {
+    const result = spawnSync(process.execPath, [install.cli, command, '--intake', intake, '--run', run,
       '--checkout', f.workspace, '--branch', branch, ...extra], {
-      env: { PATH: bin + path.delimiter + process.env.PATH, HOME: root, LC_ALL: 'C',
+      env: { PATH: bin, HOME: install.home, LC_ALL: 'C', NODE_OPTIONS: '--no-global-search-paths',
         GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_ALLOW_PROTOCOL: '',
         QUALIFICATION_REMOTE: remote, QUALIFICATION_CALLS: callsFile },
       cwd: f.workspace, encoding: 'utf8', timeout: 30000,
@@ -71,10 +75,151 @@ function remoteFixture(t) {
     fs.writeFileSync(file, encode(change(JSON.parse(original))));
     try { fn(); } finally { fs.writeFileSync(file, original); }
   };
-  const run = (provider, access = 'allowed', mode = 'off') => f.cli(...f.argv('run', provider, ['--live-verification=' + mode], 20, access));
+  const run = (provider, access = 'allowed', mode = 'off') => f.cli(...f.argv('run', provider,
+    ['--live-verification=' + mode, ...(verifyFirst ? ['--verify-first'] : [])], 20, access));
   return { ...f, run, record, state, configure, calls, mutations, approval, publication, cli, finish, tamper,
     head, mergeSha, intake };
 }
+
+function installRuntime(root, archive, directory, host, packageName) {
+  const home = mkdir(path.join(root, directory));
+  const packageDirectory = unpack(archive, path.join(home, 'staged'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(packageDirectory, 'package.json'))).name, packageName);
+  assertIsolated(home);
+  const result = spawnSync(process.execPath, [path.join(packageDirectory, 'bin/workrelay.cjs'), 'init', '--agent', host], {
+    cwd: home, encoding: 'utf8', env: { HOME: home, PATH: home, NODE_OPTIONS: '--no-global-search-paths' }, timeout: 10000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  fs.rmSync(path.dirname(packageDirectory), { recursive: true });
+  fs.unlinkSync(archive);
+  const payload = installed(home, host);
+  const cli = path.join(payload, 'runtime/workrelay.cjs');
+  assert.ok(fs.statSync(cli).isFile());
+  return { cli, home, payload };
+}
+
+test('installed runtimes reconcile uncertain publication and merge after restoring a compatible installation', t => {
+  const root = scratch();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const current = installRuntime(root, buildPackage(path.join(root, 'default-artifact')), 'current', 'codex', 'workrelay');
+  const candidate = pack('qualification', mkdir(path.join(root, 'saved-artifact')));
+  const saved = installRuntime(root, candidate, 'saved', 'claude-code', 'workrelay-runtime-probe');
+  assert.notEqual(fs.statSync(current.cli).ino, fs.statSync(saved.cli).ino);
+  const savedCopy = path.join(root, 'saved-skill');
+  const currentCopy = path.join(root, 'current-skill');
+  fs.renameSync(saved.payload, savedCopy);
+  const f = remoteFixture(t, { active: current.cli, verifyFirst: true });
+  const started = f.run('codex');
+  assert.equal(started.status, 0, started.stderr);
+  const finished = JSON.parse(started.stdout);
+  assert.equal(finished.state, 'verified');
+  assert.equal(finished.repairs, 1);
+  const run = finished.run;
+  const records = () => inventory(path.dirname(f.intake), true);
+  const guard = privateReceipt(f, 'intake.json');
+  assert.equal(guard.task, task);
+  assert.match(guard.runId, /^[0-9a-f-]{36}$/);
+  const actions = privateReceipt(f, 'journal.json').actions;
+  assert.deepEqual(actions.map(row => row.kind), ['verify', 'repair', 'verify']);
+  assert.equal(actions.at(-1).id, run);
+  assert.equal(privateReceipt(f, 'repair@1.json').run, actions[0].id);
+  const workerHistory = f.observe();
+  assert.deepEqual(workerHistory.map(row => row.stage), ['verify', 'repair', 'verify']);
+  assert.deepEqual(workerHistory[0].ids, workerHistory.at(-1).ids);
+  const fallback = (command, options) => f.cli(command, run, options, saved);
+
+  function restoreSaved(action) {
+    fs.renameSync(current.payload, currentCopy);
+    fs.renameSync(savedCopy, saved.payload);
+    try {
+      assert.equal(fs.existsSync(current.cli), false);
+      action();
+    } finally {
+      fs.renameSync(saved.payload, savedCopy);
+      fs.renameSync(currentCopy, current.payload);
+    }
+  }
+
+  function unchanged(fn) {
+    const before = records();
+    fn();
+    assert.deepEqual(records(), before, 'An unresolved attempt changed the records.');
+  }
+
+  function addsRecords(names, action) {
+    const before = records();
+    action();
+    const after = records();
+    assert.deepEqual(Object.keys(after).filter(name => !Object.hasOwn(before, name)).sort(), names.sort());
+    assert.deepEqual(Object.fromEntries(Object.keys(before).map(name => [name, after[name]])), before);
+  }
+
+  function incompatible(command, options) {
+    f.tamper('intake.json', intake => ({ ...intake, format: 'unsupported-format' }), () => {
+      const before = f.calls();
+      unchanged(() => rejected(fallback(command, options)));
+      assert.deepEqual(f.calls(), before);
+    });
+  }
+
+  f.configure({ hideCreate: true, lostCreate: true });
+  assert.equal(f.finish(run, 'codex', f.publication).data.status, 'unconfirmed');
+  const publish = privateReceipt(f, 'publish-attempt.json');
+  assert.equal(publish.run, run);
+  assert.equal(publish.target, target);
+  assert.equal(publish.verifiedHead, f.head);
+  assert.match(publish.payloadSha256, /^[a-f0-9]{64}$/);
+  const pin = privateReceipt(f, 'handoff-pin.json');
+  assert.equal(pin.schemaVersion, 2);
+  assert.match(pin.attemptSha256, /^[a-f0-9]{64}$/);
+  const beforeTamper = f.calls();
+  f.tamper('publish-attempt.json', attempt => ({...attempt, payloadSha256: 'a'.repeat(64)}),
+    () => rejected(f.finish(run, 'codex', f.publication)));
+  assert.deepEqual(f.calls(), beforeTamper);
+  restoreSaved(() => {
+    incompatible('handoff', f.publication);
+    unchanged(() => {
+      assert.equal(fallback('handoff', f.publication).data.status, 'unconfirmed');
+      assert.equal(fallback('handoff').data.status, 'unconfirmed');
+    });
+    f.configure({ hideCreate: false, prHead: 'f'.repeat(40) });
+    unchanged(() => rejected(fallback('handoff')));
+    f.configure({ prHead: f.head });
+    addsRecords([task + '.handoff-pr.json', task + '.' + run + '.handoff.json'], () => {
+      const observed = fallback('handoff');
+      assert.equal(observed.status, 0, observed.stderr);
+      assert.deepEqual(observed.data, { status: 'handed_off', target, base: 'main', branch, verifiedHead: f.head, prUrl });
+    });
+  });
+  assert.deepEqual(f.mutations(), [create]);
+
+  f.configure({ hideMerge: true, lostMerge: true });
+  assert.equal(f.cli('merge', run, f.approval).data.status, 'unconfirmed');
+  const attempted = privateReceipt(f, 'merge-attempt.json');
+  assert.equal(attempted.prUrl, prUrl);
+  assert.equal(attempted.run, run);
+  assert.equal(attempted.verifiedHead, f.head);
+  restoreSaved(() => {
+    incompatible('merge', f.approval);
+    unchanged(() => {
+      rejected(fallback('merge', ['--approve-pr', prUrl, '--approve-head', 'f'.repeat(40)]));
+      assert.equal(fallback('merge', f.approval).data.status, 'unconfirmed');
+      assert.equal(fallback('merge').data.status, 'unconfirmed');
+    });
+    f.configure({ hideMerge: false, prHead: 'f'.repeat(40) });
+    unchanged(() => rejected(fallback('merge')));
+    f.configure({ prHead: f.head });
+    addsRecords([task + '.' + run + '.merge.json'], () => {
+      const result = fallback('merge');
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(result.data, { status: 'merged', prUrl, verifiedHead: f.head, mergeSha: f.mergeSha });
+      assert.deepEqual(fallback('merge').data, result.data);
+    });
+  });
+  assert.deepEqual(f.mutations(), [create, put]);
+  assert.deepEqual(f.observe(), workerHistory);
+});
 
 function rejected(result) {
   assert.notEqual(result.status, 0, result.stdout);

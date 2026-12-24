@@ -14,10 +14,10 @@ For a feature rather than a docs change, see the [mobile browser case (in Korean
 
 ## Install
 
-You need Node.js 22 or later (including `npx`) and Ruby. Have Codex or Claude Code installed before selecting it. In a terminal, run:
+The local WorkRelay package requires Node.js 22 or later with npm on the same OS and CPU architecture used to build it. It supports macOS and Linux. Set `WORKRELAY_TARBALL` to the absolute path of the tarball you built. Install the host you plan to use before running the initializer. [Build and package from source](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#build-and-install-from-source)
 
 ```sh
-npx workrelay@1.2.0 init
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
 ```
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). Installation is per user, so you do not need to repeat it for each project. It does not require npm login, GitHub CLI, or GitHub credentials.
@@ -25,12 +25,12 @@ Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in t
 To choose without the interactive menu:
 
 ```sh
-npx workrelay@1.2.0 init --agent codex
-npx workrelay@1.2.0 init --agent claude-code
-npx workrelay@1.2.0 init --agent both
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent codex
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent claude-code
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent both
 ```
 
-The installer leaves an identical existing skill unchanged. If it finds a beta, edited, partial, or otherwise different installation—including a 1.1.0 installation—it stops without overwriting it. Use the [backed-up upgrade and recovery steps](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md) before replacing an existing copy.
+The installer leaves an identical existing skill unchanged. It refuses to overwrite a different or partial installation. Back up the existing skill before an upgrade. The already published npm 1.2.0 package uses Ruby and has its own installation instructions. [Upgrade and rollback](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#upgrade-a-prior-npm-installation) · [WorkRelay 1.2.0](https://github.com/ohamin26/workrelay/tree/v1.2.0)
 
 ## Start a task
 
@@ -52,7 +52,7 @@ The example stops after intake. Before doing the work, agree on the project fold
 
 ## Resume an interrupted task
 
-Try: “Save the decisions, failed approaches, last check and next action in a private checkpoint.” In the next conversation, give the same task ID and records location and ask to [recover the checkpoint](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.md#task-checkpoints).
+Ask WorkRelay to save the decisions, failed approaches, last check and next action in a private checkpoint. In the next conversation, give the same task ID and records location and ask to recover the checkpoint. [Task checkpoints](https://github.com/ohamin26/workrelay/blob/main/skills/workrelay/references/execution.md#task-checkpoints)
 
 Intake stores a fingerprint by default. To recover a non-sensitive request later, explicitly permit retention while the original is available. You can confirm the repository and base branch later without granting permission to publish or merge.
 

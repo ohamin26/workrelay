@@ -7,8 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
-const { pack } = require('../../scripts/pack-candidates.cjs');
-const { assertIsolated, buildPackages, candidates, executable, hosts, installed, inventory, links, mkdir,
+const { assertIsolated, buildPackage, candidates, executable, hosts, installed, inventory, links, mkdir,
   project, scratch, unpack } = require('./install-support.cjs');
 
 const original = 'Check the installed candidate. 원문 보존\r\n';
@@ -44,8 +43,8 @@ function npmInstall(npm, archive, agent, home, bin, cache, expected = 0) {
 function packageFiles(candidate, root) {
   const folder = unpack(candidate, path.join(root, 'unpacked'));
   const manifest = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8'));
-  assert.equal(manifest.name, 'workrelay-runtime-probe');
-  assert.equal(manifest.private, true);
+  assert.equal(manifest.name, 'workrelay');
+  assert.equal(Object.hasOwn(manifest, 'private'), false);
   assert.deepEqual(manifest.os, [process.platform]);
   assert.deepEqual(manifest.cpu, [process.arch]);
   for (const key of ['scripts', 'dependencies', 'optionalDependencies', 'devDependencies', 'peerDependencies']) {
@@ -244,22 +243,22 @@ async function exercise(home, host, provider) {
   }
 }
 
-test('npm installs and qualifies the complete TypeScript runtime outside the development tree', { timeout: 180_000 }, async t => {
+test('npm installs the default TypeScript runtime and recovers work outside the development tree', { timeout: 180_000 }, async t => {
   const root = scratch();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const { R, TS } = buildPackages(root);
-  const repeat = pack('qualification', mkdir(path.join(root, 'repeat')));
-  assert.deepEqual(fs.readFileSync(TS), fs.readFileSync(repeat), 'Qualification package must be reproducible.');
-  const files = packageFiles(TS, root);
+  const archive = buildPackage(path.join(root, 'artifacts'));
+  const repeat = buildPackage(path.join(root, 'repeat'));
+  assert.deepEqual(fs.readFileSync(archive), fs.readFileSync(repeat), 'Default package must be reproducible.');
+  const files = packageFiles(archive, root);
   const npm = executable('npm');
   const bin = links(path.join(root, 'npm-bin'), { node: process.execPath });
-  const legacyBin = links(path.join(root, 'legacy-bin'), { node: process.execPath, ruby: executable('ruby') });
+  assert.deepEqual(fs.readdirSync(bin), ['node']);
   const npmCache = path.join(root, 'offline-cache');
   const homeFor = Object.fromEntries(candidates.map(agent => [agent, mkdir(path.join(root, 'home-' + agent))]));
   for (const [agent, home] of Object.entries(homeFor)) {
     const selected = agent === 'both' ? Object.keys(hosts) : [agent];
     const cache = path.join(npmCache, agent);
-    npmInstall(npm, TS, agent, home, bin, cache);
+    npmInstall(npm, archive, agent, home, bin, cache);
     const before = {};
     for (const candidate of Object.keys(hosts)) {
       const payload = installed(home, candidate);
@@ -274,30 +273,37 @@ test('npm installs and qualifies the complete TypeScript runtime outside the dev
         before[candidate] = inventory(payload, true);
       }
     }
-    assert.match(npmInstall(npm, TS, agent, home, bin, cache).stdout, /이미 같은 스킬이 설치되어 있습니다/);
+    assert.match(npmInstall(npm, archive, agent, home, bin, cache).stdout, /이미 같은 스킬이 설치되어 있습니다/);
     for (const candidate of selected) assert.deepEqual(inventory(installed(home, candidate), true), before[candidate]);
   }
   const edited = path.join(installed(homeFor.both, 'claude-code'), 'SKILL.md');
   fs.appendFileSync(edited, '\nUser-owned edit.\n');
-  const editedState = inventory(installed(homeFor.both, 'claude-code'), true);
-  assert.match(npmInstall(npm, TS, 'both', homeFor.both, bin, path.join(npmCache, 'both'), 'nonzero').stderr,
+  const editedState = Object.keys(hosts).map(host => inventory(installed(homeFor.both, host), true));
+  assert.match(npmInstall(npm, archive, 'both', homeFor.both, bin, path.join(npmCache, 'both'), 'nonzero').stderr,
     /기존 설치를 변경하지 않았습니다/);
-  assert.deepEqual(inventory(installed(homeFor.both, 'claude-code'), true), editedState);
+  assert.deepEqual(Object.keys(hosts).map(host => inventory(installed(homeFor.both, host), true)), editedState);
 
   const upgrade = mkdir(path.join(root, 'home-upgrade'));
-  npmInstall(npm, R, 'both', upgrade, legacyBin, path.join(npmCache, 'upgrade'));
   const oldPaths = Object.keys(hosts).map(host => installed(upgrade, host));
+  // This fixture represents an existing Ruby-era skill with a different file
+  // set. The upgrade test needs its files on disk, not the Ruby interpreter.
+  for (const folder of oldPaths) {
+    const helpers = mkdir(path.join(folder, 'scripts'));
+    write(path.join(folder, 'SKILL.md'), '---\nname: workrelay\n---\n\nLegacy skill installation.\n');
+    write(path.join(folder, 'VERSION'), '0.11.0\n');
+    write(path.join(helpers, 'verify.rb'), "# Retained legacy fixture for the install guard.\n");
+  }
   fs.appendFileSync(path.join(oldPaths[0], 'SKILL.md'), '\nPreserve this legacy user edit.\n');
   const old = oldPaths.map(folder => inventory(folder, true));
   for (const before of old) assert.ok(Object.hasOwn(before, 'scripts/verify.rb'));
-  assert.match(npmInstall(npm, TS, 'both', upgrade, bin, path.join(npmCache, 'upgrade'), 'nonzero').stderr,
+  assert.match(npmInstall(npm, archive, 'both', upgrade, bin, path.join(npmCache, 'upgrade'), 'nonzero').stderr,
     /기존 설치를 변경하지 않았습니다/);
   const backups = mkdir(path.join(root, 'legacy-backups'));
   for (const [index, folder] of oldPaths.entries()) {
     assert.deepEqual(inventory(folder, true), old[index]);
     fs.renameSync(folder, path.join(backups, 'skill-' + index));
   }
-  npmInstall(npm, TS, 'both', upgrade, bin, path.join(npmCache, 'upgrade'));
+  npmInstall(npm, archive, 'both', upgrade, bin, path.join(npmCache, 'upgrade'));
   for (const [index, folder] of oldPaths.entries()) {
     assert.ok(fs.existsSync(path.join(folder, 'runtime/workrelay.cjs')));
     assert.deepEqual(inventory(path.join(backups, 'skill-' + index), true), old[index]);
@@ -317,10 +323,11 @@ test('npm installs and qualifies the complete TypeScript runtime outside the dev
   await exercise(homeFor.both, 'codex', 'codex');
   await exercise(homeFor.both, 'claude-code', 'claude');
   await exercise(upgrade, 'codex', 'codex');
+  await exercise(upgrade, 'claude-code', 'claude');
   t.diagnostic(JSON.stringify({
     node: process.version, os: process.platform, arch: process.arch,
     installers: candidates, idempotentReinstall: true, preservedEdits: true,
-    guardedRubyUpgrade: true, installedDirectFlows: 5, supervisorCrashesRecovered: 5,
-    providerStarts: 5, independentVerifications: 5, duplicateDispatches: 0, providers: Object.keys(hosts),
+    guardedRubyUpgrade: true, installedDirectFlows: 6, supervisorCrashesRecovered: 6,
+    providerStarts: 6, independentVerifications: 6, duplicateDispatches: 0, providers: Object.keys(hosts),
   }));
 });

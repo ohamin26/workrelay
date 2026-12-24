@@ -13,6 +13,7 @@
   },
   "private": true,
   "engines": { "node": ">=22" },
+  "os": ["darwin", "linux"],
   "bin": { "workrelay": "bin/workrelay.cjs" },
   "files": ["README.md", "bin/workrelay.cjs", "docs/README.ko.md", "skills/workrelay"]
 }

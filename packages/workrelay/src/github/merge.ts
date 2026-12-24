@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { type Intake } from '../core/intake.js';
 import { InvalidInput, RecordError, json, line, object, present, pretty, readPrivate, savePrivate } from '../storage/files.js';
-import { ensureRecord, loadIntake, localRequirements, withRemoteLock } from './handoff.js';
+import { checkHandoffPin, ensureRecord, loadIntake, localRequirements, withRemoteLock } from './handoff.js';
 import { mergeSha, MergeRemote, pullNumber, type MergeObservation } from './merge-remote.js';
 import { HeadChanged, verifyCheckout } from './pull-request.js';
 import { Blocked } from './transport.js';
@@ -50,7 +50,7 @@ function binding(options: Record<string, string>, intake: Intake) {
     ['schemaVersion', 'task', 'intakeSha256', 'target', 'base', 'branch', 'prUrl'], 'PR identity');
   const prUrl = identity.prUrl;
   if (typeof prUrl !== 'string' || !pullNumber(prUrl, target) || !isDeepStrictEqual(identity, { ...pin, prUrl }) ||
-      !isDeepStrictEqual(stored(intake, intake.task + '.handoff-pin.json', 'Handoff pin'), pin)) {
+      !checkHandoffPin(intake, pin)) {
     throw new RecordError('The handed-off repository, branches or PR identity do not match.');
   }
   const result = { ...pin, prUrl, run: completed.run, planSha256: completed.planSha256, verifiedHead };

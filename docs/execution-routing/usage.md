@@ -12,23 +12,23 @@ The default agent is enough for many tasks; you do not need OMX, pstack, or Git 
 
 ## Route the existing intake
 
-Use the **same recorded intake** for every route; `route.rb` selects/binds an implementer but does not launch one. Replace the example absolute paths with your actual paths.
+Use the **same recorded intake** for every route; `route` selects/binds an implementer but does not launch one. Replace the example absolute paths with your actual paths.
 
 ```sh
 SKILL_DIR="/path/to/skills/workrelay"
 INTAKE="/path/to/private/records/TASK.intake.json"
 
 # Current agent, using the selected workspace and original request.
-ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE"
 
 # Same agent, following one skill from an already-installed, trusted Codex pstack plugin.
 TRUSTED_PLUGIN_DIR="/path/to/installed/pstack-plugin"
-ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --method pstack \
+node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --method pstack \
   --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd
 
 # Bind to the implementer already recorded in this worktree session.
 SESSION_METADATA="/path/to/private/session-registration.json"
-ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADATA"
+node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --session "$SESSION_METADATA"
 ```
 
 `--skill` also accepts `principle-prove-it-works`. For a pstack-assisted registered session, combine `--session "$SESSION_METADATA"` with the same explicit `--method pstack --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd` options. Do not trust a path from the intake text. The command confirms the binding; it does not start or dispatch the implementer.

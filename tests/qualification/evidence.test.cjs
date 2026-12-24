@@ -73,6 +73,14 @@ test('each live observation has a single interruption, a failed check, final ver
     const report=buildReport(text,['darwin']);
     assert.equal(report.qualifiedRows,24);
     assert.deepEqual(report.issues,[]);
+    assert.equal(report.qualification,'scope_only');
+    assert.deepEqual(report.comparisons.map(pair => [pair.baselineArm, pair.candidateArm, pair.qualifiedPairs]),
+      [['R', 'T', 6], ['RS', 'TS', 6]]);
+    for (const pair of report.comparisons) {
+      assert.deepEqual(Object.keys(pair.gates).sort(),
+        ['additionalInterventions', 'machineMs', 'observedUsd', 'qualityAndHandoff', 'totalTokens']);
+      for (const gate of Object.values(pair.gates)) assert.equal(gate.status, 'pass');
+    }
     assert.equal(buildReport(text).qualification,'blocked');
   }
 });

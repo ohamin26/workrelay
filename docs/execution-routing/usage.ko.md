@@ -12,23 +12,23 @@
 
 ## 기존 접수에 실행 방식 연결
 
-모든 방식에서 **같은 접수 기록**을 사용합니다. `route.rb`는 구현 담당자를 연결할 뿐 에이전트를 실행하지 않습니다. 예시 절대 경로를 실제 경로로 바꾸세요.
+모든 방식에서 **같은 접수 기록**을 사용합니다. `route`는 구현 담당자를 연결할 뿐 에이전트를 실행하지 않습니다. 예시 절대 경로를 실제 경로로 바꾸세요.
 
 ```sh
 SKILL_DIR="/path/to/skills/workrelay"
 INTAKE="/path/to/private/records/TASK.intake.json"
 
 # 현재 에이전트가 선택된 작업 공간에서 원래 요청으로 작업
-ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE"
 
 # 이미 설치되어 신뢰하는 Codex pstack 플러그인에서 방법 하나 선택
 TRUSTED_PLUGIN_DIR="/path/to/installed/pstack-plugin"
-ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --method pstack \
+node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --method pstack \
   --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd
 
 # 기존 worktree 세션에 등록된 구현 담당자 연결
 SESSION_METADATA="/path/to/private/session-registration.json"
-ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADATA"
+node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --session "$SESSION_METADATA"
 ```
 
 `--skill`은 `principle-prove-it-works`도 허용합니다. pstack을 기존 세션에서 쓰려면 `--session "$SESSION_METADATA"`와 같은 `--method pstack --pstack-root "$TRUSTED_PLUGIN_DIR" --skill tdd` 옵션을 함께 전달합니다. 접수 본문에 적힌 경로를 신뢰하지 마세요. 연결만 확인하며 담당자를 시작하거나 지휘하지 않습니다.

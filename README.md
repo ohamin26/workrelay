@@ -16,15 +16,17 @@ For a feature rather than a docs change, see the [mobile browser case (in Korean
 
 ## 1. Install
 
-Install Node.js 22 or later (including `npx`) and Ruby. In a terminal, run:
+The published WorkRelay 1.2.0 package uses Ruby and requires Node.js 22 or later with npm. Run the versioned command in a terminal.
 
 ```sh
-npx workrelay@latest init
+npx workrelay@1.2.0 init
 ```
 
 Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). The installer adds the skill to your user environment, so you do not repeat this for each project. You do not need to log in to npm or install GitHub CLI just to install WorkRelay.
 
-For unattended installation, use `npx workrelay@latest init --agent codex`, `--agent claude-code`, or `--agent both`. For a reproducible version pin after release, use `npx workrelay@1.2.0 init`.
+For unattended installation, add `--agent codex`, `--agent claude-code`, or `--agent both`.
+
+The current source builds a Node-only WorkRelay runtime for macOS and Linux. Build and install the local package for your OS and CPU architecture to use the Node commands in this repository. Existing registry installs can use the matching release documentation. [Build and install from source](docs/installation/npm.md#build-and-install-from-source) · [WorkRelay 1.2.0](https://github.com/ohamin26/workrelay/tree/v1.2.0)
 
 [Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay) · [Latest GitHub release](https://github.com/ohamin26/workrelay/releases/latest)
 
