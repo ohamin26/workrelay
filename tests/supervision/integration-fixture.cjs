@@ -139,7 +139,7 @@ function fixture(t, scenario, candidate = builtCandidate) {
     return fs.readdirSync(records).filter(name => name.endsWith('.verification.json')).map(name =>
       JSON.parse(fs.readFileSync(path.join(records, name), 'utf8')));
   }
-  return { argv, cli, fork, status, observe, launched, verifications, record, git, head, workspace };
+  return { argv, cli, fork, status, observe, launched, verifications, record, git, head, workspace, intake, candidate };
 }
 
 module.exports = { fixture, goodReport, ids, evidence, diagnostic };

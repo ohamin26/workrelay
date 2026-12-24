@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
@@ -106,6 +107,26 @@ test('timeout and cancellation leave no provider process or verification record'
     assert.throws(() => process.kill(worker.pid, 0), { code: 'ESRCH' });
     assert.deepEqual(f.verifications(), []);
   });
+});
+
+test('status revalidates concurrent publication without accepting unstable or invalid records', async t => {
+  const f = fixture(t, 'normal');
+  state(f.cli(...f.argv('run', 'codex')), 0, 'verified');
+  const expected = f.status();
+  const transient = ['rename', 'after-open', 'during-read', 'link'];
+  for (const mode of [...transient, 'continuous', 'invalid']) await t.test(mode, () => {
+    const result = spawnSync(process.execPath, [
+      '--require', path.join(__dirname, 'status-publication.cjs'), f.candidate,
+      'supervise', 'status', '--intake', f.intake,
+    ], { encoding: 'utf8', timeout: 5000, env: { PUBLICATION: mode } });
+    assert.ifError(result.error);
+    const valid = transient.includes(mode);
+    assert.equal(result.status, valid ? 0 : 64, mode + ': ' + result.stderr);
+    assert.equal(result.stderr, valid ? '' : diagnostic);
+    if (valid) assert.deepEqual(JSON.parse(result.stdout), expected);
+    else assert.equal(result.stdout, '');
+  });
+  assert.deepEqual(f.observe().map(row => row.stage), ['work', 'verify']);
 });
 
 test('background Claude launch returns while its private state is still queryable', async t => {

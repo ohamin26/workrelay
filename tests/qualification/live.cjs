@@ -200,22 +200,24 @@ async function trial(root, spec, question) {
 }
 
 async function main() {
-  const [flag,output]=process.argv.slice(2);
+  const [flag,output,mode,...other]=process.argv.slice(2);
+  assert.ok(!other.length && (mode===undefined || mode==='--repeat-sleep-pair'));
+  const trials = mode ? schedule.filter(x=>x.wave===3 && !x.arm.endsWith('S')) : schedule;
   assert.ok(flag==='--live' && output && process.stdin.isTTY && process.platform==='darwin');
   assert.match(execFileSync('codex',['--version'],{encoding:'utf8'}).trim(), /\b0\.179\.0$/);
   process.env.WORKRELAY_BENCHMARK_SEGMENTS='1';
   const root=fs.realpathSync(output);
   const stat=fs.statSync(root);
   assert.ok(stat.isDirectory() && stat.uid===process.geteuid() && (stat.mode&0o077)===0);
-  const results=path.join(root,'trials.jsonl');
+  const results=path.join(root,mode ? 'repeat.jsonl' : 'trials.jsonl');
   const prior=fs.existsSync(results)?fs.readFileSync(results,'utf8').trim().split('\n').map(s=>JSON.parse(s)):[];
   for (const [i,r] of prior.entries()) {
-    assert.deepEqual({wave:r.wave,order:r.order,arm:r.arm},schedule[i]);
+    assert.deepEqual({wave:r.wave,order:r.order,arm:r.arm},trials[i]);
     assert.equal(r.status,'complete');
   }
   const tty=readline.createInterface({input:process.stdin,output:process.stdout});
   try {
-    for (const spec of schedule.slice(prior.length)) {
+    for (const spec of trials.slice(prior.length)) {
       const row=await trial(root,spec,q=>tty.question(q));
       fs.appendFileSync(results,JSON.stringify(row)+'\n',{mode:0o600});
       assert.equal(row.status,'complete');

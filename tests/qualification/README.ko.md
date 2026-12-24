@@ -2,6 +2,8 @@
 
 [계획 #116](https://github.com/ohamin26/workrelay/issues/116)과 [측정 사전 등록](https://github.com/ohamin26/workrelay/issues/124#issuecomment-8017729080)에 따라 [1단계 판정표](../migration/README.ko.md)를 적용한다. 공개 설치본은 Ruby를 사용한다. Node 후보는 개발용이며 운영 홈과 기록을 공유하지 않는다.
 
+[측정 결과와 전환 판정](results.ko.md)에서 최초 표본과 절전 영향 재측정을 구분한다.
+
 ## 후보와 기존 계약
 
 Node 22, [네이티브 잠금 빌드 환경](../feasibility/README.ko.md)과 기준 구현을 실행할 Ruby가 필요하다. 다음 명령은 저장소 루트에서 실행한다.
@@ -39,3 +41,9 @@ node tests/qualification/report.cjs "$OUT/trials.jsonl" --platform darwin
 직접 실행 R·T는 같은 입력과 프롬프트를 받고 각각 Ruby·Node 명령을 호출한다. 감독 실행 RS·TS는 호스트가 실제 중단을 확인한 뒤 각각 기존 Ruby 감독기와 자체 TypeScript 감독기가 재개를 맡는다. [시험 브리지](bridge.cjs)는 TS의 모델 통신과 검증기 접점만 #114의 공통 호스트에 연결한다. 제품 감독기의 기록과 수정 한도, 독립 검증과 최종 인계 조건은 그대로 적용한다. 운영 CLI의 제공자 연결과 메모리 내 비교용 어댑터의 차이는 별도 통합 검사로 확인한다. 첫 검증에는 이전 정책을 주입한다. 작업 중 검증은 읽기 전용 복사본을 사용하며 종료 후 다시 모든 기준을 검사한다. 모의 원격은 첫 PR 생성 응답을 유실한다.
 
 홀수 회차는 R → T → TS → RS, 짝수 회차는 RS → TS → T → R 순서다. 각 조건은 같은 기준 커밋에서 시작한다. [보고서](report.cjs)는 OS별로 24건을 요구하며 누락과 실패를 따로 표시한다. 단일 OS의 결과만으로 전환할 수 없도록 부분 보고와 기준 미달은 종료 코드 1을 반환한다. 비용은 [#114의 단가](../../docs/benchmark/balanced.ko.md)로 계산한 추정치다. 입력 합계에는 캐시 읽기가 포함되므로 일반 입력은 차감해서 계산한다. 캐시 보정은 비교 쌍의 전체 입력 중 캐시 읽기 비율을 양쪽에 똑같이 적용한다.
+
+## 기록 재검산
+
+`node --test tests/qualification/evidence.test.cjs`는 명령 중단, 턴별 토큰과 관측 합계, 최초 검증 실패, 최종 통과, 모의 PR 수와 실행 순서를 검사한다. 두 운영체제의 고정 입력 비교는 회차별 실행 시간을 다시 집계한다.
+
+`node tests/qualification/report.cjs tests/qualification/codex-darwin.jsonl --platform darwin`으로 최초 표본의 평균·중앙값·표본 표준편차와 비교 기준을 출력한다. 보충 실측이 필요한 경우 빈 전용 디렉터리에서 `node tests/qualification/live.cjs --live "$REPEAT" --repeat-sleep-pair`를 실행한다. 이 명령은 3회차 직접 실행 두 건만 원래 순서로 다시 실행해 `repeat.jsonl`에 쓴다. 별도 파일이므로 최초 24건에 합산하지 않는다.
