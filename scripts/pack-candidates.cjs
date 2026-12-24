@@ -8,11 +8,21 @@ const root = path.resolve(__dirname, '..');
 const skill = 'skills/workrelay/';
 const runtime = skill + 'runtime/';
 
+const comparisonDocs = [
+  'VERSION',
+  'assets/development.example.json', 'assets/document-review.example.json', 'assets/verification-criteria.example.json',
+  'references/execution.md', 'references/execution.ko.md', 'references/merge.md', 'references/merge.ko.md',
+  'references/supervision.md', 'references/supervision.ko.md',
+  'references/verification.md', 'references/verification.ko.md',
+];
+
 function pack(engine, output, buildDir = path.join(root, '.candidate')) {
-  if (!['direct', 'graph'].includes(engine)) throw new Error('Unknown candidate');
+  const comparison = ['ts', 'tg'].includes(engine);
+  if (!comparison && !['direct', 'graph'].includes(engine)) throw new Error('Unknown candidate');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-stage-'));
   const stage = path.join(tmp, 'package');
   const src = path.join(root, 'packages/workrelay');
+  const engineDir = comparison ? path.join(buildDir, 'comparison', engine) : path.join(buildDir, engine);
   const manifest = {
     name: 'workrelay-runtime-probe', private: true, version: '0.0.0-' + engine,
     engines: { node: '>=22' }, os: [process.platform], cpu: [process.arch],
@@ -24,11 +34,19 @@ function pack(engine, output, buildDir = path.join(root, '.candidate')) {
     [skill + 'LICENSE']: path.join(root, 'LICENSE'),
     [skill + 'SKILL.md']: path.join(src, 'probe/SKILL.md'),
     [skill + 'SKILL.ko.md']: path.join(src, 'probe/SKILL.ko.md'),
-    [runtime + 'lock.cjs']: path.join(buildDir, 'common/lock.cjs'),
-    [runtime + 'flock.node']: path.join(buildDir, 'common/flock.node'),
-    [runtime + 'workrelay.cjs']: path.join(buildDir, engine, 'workrelay.cjs'),
-    [runtime + 'NOTICE.txt']: path.join(buildDir, engine, 'NOTICE.txt')
+    [runtime + 'flock.node']: path.join(comparison ? engineDir : path.join(buildDir, 'common'), 'flock.node'),
+    [runtime + 'workrelay.cjs']: path.join(engineDir, 'workrelay.cjs'),
+    [runtime + 'NOTICE.txt']: path.join(engineDir, 'NOTICE.txt')
   };
+  if (comparison) {
+    // Include the same auxiliary documents and assets as R for installation
+    // accounting. Keep the bilingual probe entry points for both candidates.
+    for (const name of comparisonDocs) allowed[skill + name] = path.join(root, skill, name);
+    allowed['README.md'] = path.join(src, 'README.md');
+    allowed['docs/README.ko.md'] = path.join(src, 'README.ko.md');
+  } else {
+    allowed[runtime + 'lock.cjs'] = path.join(buildDir, 'common/lock.cjs');
+  }
   try {
     for (const [name, source] of Object.entries(allowed)) {
       const info = fs.lstatSync(source);

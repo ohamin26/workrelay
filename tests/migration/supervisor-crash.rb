@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../workrelay/test-pr-handoff'
+require_relative '../../skills/workrelay/scripts/handoff'
 require_relative '../../skills/workrelay/scripts/lib/supervisor'
 
 class SupervisorCrashFixture < PullRequestHandoffTest
@@ -21,7 +22,7 @@ class SupervisorCrashFixture < PullRequestHandoffTest
     prepare('checkpoint.rb', 'save', '--intake', @intake, '--notes', notes)
   end
 
-  def observe(boundary, provider)
+  def observe(boundary, provider, proxy_resume: false)
     actions = File.join(@root, 'actions.log')
     pid = fork do
       interrupt_after(boundary)
@@ -49,7 +50,7 @@ class SupervisorCrashFixture < PullRequestHandoffTest
     feedback = resumes.all? { |result| result['exit'] == 0 } ? Array.new(2) { replay_feedback(run) } : []
     assert(before == records, 'Replaying the legacy recovery changed private records.')
 
-    {
+    result = {
       'termination' => 'SIGKILL',
       'actions' => File.readlines(actions, chomp: true),
       'verificationCount' => WorkRelayVerify.task_run_ids(intake).size,
@@ -63,6 +64,32 @@ class SupervisorCrashFixture < PullRequestHandoffTest
       'feedbackReplay' => feedback,
       'githubCalls' => requests.size
     }
+    return result unless proxy_resume
+
+    # An explicit proxy gets one more resume request only if the automatic
+    # probe window ended without verified evidence. Keep both command traces.
+    verified_after_automation = completed_evidence?(intake)
+    proxy = nil
+    unless verified_after_automation
+      resumed = resume_checkpoint
+      proxy = { 'checkpoint' => resumed, 'feedback' => resumed.fetch('exit').zero? ? replay_feedback(run) : nil }
+    end
+    result.merge('verifiedAfterAutomation' => verified_after_automation,
+                 'proxyResume' => proxy, 'verifiedAfterProxy' => completed_evidence?(intake),
+                 'githubCalls' => requests.size)
+  end
+
+  def completed_evidence?(intake)
+    WorkRelayVerify.task_run_ids(intake).any? do |run|
+      next false unless WorkRelayVerify.read_run(intake, run).fetch('state') == 'completed'
+
+      selection = nil
+      evidence = WorkRelayVerify.completed_run(intake, run) { |execution| selection = execution }
+      WorkRelayHandoff.local_prerequisites!(intake, evidence, selection)
+      true
+    rescue WorkRelayVerify::InvalidInput
+      false
+    end
   end
 
   def interrupt_after(boundary)
@@ -116,7 +143,8 @@ class SupervisorCrashFixture < PullRequestHandoffTest
   end
 end
 
-boundary, provider = ARGV
+boundary, provider, proxy = ARGV
 Dir.mktmpdir('workrelay-migration-crash-') do |directory|
-  puts JSON.generate(SupervisorCrashFixture.new(File.realpath(directory)).observe(boundary, provider))
+  fixture = SupervisorCrashFixture.new(File.realpath(directory))
+  puts JSON.generate(fixture.observe(boundary, provider, proxy_resume: proxy == '--proxy-resume'))
 end
