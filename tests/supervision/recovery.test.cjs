@@ -42,6 +42,15 @@ before(async () => {
           resolveDir: supervisor,
           contents: `
             import { run as productionRun, loadIntake } from './run.ts';
+            // Crash between the two immutable publications without modifying the runtime.
+            if (process.env.WORKRELAY_RECOVERY_FAULT === 'observation') {
+              const fs = require('node:fs');
+              const publish = fs.linkSync;
+              fs.linkSync = (from, to) => {
+                if (to.endsWith('.verification.json')) process.kill(process.pid, 'SIGKILL');
+                return publish(from, to);
+              };
+            }
             export { loadIntake };
             export const run = (options, signal, onStart) => productionRun(options, signal, onStart, name => {
               if (name === process.env.WORKRELAY_RECOVERY_FAULT) process.kill(process.pid, 'SIGKILL');
@@ -275,13 +284,30 @@ async function exercise(t, provider, boundary, real = false) {
     const pattern = /\.worker-[a-f\d-]+\.started\.json$/;
     const observed = await until(() => {
       const files = fs.readdirSync(f.records);
-      return files.some(filename => pattern.test(filename)) && f.workers().length > 0 &&
-        (!real || files.some(filename => filename.endsWith('.session.json')));
+      const published = filename => fs.statSync(path.join(f.records, filename)).nlink === 1;
+      return files.some(filename => pattern.test(filename) && published(filename)) && f.workers().length > 0 &&
+        // The detached Codex witness can still publish a session while the worker is gated.
+        (provider !== 'codex' || files.some(filename => filename.endsWith('.session.json') && published(filename)));
     }, real ? 12_000 : 5000, 'Provider start evidence was not written.');
     assert.ok(observed);
     assert.equal(state(f.records).acknowledgements.length, 0, 'Worker already acknowledged before the fault');
     running.child.kill('SIGKILL');
     killed(await running.result, boundary);
+    if (!real) {
+      const snapshot = () => fs.readdirSync(f.records).sort().map(name => {
+        const file = path.join(f.records, name);
+        const { ino, mtimeNs } = fs.statSync(file, { bigint: true });
+        return { name, ino, mtimeNs, bytes: fs.readFileSync(file) };
+      });
+      const before = snapshot();
+      const last = f.status();
+      assert.equal(last.state, 'running');
+      await delay(80);
+      assert.deepEqual(f.status(), last);
+      assert.deepEqual(snapshot(), before);
+      assert.equal(f.workers().length, 1);
+      assert.equal(f.checks().length, 0);
+    }
   } else {
     killed(await f.launch('run', { fault: boundary }).result, boundary);
   }
@@ -362,6 +388,33 @@ async function exercise(t, provider, boundary, real = false) {
 }
 
 for (const provider of ['codex', 'claude']) {
+  test(provider + ' an observation alone never completes, dispatches repair or repeats verification', async t => {
+    const f = fixture(t, provider, 'observation', false);
+    killed(await f.launch('run', { fault: 'observation' }).result, 'observation');
+    const prior = state(f.records);
+    assert.equal(prior.seals.length, 1);
+    assert.equal(prior.verifications.length, 0);
+    assert.equal(f.checks().length, 1);
+    assert.equal(prior.seals[0].data.attempt, prior.actions[0].attempt.id);
+    assert.equal(prior.seals[0].data.head, f.head);
+    assert.equal(f.checks()[0].run, prior.actions[0].id);
+    for (let i = 0; i < 2; i++) {
+      const result = await f.launch('resume').result;
+      assert.equal(result.code, 1, result.stderr);
+      const status = JSON.parse(result.stdout);
+      assert.equal(status.state, 'needs_input');
+      assert.equal(status.reason, 'validation_failed');
+    }
+    const final = state(f.records);
+    assert.deepEqual(final.actions, prior.actions);
+    same(prior.summary, final.summary);
+    assert.deepEqual(final.seals, prior.seals);
+    assert.deepEqual(final.verifications, []);
+    assert.deepEqual(final.repairs, []);
+    assert.equal(f.workers().length, 0);
+    assert.equal(f.checks().length, 1);
+  });
+
   for (const boundary of scenarios) {
     test(provider + ' double recovers once at ' + boundary, t => exercise(t, provider, boundary));
   }
@@ -394,7 +447,7 @@ function fixture(t, provider, boundary, real) {
   const valid = path.join(directory, 'validator');
   const children = [];
   const timeout = real ? 90 : 12;
-  const repair = ['verification', 'assignment'].includes(boundary);
+  const repair = ['observation', 'verification', 'assignment'].includes(boundary);
   const stage = repair ? 'repair' : 'work';
   const env = {
     PATH: [bin, process.env.PATH].filter(Boolean).join(path.delimiter),
@@ -506,6 +559,7 @@ function fixture(t, provider, boundary, real) {
     return { child, result };
   }
   return {
+    status: () => JSON.parse(sync(process.execPath, [bundle, 'supervise', 'status', '--intake', issue])),
     git, head, repair, records, launch, release: () => fs.writeFileSync(gate, ''),
     workers: () => entries(workerLog), checks: () => entries(validatorLog),
   };

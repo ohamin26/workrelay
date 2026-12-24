@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixture } = require('./integration-fixture.cjs');
+const { fixture, ids } = require('./integration-fixture.cjs');
 
 function invoke(f, mode, options = [], access = 'allowed') {
   return f.cli(...f.argv(mode, 'codex', options, 10, access));
@@ -27,17 +27,25 @@ for (const fault of ['revoked','changed']) {
   });
 }
 
-test('verify-first approval resumes the reserved verification once', t => {
-  const f = fixture(t, 'normal');
-  const initial = JSON.parse(invoke(f, 'run', ['--verify-first'], 'needs_input').stdout);
-  const args = ['--verify-first','--wait',initial.waitId,'--decision','reviewed'];
-  for (let i = 0; i < 2; i++) {
-    const approved = invoke(f, 'resume', args);
-    assert.equal(approved.status, 0, approved.stderr);
-    assert.equal(JSON.parse(approved.stdout).state, 'verified');
-  }
-  assert.deepEqual(f.observe().map(o=>o.stage), ['verify']);
-});
+for (const provider of ['codex', 'claude']) {
+  test(provider + ' verify-first approval resumes one full check without dispatch', t => {
+    const f = fixture(t, 'normal');
+    const pending = f.cli(...f.argv('run', provider, ['--verify-first'], 10, 'needs_input'));
+    assert.equal(pending.status, 1);
+    const initial = JSON.parse(pending.stdout);
+    assert.equal(initial.reason, 'approval_required');
+    assert.deepEqual(f.observe(), []);
+    const args = ['--verify-first','--wait',initial.waitId,'--decision','reviewed'];
+    for (let i = 0; i < 2; i++) {
+      const approved = f.cli(...f.argv('resume', provider, args));
+      assert.equal(approved.status, 0, approved.stderr);
+      assert.equal(approved.stderr, '');
+      assert.equal(JSON.parse(approved.stdout).state, 'verified');
+    }
+    assert.deepEqual(f.observe().map(({ stage, ids }) => [stage, ids]), [['verify', ids]]);
+    assert.equal(f.verifications().length, 1);
+  });
+}
 test('a request for help persists without replaying or sending a second notice', t => {
   const f = fixture(t, 'ask');
   const result = invoke(f, 'run');
