@@ -264,57 +264,61 @@ export function intakeSnapshot(input: string): Intake {
     const records = realpathSync(dirname(path));
     ownedDirectory(records);
     const raw = readPrivate(join(records, basename(path)), 'Intake receipt');
-    const snap = object(json(raw, 'Intake receipt'), ['skillVersion', 'profile', 'task', 'source', 'workspace',
-      'recordsDir', 'roles', 'verification', 'destination', 'suggestedDestination', 'publicationAuthority'],
-    'Intake receipt', ['receiptSchemaVersion', 'implementationMethod']);
-    const skillVersion = version(snap.skillVersion, 'Intake skill version');
-    if (Object.hasOwn(snap, 'receiptSchemaVersion')) {
-      if (snap.receiptSchemaVersion !== 1) throw new InvalidInput('Unsupported intake receipt schema.');
-    } else if (skillVersion !== '0.1.0') {
-      throw new InvalidInput('Intake receipt is missing its schema version.');
-    }
-    const task = slug(snap.task, 'Intake task');
-    if (snap.recordsDir !== records || basename(path) !== task + '.intake.json' ||
-        snap.publicationAuthority !== 'not_granted') {
-      throw new InvalidInput('Intake receipt does not match this task or records directory.');
-    }
-
-    const profile = object(snap.profile, ['id', 'version'], 'Intake profile');
-    slug(profile.id, 'Intake profile id');
-    version(profile.version, 'Intake profile version');
-    const source = object(snap.source, ['type', 'sha256'], 'Intake source');
-    if ((source.type !== 'chat' && source.type !== 'file') || typeof source.sha256 !== 'string' ||
-        !/^[0-9a-f]{64}$/.test(source.sha256)) {
-      throw new InvalidInput('Intake source is invalid.');
-    }
-    const workspace = object(snap.workspace, ['mode', 'path'], 'Intake workspace');
-    if (!workspaceMode(workspace.mode) || !descriptiveText(workspace.path, 'Intake workspace path').startsWith('/')) {
-      throw new InvalidInput('Intake workspace is invalid.');
-    }
-    const roles = object(snap.roles, ['implementer', 'verifier'], 'Intake roles');
-    for (const value of Object.values(roles)) descriptiveText(value, 'Intake role');
-    for (const value of [snap.destination, snap.suggestedDestination]) {
-      if (value === null) continue;
-      const choice = object(value, ['target', 'base'], 'Intake destination');
-      validateDestination(choice.target, choice.base, 'Intake destination');
-    }
-    const method = implementationMethod(
-      Object.hasOwn(snap, 'implementationMethod') ? snap.implementationMethod : 'native',
-      'Intake implementation method',
-    );
-    return {
-      task,
-      records,
-      sha256: sha256(raw),
-      profileCriteria: profileCriteria(snap.verification),
-      skillVersion,
-      destination: snap.destination as Destination | null,
-      workspace: workspace as Workspace,
-      source: source as Intake['source'],
-      implementationMethod: method,
-    };
+    return parseReceipt(raw, records, basename(path));
   } catch (error) {
     if (error instanceof InvalidInput) throw error;
     throw new InvalidInput('Cannot locate a private intake receipt.');
   }
+}
+
+export function parseReceipt(raw: string, records: string, filename: string): Intake {
+  const snap = object(json(raw, 'Intake receipt'), ['skillVersion', 'profile', 'task', 'source', 'workspace',
+    'recordsDir', 'roles', 'verification', 'destination', 'suggestedDestination', 'publicationAuthority'],
+  'Intake receipt', ['receiptSchemaVersion', 'implementationMethod']);
+  const skillVersion = version(snap.skillVersion, 'Intake skill version');
+  if (Object.hasOwn(snap, 'receiptSchemaVersion')) {
+    if (snap.receiptSchemaVersion !== 1) throw new InvalidInput('Unsupported intake receipt schema.');
+  } else if (skillVersion !== '0.1.0') {
+    throw new InvalidInput('Intake receipt is missing its schema version.');
+  }
+  const task = slug(snap.task, 'Intake task');
+  if (snap.recordsDir !== records || filename !== task + '.intake.json' ||
+      snap.publicationAuthority !== 'not_granted') {
+    throw new InvalidInput('Intake receipt does not match this task or records directory.');
+  }
+
+  const profile = object(snap.profile, ['id', 'version'], 'Intake profile');
+  slug(profile.id, 'Intake profile id');
+  version(profile.version, 'Intake profile version');
+  const source = object(snap.source, ['type', 'sha256'], 'Intake source');
+  if ((source.type !== 'chat' && source.type !== 'file') || typeof source.sha256 !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(source.sha256)) {
+    throw new InvalidInput('Intake source is invalid.');
+  }
+  const workspace = object(snap.workspace, ['mode', 'path'], 'Intake workspace');
+  if (!workspaceMode(workspace.mode) || !descriptiveText(workspace.path, 'Intake workspace path').startsWith('/')) {
+    throw new InvalidInput('Intake workspace is invalid.');
+  }
+  const roles = object(snap.roles, ['implementer', 'verifier'], 'Intake roles');
+  for (const value of Object.values(roles)) descriptiveText(value, 'Intake role');
+  for (const value of [snap.destination, snap.suggestedDestination]) {
+    if (value === null) continue;
+    const choice = object(value, ['target', 'base'], 'Intake destination');
+    validateDestination(choice.target, choice.base, 'Intake destination');
+  }
+  const method = implementationMethod(
+    Object.hasOwn(snap, 'implementationMethod') ? snap.implementationMethod : 'native',
+    'Intake implementation method',
+  );
+  return {
+    task,
+    records,
+    sha256: sha256(raw),
+    profileCriteria: profileCriteria(snap.verification),
+    skillVersion,
+    destination: snap.destination as Destination | null,
+    workspace: workspace as Workspace,
+    source: source as Intake['source'],
+    implementationMethod: method,
+  };
 }
