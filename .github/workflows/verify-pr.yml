@@ -35,6 +35,9 @@ jobs:
       - run: npm run test:verification
       - run: npm run build:comparison
       - run: npm run test:comparison
+      - run: npm run test:supervision
+        env:
+          WORKRELAY_REQUIRE_ISOLATION: "1"
       - name: Measure supervisor candidates with balanced execution order
         if: github.head_ref == 'test/supervisor-comparison'
         shell: bash

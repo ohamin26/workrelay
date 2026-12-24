@@ -10,6 +10,7 @@
     "test:verification": "node --test tests/verification/*.test.cjs && node tests/verification/direct.cjs",
     "build:comparison": "node scripts/build-comparison.cjs",
     "test:comparison": "node --test tests/comparison/*.test.cjs",
+    "test:supervision": "node --test --test-concurrency=3 tests/supervision/*.test.cjs",
     "compare:supervisors": "node tests/comparison/bench.cjs 12",
     "test:storage": "node --test tests/storage/*.test.cjs",
     "test:feasibility": "node --test tests/feasibility/*.test.cjs",

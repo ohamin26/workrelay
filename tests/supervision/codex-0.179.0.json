@@ -1,0 +1,152 @@
+{
+  "preflight": {
+    "provider": "codex",
+    "version": "0.179.0",
+    "pass": true,
+    "cases": [
+      {
+        "boundary": "before_delivery",
+        "stateAtKill": "idle",
+        "decision": "dispatch_once",
+        "recovered": true,
+        "supervisorKilled": true,
+        "summaryAbsent": true,
+        "workerStarts": 1,
+        "workerExit": 0,
+        "workerSignal": null,
+        "attachedSession": true,
+        "receivedToken": true,
+        "workerGroupExited": true,
+        "missingEvidenceStopped": true
+      },
+      {
+        "boundary": "after_start_before_ack",
+        "stateAtKill": "started",
+        "decision": "observe_existing",
+        "recovered": true,
+        "supervisorKilled": true,
+        "summaryAbsent": true,
+        "workerStarts": 1,
+        "workerExit": 0,
+        "workerSignal": null,
+        "attachedSession": true,
+        "receivedToken": true,
+        "workerGroupExited": true,
+        "missingEvidenceStopped": true
+      },
+      {
+        "boundary": "after_exit_before_summary",
+        "stateAtKill": "exited",
+        "decision": "recover_result",
+        "recovered": true,
+        "supervisorKilled": true,
+        "summaryAbsent": true,
+        "workerStarts": 1,
+        "workerExit": 0,
+        "workerSignal": null,
+        "attachedSession": true,
+        "receivedToken": true,
+        "workerGroupExited": true,
+        "missingEvidenceStopped": true
+      }
+    ]
+  },
+  "recovery": [
+    {
+      "provider": "codex",
+      "boundary": "first",
+      "termination": "SIGKILL",
+      "resumeStatuses": [
+        0,
+        64
+      ],
+      "starts": 1,
+      "verificationRuns": 1,
+      "resumedOriginalEvidence": true,
+      "unchangedHead": true,
+      "additionalDecisions": 0,
+      "residualWorkers": 0,
+      "stdoutGateAfterSession": false
+    },
+    {
+      "provider": "codex",
+      "boundary": "verification",
+      "termination": "SIGKILL",
+      "resumeStatuses": [
+        64,
+        0
+      ],
+      "starts": 1,
+      "verificationRuns": 2,
+      "resumedOriginalEvidence": true,
+      "unchangedHead": true,
+      "additionalDecisions": 0,
+      "residualWorkers": 0,
+      "stdoutGateAfterSession": false
+    },
+    {
+      "provider": "codex",
+      "boundary": "assignment",
+      "termination": "SIGKILL",
+      "resumeStatuses": [
+        64,
+        0
+      ],
+      "starts": 1,
+      "verificationRuns": 2,
+      "resumedOriginalEvidence": true,
+      "unchangedHead": true,
+      "additionalDecisions": 0,
+      "residualWorkers": 0,
+      "stdoutGateAfterSession": false
+    },
+    {
+      "provider": "codex",
+      "boundary": "approval",
+      "termination": "SIGKILL",
+      "resumeStatuses": [
+        0,
+        64
+      ],
+      "starts": 1,
+      "verificationRuns": 1,
+      "resumedOriginalEvidence": true,
+      "unchangedHead": true,
+      "additionalDecisions": 0,
+      "residualWorkers": 0,
+      "stdoutGateAfterSession": false
+    },
+    {
+      "provider": "codex",
+      "boundary": "worker",
+      "termination": "SIGKILL",
+      "resumeStatuses": [
+        0,
+        64
+      ],
+      "starts": 1,
+      "verificationRuns": 1,
+      "resumedOriginalEvidence": true,
+      "unchangedHead": true,
+      "additionalDecisions": 0,
+      "residualWorkers": 0,
+      "stdoutGateAfterSession": true
+    },
+    {
+      "provider": "codex",
+      "boundary": "received",
+      "termination": "SIGKILL",
+      "resumeStatuses": [
+        0,
+        64
+      ],
+      "starts": 1,
+      "verificationRuns": 1,
+      "resumedOriginalEvidence": true,
+      "unchangedHead": true,
+      "additionalDecisions": 0,
+      "residualWorkers": 0,
+      "stdoutGateAfterSession": false
+    }
+  ]
+}
