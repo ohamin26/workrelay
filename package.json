@@ -5,8 +5,9 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "node scripts/build-lock.cjs && node scripts/build-candidates.cjs",
+    "build": "node scripts/build-lock.cjs && node scripts/build-core.cjs && node scripts/build-candidates.cjs",
     "pack:workrelay:candidate": "node scripts/pack-candidates.cjs",
+    "test:storage": "node --test tests/storage/*.test.cjs",
     "test:feasibility": "node --test tests/feasibility/*.test.cjs",
     "test:parity": "node --test tests/migration/*.test.cjs",
     "test": "npm run test:docs && npm run test:workrelay && npm run test:workrelay-package && npm run test:benchmark",
