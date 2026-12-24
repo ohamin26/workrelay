@@ -38,11 +38,13 @@ All six submissions scored 4/11 after injection of the stale policy, 11/11 after
 
 The [preregistered experiment](https://github.com/ohamin26/workrelay/issues/84#issuecomment-7979185372) used the [frozen implementation](https://github.com/ohamin26/workrelay/tree/a05922e3107301e9da93648f7babe10b272042f3/tests/benchmark/supervised) on 2026-12-23 on macOS arm64. The task changed the semver 7.7.4 library and CLI. It used Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0 and Codex 0.179.0 with `gpt-6.2-sol` low. Parallel waves started in ABC and CBA order with the same input digest and revised requirements. Two runs per condition on one task do not establish general speed or quality rankings.
 
-A and B retained the [manual protocol](operator.md). For C, the benchmark host interrupted a running turn, closed the app server and reported the interruption to the [production supervisor](../../skills/workrelay/scripts/lib/supervisor.rb). The supervisor decided when to recover, validate and repair. The host prompted a new Codex session to recover the checkpoint and requested a separate handoff turn through the existing mock PR helper after verification. The `auto-verify` timing row includes checks and all other non-model overhead, including communication with the supervisor.
+A and B retained the [manual protocol](operator.md). For C, the benchmark host interrupted a running turn, closed the app server and reported the interruption to the [production supervisor](https://github.com/ohamin26/workrelay/blob/6e75e1d7fe92a3b34138709376ff8e40301644f3/skills/workrelay/scripts/lib/supervisor.rb). The supervisor decided when to recover, validate and repair. The host prompted a new Codex session to recover the checkpoint and requested a separate handoff turn through the existing mock PR helper after verification. The `auto-verify` timing row includes checks and all other non-model overhead, including communication with the supervisor.
 
-The [standalone CLI](../../skills/workrelay/references/supervision.md) ends at local verification. The experiment did not simulate losing the supervisor or rebooting the computer. Separate checks covered a live Codex edit and completion signal, plus real Claude Code 2.1.357 input, file write, completion and SIGTERM behavior against a local mock API. Test doubles exercised both end-to-end provider paths. Without Claude authentication, no live Claude model performance was measured.
+The [standalone CLI](https://github.com/ohamin26/workrelay/blob/a05922e3107301e9da93648f7babe10b272042f3/skills/workrelay/references/supervision.md) ends at local verification. The experiment did not simulate losing the supervisor or rebooting the computer. Separate checks covered a live Codex edit and completion signal, plus real Claude Code 2.1.357 input, file write, completion and SIGTERM behavior against a local mock API. Test doubles exercised both end-to-end provider paths. Without Claude authentication, no live Claude model performance was measured.
 
-The public JSONL files contain timing, usage, checks and commit identifiers. They omit private conversations and submitted code. Recalculate the measurements with
+The public JSONL files contain timing, usage, checks and commit identifiers. They omit private conversations and submitted code.
+
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/operator.jsonl
@@ -51,6 +53,8 @@ npm run test:benchmark
 ```
 
 Live runs need the environment above, an authenticated Codex CLI, an interactive terminal and macOS `sandbox-exec`. Use an isolated environment free of sensitive data. **Live runs consume account usage without an experimental call or time cap.** Open each waiting condition with `A view` and send the appropriate `A start`, `A change`, `A resume message`, `A help message` or `A stop` using the corresponding condition letter. Let C run unattended while automatic handling is active.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/a05922e3107301e9da93648f7babe10b272042f3).
 
 ```sh
 OUT=$(mktemp -d)

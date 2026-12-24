@@ -1,20 +1,36 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { spawn, spawnSync } = require('node:child_process');
+const { execFileSync, spawn, spawnSync } = require('node:child_process');
 const { once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const readline = require('node:readline');
-const { test } = require('node:test');
+const { after, before, test } = require('node:test');
 const { withTaskLock, withSupervisorLock } = require('../../.candidate/common/lock.cjs');
 
 const task = 'example-task';
-const clients = {
-  Node: [process.execPath, path.join(__dirname, 'lock-node.cjs')],
-  Ruby: ['ruby', path.join(__dirname, 'lock-ruby.rb')],
-};
+let posixClient;
+
+before(() => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-lock-client-'));
+  posixClient = path.join(directory, 'posix-lock');
+  execFileSync(process.env.CC || 'cc', [
+    '-Wall', '-Wextra', '-Werror', path.join(__dirname, 'lock-posix.c'), '-o', posixClient,
+  ]);
+});
+
+after(() => {
+  if (posixClient) fs.rmSync(path.dirname(posixClient), { recursive: true, force: true });
+});
+
+function clientCommand(client, directory, kind, ...flags) {
+  if (client === 'POSIX') {
+    return [posixClient, [path.join(directory, task + '.' + kind + '.lock'), ...flags]];
+  }
+  return [process.execPath, [path.join(__dirname, 'lock-node.cjs'), directory, task, kind, ...flags]];
+}
 
 function privateDirectory(context) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-lock-'));
@@ -23,8 +39,8 @@ function privateDirectory(context) {
 }
 
 function attempt(client, directory, kind) {
-  const [command, script] = clients[client];
-  const outcome = spawnSync(command, [script, directory, task, kind], {
+  const [command, args] = clientCommand(client, directory, kind);
+  const outcome = spawnSync(command, args, {
     encoding: 'utf8',
     timeout: 5_000,
   });
@@ -34,12 +50,12 @@ function attempt(client, directory, kind) {
 }
 
 for (const kind of ['handoff', 'supervisor']) {
-  for (const [holder, contender] of [['Ruby', 'Node'], ['Node', 'Ruby']]) {
+  for (const [holder, contender] of [['POSIX', 'Node'], ['Node', 'POSIX']]) {
     test(`${holder} excludes ${contender} from the ${kind} inode and SIGKILL releases it`, async (context) => {
       const directory = privateDirectory(context);
       const filename = path.join(directory, `${task}.${kind}.lock`);
-      const [command, script] = clients[holder];
-      const child = spawn(command, [script, directory, task, kind, 'hold']);
+      const [command, args] = clientCommand(holder, directory, kind, 'hold');
+      const child = spawn(command, args);
       const stopped = once(child, 'close');
       const lines = readline.createInterface({ input: child.stdout });
       let errors = '';

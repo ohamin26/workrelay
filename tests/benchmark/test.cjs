@@ -115,7 +115,7 @@ test('the published PR comparison replays offline, including the positive contro
     assert.deepEqual(Object.keys(row.usage).sort(), ['cached_input_tokens', 'input_tokens', 'output_tokens']);
     assert.ok(Object.values(row.usage).every(n => Number.isSafeInteger(n) && n >= 0));
   }
-  const actual = execFileSync('ruby', [path.join(__dirname, 'handoff.rb'), inputs], { encoding: 'utf8' });
+  const actual = execFileSync(process.execPath, [path.join(__dirname, 'handoff.cjs'), inputs], { encoding: 'utf8' });
   const recorded = fs.readFileSync(path.join(base, 'handoff.jsonl'), 'utf8');
   const parse = text => text.trim().split('\n').map(line => JSON.parse(line));
   assert.deepEqual(parse(actual), parse(recorded));

@@ -55,11 +55,13 @@ C는 A보다 캐시 입력이 272,942개 적었지만 일반 입력이 30,703개
 
 [별도 복제본 재채점](live-regrade.json)에서도 이번 6건 모두 첫 정책 오류 주입 후 4/11, 수정 후 11/11과 추가 8/8이었다. 생성 응답이 유실된 뒤 검증한 커밋에 모의 PR 한 건씩을 확인했다. 실제 PR의 외부 지연은 측정하지 않았다.
 
-[선택형 감독](../../skills/workrelay/references/supervision.ko.md)은 모델에 검증 명령 선택이나 통과 권한을 주지 않는다. 중간 통과는 성공 기록을 만들지 않으며 모델 종료 후 전체 재검증이 필요하다. 동시 쓰기 자체를 완전히 차단하지는 못하므로 검증기와 비공개 기록을 격리해야 한다. 실험은 관리형 호스트가 같은 Ruby 감독기를 호출하는 방식이다. 실제 Codex CLI의 검증 도구 왕복을 별도로 확인했고 Claude Code 2.1.357은 로컬 모의 API로 실제 CLI의 결과 수신과 수정을 확인했다. 성능 비교는 Codex에 한정된다.
+[선택형 감독](https://github.com/ohamin26/workrelay/blob/1e21862f0918aebebff04cd314246a0e7d4bc85e/skills/workrelay/references/supervision.ko.md)은 모델에 검증 명령 선택이나 통과 권한을 주지 않는다. 중간 통과는 성공 기록을 만들지 않으며 모델 종료 후 전체 재검증이 필요하다. 동시 쓰기 자체를 완전히 차단하지는 못하므로 검증기와 비공개 기록을 격리해야 한다. 실험은 관리형 호스트가 같은 Ruby 감독기를 호출하는 방식이다. 실제 Codex CLI의 검증 도구 왕복을 별도로 확인했고 Claude Code 2.1.357은 로컬 모의 API로 실제 CLI의 결과 수신과 수정을 확인했다. 성능 비교는 Codex에 한정된다.
 
 ## 재현
 
 [고정 코드](https://github.com/ohamin26/workrelay/tree/1e21862f0918aebebff04cd314246a0e7d4bc85e/tests/benchmark)로 2026-12-23 macOS arm64에서 semver 7.7.4 라이브러리와 CLI를 변경했다. Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex CLI 0.179.0, `gpt-6.2-sol` low를 사용했다. #94와 같은 입력·변경 요청으로 ABC와 CBA를 각각 병행했다. 준비 명령 시작 500ms 후 실제 턴을 중단하고 세션을 닫았다. 저장된 결과는 아래 명령으로 확인한다.
+
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/live.jsonl
@@ -67,6 +69,8 @@ npm run test:benchmark
 ```
 
 재실행에는 #94의 Git 번들 6개와 기준 커밋, macOS `sandbox-exec`, 인증된 Codex와 대화형 터미널이 필요하다. 격리 환경에서 [대리 조작 절차](supervised.ko.md)를 따른다. 실험용 호출·시간 상한이 없고 계정 사용량이 발생한다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/1e21862f0918aebebff04cd314246a0e7d4bc85e)에서 실행한다.
 
 ```sh
 OUT=$(mktemp -d)

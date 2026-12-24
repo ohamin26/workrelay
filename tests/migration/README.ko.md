@@ -4,8 +4,10 @@
 
 ## 실행 및 대응표
 
-- `npm test`는 현행 전체 검사를 실행한다. [명령 대응표](contracts.cjs)의 각 키는 `tests/workrelay/run.sh`에서 실행하는 해당 Ruby 묶음 전체를 뜻한다. OS별 조건부 검사를 포함해 그 안의 모든 사례가 이관 대상이다. 필수 CI에서 기존 20개 묶음과 13개 진입점의 대응 누락을 검사한다.
-- `npm run test:parity`는 현재 구현에서 아래의 대표 성공·거부·중단 경로를 다시 실행한다. [명령 오류](contracts.test.cjs)는 종료 코드와 양쪽 출력, 파일 생성 및 외부 도구 실행 여부를 확인한다. [로컬 계약](local.test.cjs)은 독립된 임시 저장소에서 요청 바이트·기록 모드·지문·승인·판정·외부 호출 순서를 검사한다. 같은 입력을 받는 후보는 `WORKRELAY_MIGRATION_LOCAL_RUNTIME=/절대경로/workrelay.cjs`로 지정하고 `<명령> ...` 형태로 호출한다. 이 변수는 로컬 시험과 잘못된 인자 시험에만 적용된다. 현행 Ruby 장애·원격 재현과 미래 후보의 합격 여부를 분리한다.
+아래 표의 기존 동작은 #117 당시 Ruby 구현을 기준으로 한다. 현재 구현은 #125에서 전환한 Node 실행기다.
+
+- `npm test`는 Node 기반 기본 검사다. [명령 대응표](contracts.cjs)에서 기존 Ruby 검사 20개 묶음과 현재 CLI 진입점 13개의 대응을 확인한다. 원본 검사와 실제 구버전 재개는 [별도 호환 검사](../compat/README.ko.md)에서 실행한다.
+- `npm run test:parity`는 현재 구현에서 아래의 대표 성공·거부·중단 경로를 다시 실행한다. [명령 오류](contracts.test.cjs)는 종료 코드와 양쪽 출력, 파일 생성 및 외부 도구 실행 여부를 확인한다. [로컬 계약](local.test.cjs)은 독립된 임시 저장소에서 요청 바이트·기록 모드·지문·승인·판정·외부 호출 순서를 검사한다. 같은 입력을 받는 후보는 `WORKRELAY_MIGRATION_LOCAL_RUNTIME=/절대경로/workrelay.cjs`로 지정하고 `<명령> ...` 형태로 호출한다. 이 변수는 로컬 시험과 잘못된 인자 시험에만 적용된다. 구버전의 장애·원격 관찰은 [전환 전 기록](baseline-6e75e1d.json)으로 고정한다.
 - [감독기 종료](supervisor-crash.test.cjs)는 SIGKILL 후 새 프로세스로 복구 요청을 두 번 수행한다. [원격 요청](remote.test.cjs)은 로컬 모의 gh 요청과 디스크 기록만 센다. 임시 경로와 실행마다 다른 시각·ID는 동일 실행 내 실제 연결을 검증한다. 후보와 기준은 작업 공간을 공유하지 않는다. 제공자 대역은 인증된 실행으로 집계하지 않는다.
 - 과거 증거는 독립된 Git 체크아웃의 `9e6631f90e9f2d15bdaf795be2c0362c1798d733`을 사용해 `npm run test:runner-compat -- <체크아웃>/bin/orchestrator`로 확인한다.
 

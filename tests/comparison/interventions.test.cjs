@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-const legacy = path.resolve(__dirname, '../migration/supervisor-crash.rb');
+const legacy = require('./proxy-121.json');
 const bundles = path.resolve(__dirname, '../../.candidate/comparison');
 const scenarios = [
   ['verification-recorded', 'verification'],
@@ -41,13 +41,11 @@ function jsonExit(result) {
   return JSON.parse(result.stdout);
 }
 
-function checkpointEvidence({ exit, stdout, stderr }) {
-  return { exit, result: stdout ? JSON.parse(stdout) : null, diagnostic: stderr.trim() || null };
-}
-
-function measureLegacy(t, boundary, provider) {
-  const directory = fixture(t, 'ruby');
-  const raw = jsonExit(launch('ruby', [legacy, boundary, provider, '--proxy-resume'], directory, process.env.PATH));
+function recordedLegacy(boundary, provider) {
+  const group = legacy.find(row => row.boundary === boundary);
+  assert.equal(group.automatedResumeWindow, automaticWindow);
+  const entry = group.rows.find(row => row.engine === 'ruby' && row.providerDouble === provider);
+  const raw = entry.evidence;
   assert.equal(raw.termination, 'SIGKILL');
   assert.equal(raw.githubCalls, 0);
   assert.equal(raw.checkpointResume.length, automaticWindow);
@@ -72,22 +70,10 @@ function measureLegacy(t, boundary, provider) {
     assert.equal(raw.proxyResume.checkpoint.exit, 0);
     assert.equal(raw.proxyResume.feedback.reason, 'already_assigned');
   }
-  const feedback = raw.feedbackReplay.concat(raw.proxyResume.feedback ? [raw.proxyResume.feedback] : []);
-  return {
-    engine: 'ruby', providerDouble: provider,
-    automatedResumeRequests: raw.checkpointResume.length,
-    automatedFeedbackCommands: raw.feedbackReplay.length,
-    unresolvedAfterAutomation: Number(!raw.verifiedAfterAutomation),
-    proxyResumeRequests: Number(raw.proxyResume !== null),
-    proxyFeedbackCommands: Number(raw.proxyResume.feedback !== null),
-    unresolvedAfterProxy: Number(!raw.verifiedAfterProxy),
-    explicitHelpRequests: feedback.filter(response => response.reason === 'needs_input').length,
-    approvalPrompts: 0, reapprovals: 0, humanActions: null,
-    evidence: {
-      ...raw, checkpointResume: raw.checkpointResume.map(checkpointEvidence),
-      proxyResume: { checkpoint: checkpointEvidence(raw.proxyResume.checkpoint), feedback: raw.proxyResume.feedback },
-    },
-  };
+  assert.equal(entry.unresolvedAfterAutomation, 1);
+  assert.equal(entry.proxyResumeRequests, 1);
+  assert.equal(entry.unresolvedAfterProxy, 1);
+  return entry;
 }
 
 function measureCandidate(t, scenario, engine) {
@@ -122,12 +108,12 @@ function measureCandidate(t, scenario, engine) {
 
 for (const [boundary, candidate] of scenarios) {
   test('matched proxy intervention policy at ' + boundary, t => {
-    const rows = providers.map(provider => measureLegacy(t, boundary, provider))
+    const rows = providers.map(provider => recordedLegacy(boundary, provider))
       .concat(['ts', 'tg'].map(engine => measureCandidate(t, candidate, engine)));
     t.diagnostic('workrelay-proxy-result ' + JSON.stringify({
       schemaVersion: 1, boundary, automatedResumeWindow: automaticWindow, proxyResumeLimit: 1,
       limitations: [
-        'Legacy uses its checkpoint/feedback commands. TS and TG use their supervisor resume command.',
+        'Legacy rows come from the fixed #121 checkpoint and feedback observations. TS and TG use their supervisor resume command.',
         'TS and TG use the same provider-neutral worker double. Legacy covers both selected providers.',
         'The window counts resume requests. The legacy fixture can issue separate feedback probes.',
         'The proxy requests at most one more resume per unresolved task. Human actions and time are unmeasured.',

@@ -7,12 +7,13 @@
 ## 기본 설치본과 복귀 · #125
 
 - [설치본 비교 6쌍](install-125-darwin.json)은 macOS arm64에서 커밋 `6e75e1d`의 Ruby 패키지와 첫 전환 PR의 Node 패키지를 비교한 기록이다. 양쪽 호스트 초기화 중앙값은 44.64ms에서 30.43ms로 바뀌었다. 압축 크기는 2,218바이트, 호스트당 설치 크기는 8,268바이트 늘었다. 설치 및 초기화 한도 안에 들었다.
+- [최종 설치본 재측정 6쌍](install-125-final-darwin.json)도 같은 Ruby 패키지를 기준으로 삼았다. 두 호스트 동시 초기화 중앙값은 43.39ms에서 30.41ms로 바뀌었다. 압축 크기는 2,207바이트, 호스트당 설치 크기는 8,284바이트 늘었다. [검산 검사](evidence.test.cjs)는 두 측정의 실행 순서와 기준 패키지 일치, 호스트별 크기와 각 한도를 확인한다.
 - [복귀 시험](rollback.test.cjs)은 현재 설치를 비활성화하고 별도 홈에 보관한 같은 빌드로 작업 ID, 수정 이력과 대기 중인 승인 대상을 확인한다. 알 수 없는 형식은 쓰기 전에 중단한다. [인계 시험](finish.test.cjs)은 생성·머지 응답이 유실된 뒤 호환 설치본으로 바꿔 조회만으로 복구한다. 이 시험은 임의의 이전 버전으로 복귀할 수 있음을 보장하지 않는다.
 - [구버전 혼용 시험](../compat/publication.cjs)은 이전 Ruby와 Node가 번갈아 같은 작업을 인계한다. 이전 버전의 PR 생성 요청이 미확인일 수 있는 분기 기록만 있으면 조회만 허용한다. Node는 새 전송 전 기존 실행기도 검사하는 경로에 시도 기록의 지문을 포함한 형식 2를 저장한다. 구버전은 형식을 이해하지 못하면 전송 전에 중단한다. 새 시도 기록이 없거나 지문이 다를 때는 호환 실행기도 거부한다.
 
 ## 후보와 기존 계약
 
-Node 22, [네이티브 잠금 빌드 환경](../feasibility/README.ko.md)과 기준 구현을 실행할 Ruby가 필요하다. 다음 명령은 저장소 루트에서 실행한다.
+Node 22, [네이티브 잠금 빌드 환경](../feasibility/README.ko.md)이 필요하다. 과거 설치본의 시간 비교에는 별도로 Ruby가 필요하다. 다음 명령은 저장소 루트에서 실행한다.
 
 ```sh
 npm ci --ignore-scripts
@@ -37,7 +38,11 @@ node tests/comparison/bench.cjs 12
 
 #114와 같은 macOS 환경에서 Node 22.23.1, npm 10.9.8의 semver 7.7.4, Codex CLI 0.179.0, 모델 `gpt-6.2-sol`과 추론 강도 `low`를 사용한다. 실험에는 모델 호출 비용이 든다. 인증 정보는 개발 호스트에 두고 GitHub Actions에 전달하지 않는다.
 
+다음 실측과 보충 측정은 모두 위의 전환 직전 체크아웃에서만 실행한다.
+
 ```sh
+npm ci --ignore-scripts
+npm run build
 node tests/qualification/bridge.cjs --build
 OUT="$(mktemp -d)"
 node tests/qualification/live.cjs --live "$OUT"

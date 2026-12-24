@@ -25,12 +25,12 @@
 
 아래 로컬 작업 결과를 **본 뒤** 별도 실험을 설계하고 [실행 전에 조건을 등록했다](https://github.com/ohamin26/workrelay/issues/45#issuecomment-7795647273). 아래와 같은 CLI·모델·추론 강도를 사용해 통과 → 실패 → 실패 → 통과 순으로 [네 번의 읽기 전용 판단](decisions.jsonl)을 받았다. 회당 한도는 180초다. 두 제출 판단은 각각 세 가지 상황에서 그대로 재사용했고, 두 보류 판단은 각각 한 번씩 사용했다. [결과 8행](handoff.jsonl)은 **독립적인 에이전트 실험 8회가 아니다.** 오류·시간 초과·교체는 없었다. 도구 오류나 무응답은 정상 차단으로 세지 않는다.
 
-[재현 코드](../../tests/benchmark/handoff.rb)는 실제 로컬 Git, 실험용 검증 결과, 모의 GitHub API를 사용한다. 생성 요청 횟수와 생성된 PR을 대조한다. 상태 변경은 **제출 직전 확인보다 먼저** 일으켰다. 이 결과로 실제 사고 빈도를 추정할 수 없고, 최종 확인 이후의 변경까지 막는다는 보장도 없다. Codex가 다시 확인해도 실패를 놓친다는 뜻도 아니다.
+[당시 재현 코드](https://github.com/ohamin26/workrelay/blob/6e75e1d7fe92a3b34138709376ff8e40301644f3/tests/benchmark/handoff.rb)는 실제 로컬 Git, 실험용 검증 결과, 모의 GitHub API를 사용한다. 생성 요청 횟수와 생성된 PR을 대조한다. 상태 변경은 **제출 직전 확인보다 먼저** 일으켰다. 이 결과로 실제 사고 빈도를 추정할 수 없고, 최종 확인 이후의 변경까지 막는다는 보장도 없다. Codex가 다시 확인해도 실패를 놓친다는 뜻도 아니다.
 
-저장소 루트에서 인증이나 모델 호출 없이 같은 결정을 재현한다.
+저장소 루트에서 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다. 아래 명령은 현재 Node 실행기를 사용해 공개된 판단을 오프라인으로 재현한다.
 
 ```sh
-ruby tests/benchmark/handoff.rb docs/benchmark/decisions.jsonl
+node tests/benchmark/handoff.cjs docs/benchmark/decisions.jsonl
 npm run test:benchmark
 ```
 
@@ -75,7 +75,7 @@ A는 Codex 단독, B는 같은 Codex 모델에 WorkRelay v1.1.0의 로컬 작업
 | 문서 검토 | 초안의 두 오류에 해당하는 원문 문단만 번호와 함께 원래 순서대로 정확히 인용한다. | 검토 결과만 생성한다. 두 원본은 바이트 단위로 동일해야 한다. |
 | 인계 후 재개 | 일반 배송 수정까지 끝낸 파일과 체크포인트에서 시작한다. 기존 수정을 유지하고 특급 요금을 완성한다. | 배송 정책과 동일하다. 체크포인트도 보존한다. |
 
-[작업 세트와 판정기](../../tests/benchmark/protocol.cjs) · [실행 코드](../../tests/benchmark/run.cjs) · [집계 코드](../../tests/benchmark/report.cjs)
+[작업 세트와 판정기](../../tests/benchmark/protocol.cjs) · [실행 코드](https://github.com/ohamin26/workrelay/blob/80a26439a912fc127dd68691becbfed12b8e3401/tests/benchmark/run.cjs) · [집계 코드](../../tests/benchmark/report.cjs)
 
 각 작업은 조건별 2회씩, 정책 AB → 문서 BA → 재개 AB → 정책 BA → 문서 AB → 재개 BA 순으로 실행했다. 표본 교체나 재시도는 없다. [회차별 결과](results.jsonl)의 초기 커밋과 입력 지문은 작업 종류가 같을 때 모든 회차에서 일치해야 한다.
 
@@ -85,7 +85,7 @@ A는 Codex 단독, B는 같은 Codex 모델에 WorkRelay v1.1.0의 로컬 작업
 
 ### 로컬 작업 재현 방법
 
-저장소 루트에서 **모델·인증·네트워크 없이** 판정 코드를 검사하고 공개된 결과를 다시 집계한다.
+빌드한 뒤 저장소 루트에서 오프라인으로 판정 코드를 검사하고 공개된 결과를 다시 집계한다.
 
 ```sh
 npm run test:benchmark

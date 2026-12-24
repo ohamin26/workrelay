@@ -70,6 +70,8 @@ npm 10.9.8에 포함된 세 패키지의 제품 코드를 사용했다. 아래 �
 
 저장소 루트에서 모델 사용량 없이 공개된 결과를 집계하고 판정 절차를 검사한다. 공개 파일에는 제출 코드의 지문과 점수만 담았다. 당시 생성한 코드를 다시 채점하려면 해당 실험의 작업 폴더가 필요하다.
 
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
+
 ```sh
 PROJ=tests/benchmark/projects
 node "$PROJ/report.cjs" docs/benchmark/projects.jsonl
@@ -77,6 +79,8 @@ npm run test:benchmark
 ```
 
 새 실험은 위 버전의 도구를 갖춘 별도 전체 클론과 민감한 파일이 없는 격리 환경에서 실행한다. 공식 Node 설치 트리의 npm 10.9.8과 동일한 묶음 파일이 필요하다. 원본 대조는 모델을 쓰지 않는다. 마지막 `--live` 명령만 인증된 계정으로 Codex를 18회 호출한다. 도중에 중단되면 부분 결과를 보존하고 임의의 재실행을 섞지 않는다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/ed7784eb332682b27faaa8f99a2b357005ffa865)에서 실행한다.
 
 ```sh
 PROJ=tests/benchmark/projects

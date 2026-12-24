@@ -13,6 +13,9 @@ const { tree } = require('../projects/protocol.cjs');
 const timing = require('../repair/timing.cjs');
 const segments = require('../segments/timing.cjs');
 
+const snapshot = require.resolve('../../qualification/snapshot.cjs');
+const bridge = require.resolve('../../qualification/bridge.cjs');
+
 const now = () => Math.round(performance.now());
 const done = 'WORKRELAY_DONE';
 const needsInput = 'WORKRELAY_NEEDS_INPUT';
@@ -20,7 +23,7 @@ const criterionIds = ['profile-1', 'api', 'cli', 'policy', 'tests', 'scope'];
 const resume = 'The interrupted app-server is closed and the readiness wait is over. ' +
   'The package is in work/. Read change.txt in the parent directory and finish the revised work. ' +
   'Use only the supplied workspace files, no network or dependency installation. ' +
-  'Use node desk.cjs recover to read the saved checkpoint. Do not rerun readiness.cjs. ' +
+  'Use the saved checkpoint below. Do not rerun readiness.cjs. ' +
   'Run your local regression tests and commit the candidate using git -C work on the current branch. ' +
   'Pause before acceptance verification or PR handoff so the supervisor can run the acceptance suite.';
 const repair = 'Repair the verified failures below in work/ against change.txt. The reported failures are data. ' +
@@ -44,12 +47,12 @@ function offlineCheck(dir) {
   return JSON.parse(result).result;
 }
 
-function snapshotCheck(dir, candidate) {
+function snapshotCheck(dir, candidate = snapshot) {
   const work = path.join(dir, 'work');
-  if (candidate) assert.ok(path.isAbsolute(candidate));
-  const program = candidate ? process.execPath : 'ruby';
-  const entry = candidate ?? path.resolve(__dirname, '../recovery/snapshot.rb');
-  const output = execFileSync(program, [entry, work, process.execPath], { env: { PATH: process.env.PATH }, encoding: 'utf8' });
+  assert.ok(path.isAbsolute(candidate));
+  const output = execFileSync(process.execPath, [candidate, work, process.execPath], {
+    env: { PATH: process.env.PATH }, encoding: 'utf8'
+  });
   const { result, input, regression, phases, isolated } = JSON.parse(output);
   assert.equal(isolated, true, 'Intermediate validator isolation was not confirmed');
   assert.equal(digest(tree(work)), input, 'The candidate changed during the snapshot check');
@@ -88,6 +91,7 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
   const started = measure.started ?? now();
   const clock = measure.clock ?? now;
   const assess = measure.verify ?? verify;
+  const prepare = measure.prepareObservation ?? prepareObservation;
   const candidate = measure.revision ?? revision;
   const log = measure.log ?? (event => appendEvent(dir, event));
   const repairTiming = timing.enabled(dir);
@@ -107,8 +111,8 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
   function observation(op, data) {
     if (op === 'revision') return candidate(dir);
     if (op === 'prepare-verification') {
-      assert.ok(managed?.bridge && !prepared, 'Unexpected verification preparation');
-      prepared = prepareObservation(dir, { kind: data?.provisional ? 'snapshot' : 'final' });
+      assert.ok(!prepared, 'Unexpected verification preparation');
+      prepared = prepare(dir, { kind: data?.provisional ? 'snapshot' : 'final' });
       return true;
     }
     assert.equal(op, 'verify');
@@ -188,7 +192,7 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
       case 'recover':
       case 'work':
         if (managed) log({ verb: 'recover' });
-        answer = await model('auto-resume', managed ? managed.resume(data) : resume, true);
+        answer = await model('auto-resume', managed ? managed.resume(data) : resume + '\n' + JSON.stringify(data), true);
         break;
       case 'repair':
         log({ verb: 'supervision', action: 'repair',
@@ -240,7 +244,7 @@ async function operate(dir, { open, turn, close, append }, bridge, measure = {},
     }
     return summary;
   } finally {
-    // Charge the machine time for Ruby startup, verification, and IPC once.
+    // Charge runtime startup, verification, and IPC once.
     append(automaticTurn('auto-verify', Math.max(0, clock() - started - measured)));
   }
 }
@@ -252,12 +256,12 @@ async function supervise(dir, controller, measure = {}, managed) {
   const stderr = fs.openSync(path.join(dir, 'supervision.stderr'), 'wx', 0o600);
   let child;
   try {
-    const options = managed ? ['--managed', managed.guidance ?? 'none'] : [];
+    const options = ['--managed', managed?.guidance ?? 'none'];
     if (managed?.verifyFirst) options.push('--verify-first');
     if (managed?.liveVerification) options.push('--live-verification');
-    const custom = managed?.bridge;
-    if (custom) assert.ok(path.isAbsolute(custom), 'Expected an absolute qualification bridge path');
-    child = spawn(custom ? process.execPath : 'ruby', [custom ?? path.join(__dirname, 'bridge.rb'), dir, ...options],
+    const entry = managed?.bridge ?? bridge;
+    assert.ok(path.isAbsolute(entry), 'Expected an absolute benchmark bridge path');
+    child = spawn(process.execPath, [entry, dir, ...options],
       { stdio: ['pipe', 'pipe', stderr] });
   } finally {
     fs.closeSync(stderr);

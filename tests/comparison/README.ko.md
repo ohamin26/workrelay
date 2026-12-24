@@ -1,10 +1,10 @@
 # 감독기 후보 비교 · #121
 
-[사전 판정표](../migration/README.ko.md)를 적용한다. 비교 기준은 #120의 `d68535fe7bdf94c4f2898e8d2e5332405e27a297`이다. 기본 설치본은 바꾸지 않는다. Codex 중단 실측은 [#118의 별도 자료](../feasibility/codex-0.179.0.json)다. 이 단계에서는 재현 가능한 동일한 작업자 대역과 별도 프로세스의 고정 입력 검증기를 사용한다. 실제 에이전트의 응답 속도와 비용을 이 시험으로 추정하지 않는다.
+[사전 판정표](../migration/README.ko.md)를 적용한다. 비교 기준은 #120의 `d68535fe7bdf94c4f2898e8d2e5332405e27a297`이다. #125에서 자체 감독기를 기본으로 선택했다. LangGraph는 개발용 비교에만 쓴다. Codex 중단 실측은 [#118의 별도 자료](../feasibility/codex-0.179.0.json)다. 이 단계에서는 재현 가능한 동일한 작업자 대역과 별도 프로세스의 고정 입력 검증기를 사용한다. 실제 에이전트의 응답 속도와 비용을 이 시험으로 추정하지 않는다.
 
 ## 실행
 
-Node 22 환경에서 다음 명령을 순서대로 실행한다. 네이티브 잠금 빌드 조건은 [설치 검증](../feasibility/README.ko.md)을 따른다.
+기존 측정의 정확한 재현에는 아래 비교 커밋을 사용한다. 현재 트리의 R은 전환 이전 커밋에서 만든 신뢰할 수 있는 tarball의 절대 경로를 TRUSTED_RUBY_TARBALL에 지정한다. 대리 개입의 기존 값은 proxy-121.json에서 읽는다. Node 22 환경에서 다음 명령을 순서대로 실행한다. 네이티브 잠금 빌드 조건은 [설치 검증](../feasibility/README.ko.md)을 따른다.
 
 ```sh
 npm ci --ignore-scripts
@@ -12,7 +12,7 @@ npm run typecheck
 npm run build
 npm run build:comparison
 npm run test:comparison
-node tests/comparison/install.cjs > install.json
+node tests/comparison/install.cjs "$TRUSTED_RUBY_TARBALL" > install.json
 node tests/comparison/bench.cjs 12 > trials.json
 ```
 

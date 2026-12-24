@@ -77,12 +77,14 @@ C는 A보다 총 토큰이 3.7%, 환산 비용이 30.6% 많았다. 한 건당 �
 - [#104 대조](segments-reliability.json)에서 이전 제출물 6개와 API·CLI·정책·테스트·범위 결함 30개를 다시 검사했다. 기준 버전과 현재 직접 검사·격리 검사에서 36건의 입력 지문과 판정이 일치했다. 결함 30개를 전부 검출했다. 기존 Ruby 검사 162개가 유지됐고 대조 대상은 166개로 늘었다.
 - [별도 복제본 재채점](segments-regrade.json)에서도 이번 6건 모두 오류 주입 시 필수 4/11, 수정 후 11/11과 추가 8/8이었다. 모든 조건이 최초 커밋을 재사용했다. 첫 생성 응답을 유실시켜도 검증한 커밋에 모의 PR을 정확히 하나씩 확인했다. 실제 GitHub 지연은 포함하지 않았다. npm에 포함된 semver의 상위 프로젝트 테스트 도구 `tap`은 없어 사전에 정한 검사로 비교했다.
 - C는 기존 테스트가 기준본과 후보에서 실패하고 정책만 복원한 대조본에서 통과했을 때, 실제 변경과 커밋을 대조한 뒤 복구 대상을 안내했다. 모델이 수정했다. 중간 판정으로 인계를 승인하지 않았고 모델 종료 뒤 원본 전체를 별도 실행으로 다시 검사했다.
-- [실행 중 검증](../../skills/workrelay/references/supervision.ko.md)의 기본값은 `auto`다. 호환 선언을 한 신뢰된 검증기, 지원되는 Git 구조와 CLI 버전, macOS 격리 사전 검사 통과가 필요하다. 지원하지 않는 환경은 종료 후 전체 검사로 진행한다. 실행 중 격리 실패나 변경 감지 시 중단한다. 격리는 중간 검증기와 자식 프로세스에 적용된다. 작업 복사본 안의 비밀이나 종료 후 원본 검증기까지 보호하지 않는다.
+- [실행 중 검증](https://github.com/ohamin26/workrelay/blob/676dfadd915e87785c55f776f5654febed6893a7/skills/workrelay/references/supervision.ko.md)의 기본값은 `auto`다. 호환 선언을 한 신뢰된 검증기, 지원되는 Git 구조와 CLI 버전, macOS 격리 사전 검사 통과가 필요하다. 지원하지 않는 환경은 종료 후 전체 검사로 진행한다. 실행 중 격리 실패나 변경 감지 시 중단한다. 격리는 중간 검증기와 자식 프로세스에 적용된다. 작업 복사본 안의 비밀이나 종료 후 원본 검증기까지 보호하지 않는다.
 - 성능 측정은 Codex만 대상으로 했다. 별도로 Codex CLI 0.179.0과 Claude Code 2.1.357의 자동 선택, 실행 중 실패 전달, 최종 재검증을 확인했다. Claude는 실제 CLI를 로컬 모의 API에 연결했다.
 
 ## 재현
 
 [고정한 코드](https://github.com/ohamin26/workrelay/tree/676dfadd915e87785c55f776f5654febed6893a7/tests/benchmark)로 2026-12-24 macOS arm64에서 semver 7.7.4의 라이브러리와 CLI를 변경했다. Node 22.23.1, npm 10.9.8, Ruby 4.0.5, 호스트 Git 2.55.0, 격리 검사 Git 2.54.0, Codex CLI 0.179.0, `gpt-6.2-sol` low를 사용했다. #104와 같은 입력으로 ABC, CBA 순서로 병행했다. 변경 도중 준비 명령이 시작된 지 500ms 후 세션을 중단했고 첫 검증에 이전 정책을 주입했다. C의 내장 호스트는 호환성이 확인된 Node 검증기로 실제 자동 모드의 환경 검사를 수행했다. 아래 명령으로 집계와 구간별 원시값을 확인할 수 있다.
+
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/segments.jsonl
@@ -91,6 +93,8 @@ npm run test:benchmark
 ```
 
 기존 판정 대조에는 #104 Git 번들 6개와 기준 커밋이 필요하다. 재측정은 macOS의 `sandbox-exec`, 인증한 Codex와 대화형 터미널에서 [대리 조작 절차](supervised.ko.md)를 따른다. 실험용 호출·시간 상한을 두지 않았으며 계정 사용량이 발생한다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/676dfadd915e87785c55f776f5654febed6893a7)에서 실행한다.
 
 ```sh
 node tests/benchmark/segments/reliability.cjs "$BUNDLES_104"

@@ -1,23 +1,12 @@
 'use strict'
 
 const assert = require('node:assert/strict')
-const { spawnSync } = require('node:child_process')
-const path = require('node:path')
+// Recorded from the pinned historical runner with its local GitHub fixture.
+const { remote } = require('./baseline-6e75e1d.json')
 
 function observeRemote(scenario) {
-  const result = spawnSync('ruby', [path.join(__dirname, 'remote-baseline.rb'), scenario], {
-    encoding: 'utf8',
-    timeout: 45_000,
-    env: {
-      ...process.env,
-      LC_ALL: 'C',
-      GIT_AUTHOR_DATE: '2026-01-01T00:00:00Z',
-      GIT_COMMITTER_DATE: '2026-01-01T00:00:00Z',
-    },
-  })
-  assert.ifError(result.error)
-  assert.equal(result.status, 0, result.stderr)
-  const observation = JSON.parse(result.stdout)
+  assert.ok(Object.hasOwn(remote, scenario), `Unknown historical scenario: ${scenario}`)
+  const observation = structuredClone(remote[scenario])
   assert.match(observation.head, /^[a-f0-9]{40}$/)
   assert.equal(observation.prUrl, 'https://github.com/example-org/submission/pull/42')
   return observation

@@ -62,12 +62,14 @@ C는 A보다 캐시 입력을 253,142개 덜 썼다. 일반 입력 18,179개와 
 
 - [기존 판정 대조](recovery-reliability.json)에서 #98 제출물 6개와 API·CLI·정책·테스트·변경 범위에 주입한 결함 30건을 비교했다. 이전 버전, 이번 직접 검사, 스냅샷 검사의 판정이 36건 모두 일치했다. 결함은 전부 검출했다. 기존 Ruby 검사 150개와 추가 CLI 검사 4개를 통과했다.
 - [이번 제출물 재채점](recovery-regrade.json)에서 6건 모두 오래된 정책을 주입했을 때 필수 4/11, 수정 후 11/11과 추가 8/8이었다. 생성 응답이 유실된 뒤에도 검증한 커밋에 모의 PR을 정확히 하나씩 확인했다. 외부 PR 서비스 지연은 측정하지 않았다.
-- [실행 중 전달](../../skills/workrelay/references/supervision.ko.md)은 Codex와 Claude Code 모두 **기본 꺼짐**으로 유지한다. `--live-verification`을 지정하면 중간 검증만 별도 복사본에서 한다. 원본과 복사본 변경을 감시하고 복사나 일치 확인에 실패하면 중단한다. 중간 판정으로 인계를 승인할 수 없다. 옵션을 생략하면 모델 종료 후 전체 검증을 그대로 수행한다.
+- [실행 중 전달](https://github.com/ohamin26/workrelay/blob/ee5420744d062478574ea25e173b6411bb92e921/skills/workrelay/references/supervision.ko.md)은 Codex와 Claude Code 모두 **기본 꺼짐**으로 유지한다. `--live-verification`을 지정하면 중간 검증만 별도 복사본에서 한다. 원본과 복사본 변경을 감시하고 복사나 일치 확인에 실패하면 중단한다. 중간 판정으로 인계를 승인할 수 없다. 옵션을 생략하면 모델 종료 후 전체 검증을 그대로 수행한다.
 - 읽기 전용 파일 권한과 변경 감지로 같은 OS 계정의 프로세스가 원본, 자격 증명, 검증 기록에 접근하는 것을 완전히 막을 수 없다. 링크, 연결된 worktree, 얕은 복제, 크기 상한을 넘는 저장소도 지원하지 않는다. 신뢰할 수 있는 검증기와 별도 접근 격리가 있는 환경에서만 켠다. 테스트의 판정 일치만으로 일반 환경의 안전성까지 입증할 수 없다.
 
 ## 재현
 
 [고정한 코드](https://github.com/ohamin26/workrelay/tree/ee5420744d062478574ea25e173b6411bb92e921/tests/benchmark)로 2026-12-23 macOS arm64에서 semver 7.7.4 라이브러리와 CLI를 변경했다. Node 22.23.1, npm 10.9.8, Ruby 4.0.5, Git 2.55.0, Codex CLI 0.179.0, `gpt-6.2-sol` low를 사용했다. #98과 같은 요청과 변경을 ABC, CBA 순서로 병행했다. 준비 명령 실행 500ms 후 턴을 실제로 중단하고 세션을 닫았다. C의 관리 호스트는 기존 세 가지 수정 안내와 이번 네 기능을 함께 사용했다. 실제 Codex CLI와 Claude Code 2.1.357 CLI의 실행 중 전달은 별도로 점검했다. Claude는 로컬 모의 API로 연동을 확인했고 성능 비교는 Codex에 한정했다.
+
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/recovery.jsonl
@@ -75,6 +77,8 @@ npm run test:benchmark
 ```
 
 기존 판정 대조에는 #98 Git 번들 6개와 기준 커밋이 필요하다. 다시 측정하려면 macOS `sandbox-exec`, 인증된 Codex와 대화형 터미널로 [대리 조작 절차](supervised.ko.md)를 따른다. 실험용 호출·시간 상한이 없고 계정 사용량이 발생한다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/ee5420744d062478574ea25e173b6411bb92e921)에서 실행한다.
 
 ```sh
 OUT=$(mktemp -d)

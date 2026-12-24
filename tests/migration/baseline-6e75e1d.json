@@ -1,0 +1,653 @@
+{
+  "revision": "6e75e1d7fe92a3b34138709376ff8e40301644f3",
+  "remote": {
+    "handoff": {
+      "head": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+      "prUrl": "https://github.com/example-org/submission/pull/42",
+      "steps": [
+        {
+          "label": "no open PR",
+          "code": 1,
+          "stdout": "{\"status\":\"no_pr\"}\n",
+          "stderr": "Error: No open PR matches; confirm publication authority and use --publish with a reviewed title and body.\n",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report"
+          ]
+        },
+        {
+          "label": "read-only confirmation",
+          "code": 0,
+          "stdout": "{\"status\":\"handed_off\",\"target\":\"example-org/submission\",\"base\":\"docs/reviewed\",\"branch\":\"feature/report\",\"verifiedHead\":\"f0b8b9b564c118a870a8fc2d007a420020a4ac5d\",\"prUrl\":\"https://github.com/example-org/submission/pull/42\"}\n",
+          "stderr": "",
+          "added": {
+            "review-report.full-review.handoff.json": {
+              "mode": 384,
+              "record": {
+                "status": "handed_off",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "verifiedHead": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+                "prUrl": "https://github.com/example-org/submission/pull/42",
+                "schemaVersion": 1,
+                "task": "review-report",
+                "run": "full-review",
+                "intakeSha256": "8083309a54d66e006ac6a76495cded3b109c29c48e23b173995e40613f6b2a46",
+                "planSha256": "f5c486ef9e15b977040aa55451b50886309d6b986610cd30fd8998eed6ce45cf"
+              }
+            },
+            "review-report.handoff-pin.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "8083309a54d66e006ac6a76495cded3b109c29c48e23b173995e40613f6b2a46",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report"
+              }
+            },
+            "review-report.handoff-pr.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "8083309a54d66e006ac6a76495cded3b109c29c48e23b173995e40613f6b2a46",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "prUrl": "https://github.com/example-org/submission/pull/42"
+              }
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "GET repos/example-org/submission/pulls/42"
+          ]
+        },
+        {
+          "label": "same receipt reused",
+          "code": 0,
+          "stdout": "{\"status\":\"handed_off\",\"target\":\"example-org/submission\",\"base\":\"docs/reviewed\",\"branch\":\"feature/report\",\"verifiedHead\":\"f0b8b9b564c118a870a8fc2d007a420020a4ac5d\",\"prUrl\":\"https://github.com/example-org/submission/pull/42\"}\n",
+          "stderr": "",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "GET repos/example-org/submission/pulls/42"
+          ]
+        }
+      ]
+    },
+    "handoff-delayed-listing": {
+      "head": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+      "prUrl": "https://github.com/example-org/submission/pull/42",
+      "steps": [
+        {
+          "label": "accepted create with lost response",
+          "code": 1,
+          "stdout": "{\"status\":\"blocked\"}\n",
+          "stderr": "Error: PR creation could not be confirmed from GitHub. No retry was sent; re-run handoff to reconcile. GitHub request failed. Check gh authentication and connectivity before retrying.\n",
+          "added": {
+            "review-report.handoff-pin.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "a7ddec60b9edeb64e55727a1342f16e251ce5cd6baf451c99e8c2f9f79659b51",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report"
+              }
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "POST repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/pulls"
+          ]
+        },
+        {
+          "label": "explicit publish retried while listing is stale",
+          "code": 1,
+          "stdout": "{\"status\":\"blocked\"}\n",
+          "stderr": "Error: PR creation could not be confirmed from GitHub. No retry was sent; re-run handoff to reconcile. GitHub request failed. Check gh authentication and connectivity before retrying.\n",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "POST repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/pulls"
+          ]
+        },
+        {
+          "label": "existing PR confirmed once listing catches up",
+          "code": 0,
+          "stdout": "{\"status\":\"handed_off\",\"target\":\"example-org/submission\",\"base\":\"docs/reviewed\",\"branch\":\"feature/report\",\"verifiedHead\":\"f0b8b9b564c118a870a8fc2d007a420020a4ac5d\",\"prUrl\":\"https://github.com/example-org/submission/pull/42\"}\n",
+          "stderr": "",
+          "added": {
+            "review-report.full-review.handoff.json": {
+              "mode": 384,
+              "record": {
+                "status": "handed_off",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "verifiedHead": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+                "prUrl": "https://github.com/example-org/submission/pull/42",
+                "schemaVersion": 1,
+                "task": "review-report",
+                "run": "full-review",
+                "intakeSha256": "a7ddec60b9edeb64e55727a1342f16e251ce5cd6baf451c99e8c2f9f79659b51",
+                "planSha256": "bddd2f8163b69f9de2ee66eb98e15b48016496e2ba02de44492a045c92b3700d"
+              }
+            },
+            "review-report.handoff-pr.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "a7ddec60b9edeb64e55727a1342f16e251ce5cd6baf451c99e8c2f9f79659b51",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "prUrl": "https://github.com/example-org/submission/pull/42"
+              }
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "GET repos/example-org/submission/pulls/42"
+          ]
+        }
+      ],
+      "remotePrCount": 1
+    },
+    "finish-codex": {
+      "head": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+      "prUrl": "https://github.com/example-org/submission/pull/42",
+      "steps": [
+        {
+          "label": "missing supervisor completion",
+          "code": 64,
+          "stdout": "",
+          "stderr": "Error: Choose the verified run from the selected supervisor.\n",
+          "added": {
+            "review-report.supervisor.lock": {
+              "mode": 384,
+              "record": null
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": []
+        },
+        {
+          "label": "completion belongs to other provider",
+          "code": 64,
+          "stdout": "",
+          "stderr": "Error: Choose the verified run from the selected supervisor.\n",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": []
+        },
+        {
+          "label": "chosen supervisor completion",
+          "code": 0,
+          "stdout": "{\"status\":\"handed_off\",\"target\":\"example-org/submission\",\"base\":\"docs/reviewed\",\"branch\":\"feature/report\",\"verifiedHead\":\"f0b8b9b564c118a870a8fc2d007a420020a4ac5d\",\"prUrl\":\"https://github.com/example-org/submission/pull/42\"}\n",
+          "stderr": "",
+          "added": {
+            "review-report.full-review.handoff.json": {
+              "mode": 384,
+              "record": {
+                "status": "handed_off",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "verifiedHead": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+                "prUrl": "https://github.com/example-org/submission/pull/42",
+                "schemaVersion": 1,
+                "task": "review-report",
+                "run": "full-review",
+                "intakeSha256": "3fd82d6863679a2335bc37025845ef84b0cff7eb3e1056d1933e85cfb2f1ed2a",
+                "planSha256": "f1fea508432be07a9715f84abe00ea2a7b287380c34bbbcdcbfe191b9e482ae3"
+              }
+            },
+            "review-report.handoff-pin.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "3fd82d6863679a2335bc37025845ef84b0cff7eb3e1056d1933e85cfb2f1ed2a",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report"
+              }
+            },
+            "review-report.handoff-pr.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "3fd82d6863679a2335bc37025845ef84b0cff7eb3e1056d1933e85cfb2f1ed2a",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "prUrl": "https://github.com/example-org/submission/pull/42"
+              }
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "GET repos/example-org/submission/pulls/42"
+          ]
+        }
+      ]
+    },
+    "finish-claude": {
+      "head": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+      "prUrl": "https://github.com/example-org/submission/pull/42",
+      "steps": [
+        {
+          "label": "missing supervisor completion",
+          "code": 64,
+          "stdout": "",
+          "stderr": "Error: Choose the verified run from the selected supervisor.\n",
+          "added": {
+            "review-report.supervisor.lock": {
+              "mode": 384,
+              "record": null
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": []
+        },
+        {
+          "label": "completion belongs to other provider",
+          "code": 64,
+          "stdout": "",
+          "stderr": "Error: Choose the verified run from the selected supervisor.\n",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": []
+        },
+        {
+          "label": "chosen supervisor completion",
+          "code": 0,
+          "stdout": "{\"status\":\"handed_off\",\"target\":\"example-org/submission\",\"base\":\"docs/reviewed\",\"branch\":\"feature/report\",\"verifiedHead\":\"f0b8b9b564c118a870a8fc2d007a420020a4ac5d\",\"prUrl\":\"https://github.com/example-org/submission/pull/42\"}\n",
+          "stderr": "",
+          "added": {
+            "review-report.full-review.handoff.json": {
+              "mode": 384,
+              "record": {
+                "status": "handed_off",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "verifiedHead": "f0b8b9b564c118a870a8fc2d007a420020a4ac5d",
+                "prUrl": "https://github.com/example-org/submission/pull/42",
+                "schemaVersion": 1,
+                "task": "review-report",
+                "run": "full-review",
+                "intakeSha256": "1a31a8d553e9ce4b6715ff53daf72e598ee6cd76b4c302c4eb9b26f135f0a24f",
+                "planSha256": "bdd294a6d389c9827ef42c7632ad53fa0c8d67b0448926b09271dd35d7b7bfd1"
+              }
+            },
+            "review-report.handoff-pin.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "1a31a8d553e9ce4b6715ff53daf72e598ee6cd76b4c302c4eb9b26f135f0a24f",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report"
+              }
+            },
+            "review-report.handoff-pr.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "1a31a8d553e9ce4b6715ff53daf72e598ee6cd76b4c302c4eb9b26f135f0a24f",
+                "target": "example-org/submission",
+                "base": "docs/reviewed",
+                "branch": "feature/report",
+                "prUrl": "https://github.com/example-org/submission/pull/42"
+              }
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET repos/example-org/submission",
+            "GET repos/example-org/submission/pulls",
+            "GET repos/example-org/submission/git/ref/heads/docs/reviewed",
+            "GET repos/example-org/submission/git/ref/heads/feature/report",
+            "GET repos/example-org/submission/pulls/42"
+          ]
+        }
+      ]
+    },
+    "merge": {
+      "head": "f2e27adc18cceeb44c22052b56a6953d7015e7a4",
+      "prUrl": "https://github.com/example-org/submission/pull/42",
+      "steps": [
+        {
+          "label": "missing separate approval",
+          "code": 1,
+          "stdout": "{\"prUrl\":\"https://github.com/example-org/submission/pull/42\",\"verifiedHead\":\"f2e27adc18cceeb44c22052b56a6953d7015e7a4\",\"status\":\"approval_required\"}\n",
+          "stderr": "Error: No merge requested. Supply a separate trusted approval for this PR and commit.\n",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET graphql",
+            "GET repos/example-org/submission/rules/branches/main?per_page=100",
+            "GET repos/example-org/submission/rulesets/9",
+            "READ required checks",
+            "GET repos/example-org/submission/compare/4445dd3e9f074c7fde49d1425d18bc25ba3bbd99...f2e27adc18cceeb44c22052b56a6953d7015e7a4?per_page=1",
+            "GET graphql"
+          ]
+        },
+        {
+          "label": "approval for a different PR",
+          "code": 1,
+          "stdout": "",
+          "stderr": "Error: Separate approval must match the exact handed-off PR URL and verified commit.\n",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": []
+        },
+        {
+          "label": "submitted but not independently confirmed",
+          "code": 1,
+          "stdout": "{\"prUrl\":\"https://github.com/example-org/submission/pull/42\",\"verifiedHead\":\"f2e27adc18cceeb44c22052b56a6953d7015e7a4\",\"status\":\"unconfirmed\"}\n",
+          "stderr": "Error: The remote merge was not confirmed. Re-run without approval to observe; do not resend.\n",
+          "added": {
+            "review-report.merge-attempt.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "da7f07be697433df52a1f674f1fe99d50ef87051968000a0978e62e4b4fa9295",
+                "target": "example-org/submission",
+                "base": "main",
+                "branch": "feature/report",
+                "prUrl": "https://github.com/example-org/submission/pull/42",
+                "run": "verified",
+                "planSha256": "f55610570c4af16c918be533b908c4ddb1d269bdfc364d9a420424471072234f",
+                "verifiedHead": "f2e27adc18cceeb44c22052b56a6953d7015e7a4",
+                "status": "attempt_reserved",
+                "baseSha": "4445dd3e9f074c7fde49d1425d18bc25ba3bbd99",
+                "mergeMethod": "squash"
+              }
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET graphql",
+            "GET repos/example-org/submission/rules/branches/main?per_page=100",
+            "GET repos/example-org/submission/rulesets/9",
+            "READ required checks",
+            "GET repos/example-org/submission/compare/4445dd3e9f074c7fde49d1425d18bc25ba3bbd99...f2e27adc18cceeb44c22052b56a6953d7015e7a4?per_page=1",
+            "GET graphql",
+            "GET graphql",
+            "GET repos/example-org/submission/rules/branches/main?per_page=100",
+            "GET repos/example-org/submission/rulesets/9",
+            "READ required checks",
+            "GET repos/example-org/submission/compare/4445dd3e9f074c7fde49d1425d18bc25ba3bbd99...f2e27adc18cceeb44c22052b56a6953d7015e7a4?per_page=1",
+            "GET graphql",
+            "GET graphql",
+            "PUT repos/example-org/submission/pulls/42/merge",
+            "GET graphql",
+            "GET repos/example-org/submission/rules/branches/main?per_page=100",
+            "GET repos/example-org/submission/rulesets/9",
+            "READ required checks",
+            "GET repos/example-org/submission/compare/4445dd3e9f074c7fde49d1425d18bc25ba3bbd99...f2e27adc18cceeb44c22052b56a6953d7015e7a4?per_page=1",
+            "GET graphql"
+          ]
+        },
+        {
+          "label": "repeat approval after unconfirmed submission",
+          "code": 1,
+          "stdout": "{\"prUrl\":\"https://github.com/example-org/submission/pull/42\",\"verifiedHead\":\"f2e27adc18cceeb44c22052b56a6953d7015e7a4\",\"status\":\"unconfirmed\"}\n",
+          "stderr": "Error: An attempt or merge receipt exists but GitHub does not confirm a merge. Inspect it; no new request was sent.\n",
+          "added": {},
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET graphql",
+            "GET repos/example-org/submission/rules/branches/main?per_page=100",
+            "GET repos/example-org/submission/rulesets/9",
+            "READ required checks",
+            "GET repos/example-org/submission/compare/4445dd3e9f074c7fde49d1425d18bc25ba3bbd99...f2e27adc18cceeb44c22052b56a6953d7015e7a4?per_page=1",
+            "GET graphql"
+          ]
+        },
+        {
+          "label": "confirmed remote merge",
+          "code": 0,
+          "stdout": "{\"prUrl\":\"https://github.com/example-org/submission/pull/42\",\"verifiedHead\":\"f2e27adc18cceeb44c22052b56a6953d7015e7a4\",\"status\":\"merged\",\"mergeSha\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}\n",
+          "stderr": "",
+          "added": {
+            "review-report.verified.merge.json": {
+              "mode": 384,
+              "record": {
+                "schemaVersion": 1,
+                "task": "review-report",
+                "intakeSha256": "da7f07be697433df52a1f674f1fe99d50ef87051968000a0978e62e4b4fa9295",
+                "target": "example-org/submission",
+                "base": "main",
+                "branch": "feature/report",
+                "prUrl": "https://github.com/example-org/submission/pull/42",
+                "run": "verified",
+                "planSha256": "f55610570c4af16c918be533b908c4ddb1d269bdfc364d9a420424471072234f",
+                "verifiedHead": "f2e27adc18cceeb44c22052b56a6953d7015e7a4",
+                "status": "merged",
+                "mergeSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+              }
+            }
+          },
+          "removed": [],
+          "modified": [],
+          "requests": [
+            "GET graphql",
+            "GET repos/example-org/submission/pulls/42"
+          ]
+        }
+      ]
+    }
+  },
+  "supervisor": {
+    "codex": {
+      "verification-recorded": {
+        "termination": "SIGKILL",
+        "actions": [
+          "verify",
+          "revision"
+        ],
+        "verificationCount": 1,
+        "verification": "blocked",
+        "requiredFailures": [
+          "data"
+        ],
+        "checkpointReferencesVerification": false,
+        "repairCount": 0,
+        "repairAttempt": null,
+        "checkpointResume": [
+          {
+            "exit": 64,
+            "stdout": "",
+            "stderr": "Error: Identify the latest verification run before resuming.\n"
+          },
+          {
+            "exit": 64,
+            "stdout": "",
+            "stderr": "Error: Identify the latest verification run before resuming.\n"
+          }
+        ],
+        "feedbackReplay": [],
+        "githubCalls": 0
+      },
+      "repair-assigned": {
+        "termination": "SIGKILL",
+        "actions": [
+          "verify",
+          "revision"
+        ],
+        "verificationCount": 1,
+        "verification": "blocked",
+        "requiredFailures": [
+          "data"
+        ],
+        "checkpointReferencesVerification": true,
+        "repairCount": 1,
+        "repairAttempt": 1,
+        "checkpointResume": [
+          {
+            "exit": 0,
+            "stdout": "{\"status\":\"recovered\",\"publicationAuthority\":\"not_granted\"}\n",
+            "stderr": ""
+          },
+          {
+            "exit": 0,
+            "stdout": "{\"status\":\"recovered\",\"publicationAuthority\":\"not_granted\"}\n",
+            "stderr": ""
+          }
+        ],
+        "feedbackReplay": [
+          {
+            "action": "stop",
+            "reason": "already_assigned",
+            "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+          },
+          {
+            "action": "stop",
+            "reason": "already_assigned",
+            "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+          }
+        ],
+        "githubCalls": 0
+      }
+    },
+    "claude": {
+      "verification-recorded": {
+        "termination": "SIGKILL",
+        "actions": [
+          "verify",
+          "revision"
+        ],
+        "verificationCount": 1,
+        "verification": "blocked",
+        "requiredFailures": [
+          "data"
+        ],
+        "checkpointReferencesVerification": false,
+        "repairCount": 0,
+        "repairAttempt": null,
+        "checkpointResume": [
+          {
+            "exit": 64,
+            "stdout": "",
+            "stderr": "Error: Identify the latest verification run before resuming.\n"
+          },
+          {
+            "exit": 64,
+            "stdout": "",
+            "stderr": "Error: Identify the latest verification run before resuming.\n"
+          }
+        ],
+        "feedbackReplay": [],
+        "githubCalls": 0
+      },
+      "repair-assigned": {
+        "termination": "SIGKILL",
+        "actions": [
+          "verify",
+          "revision"
+        ],
+        "verificationCount": 1,
+        "verification": "blocked",
+        "requiredFailures": [
+          "data"
+        ],
+        "checkpointReferencesVerification": true,
+        "repairCount": 1,
+        "repairAttempt": 1,
+        "checkpointResume": [
+          {
+            "exit": 0,
+            "stdout": "{\"status\":\"recovered\",\"publicationAuthority\":\"not_granted\"}\n",
+            "stderr": ""
+          },
+          {
+            "exit": 0,
+            "stdout": "{\"status\":\"recovered\",\"publicationAuthority\":\"not_granted\"}\n",
+            "stderr": ""
+          }
+        ],
+        "feedbackReplay": [
+          {
+            "action": "stop",
+            "reason": "already_assigned",
+            "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+          },
+          {
+            "action": "stop",
+            "reason": "already_assigned",
+            "nextAction": "Inspect the existing repair with its owner; do not dispatch it again."
+          }
+        ],
+        "githubCalls": 0
+      }
+    }
+  }
+}

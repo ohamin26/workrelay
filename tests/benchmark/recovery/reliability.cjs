@@ -7,10 +7,11 @@ const path = require('node:path');
 const { run } = require('../efficient/reliability.cjs');
 
 function gradeSnapshot(work) {
-  const output = execFileSync('ruby', [
-    path.join(__dirname, 'snapshot.rb'), work, process.execPath
+  const output = execFileSync(process.execPath, [
+    require.resolve('../../qualification/snapshot.cjs'), work, process.execPath
   ], { cwd: work, env: { PATH: process.env.PATH }, encoding: 'utf8', timeout: 120_000 });
-  const { result, input } = JSON.parse(output);
+  const { result, input, isolated } = JSON.parse(output);
+  assert.equal(isolated, true, 'Expected OS-isolated verification');
   return { acceptance: result, input };
 }
 
@@ -35,4 +36,4 @@ if (require.main === module) {
   console.log(JSON.stringify(run(fs.realpathSync(args[0]), baseline), null, 2));
 }
 
-module.exports = { baseline };
+module.exports = { baseline, gradeSnapshot };

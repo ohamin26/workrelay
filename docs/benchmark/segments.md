@@ -77,12 +77,14 @@ Against C in #104, machine time fell 9.38 seconds and time excluding the queue f
 - [Replaying #104](segments-reliability.json) covered six prior submissions and 30 injected API, CLI, policy, test and scope defects. The baseline, current direct and isolated checks agreed on all 36 input fingerprints and verdicts. All 30 faults were detected. The comparison retained 162 Ruby cases and covered 166 current cases.
 - [Regrading fresh clones](segments-regrade.json) reproduced 4/11 on the stale policy and 11/11 plus 8/8 after repair for all six new submissions. Each retained its first commit and confirmed exactly one mock PR on the verified commit despite a lost creation response. Live GitHub latency was excluded. The npm fixture lacked the upstream test tool `tap`. The comparison used the predefined checks.
 - In C, the existing test failed on the baseline and candidate but passed after restoring the policy alone in a control copy. The host checked the changed file and commit before suggesting a target. The model made the repair. Only a fresh full check on the original checkout after model exit authorized handoff.
-- [Live verification](../../skills/workrelay/references/supervision.md) defaults to `auto`. It requires a trusted validator declaring compatibility, a supported Git layout and CLI version, and a working macOS isolation probe. Unsupported environments retain post-exit verification. An isolation error or detected mutation during a live check stops the run. Isolation covers the intermediate validator and descendants. Keep secrets outside the snapshot and separately protect final validation on the original checkout.
+- [Live verification](https://github.com/ohamin26/workrelay/blob/676dfadd915e87785c55f776f5654febed6893a7/skills/workrelay/references/supervision.md) defaults to `auto`. It requires a trusted validator declaring compatibility, a supported Git layout and CLI version, and a working macOS isolation probe. Unsupported environments retain post-exit verification. An isolation error or detected mutation during a live check stops the run. Isolation covers the intermediate validator and descendants. Keep secrets outside the snapshot and separately protect final validation on the original checkout.
 - Performance measurements cover Codex only. Separate smoke tests verified automatic selection, in-turn failure delivery and final verification with Codex CLI 0.179.0 and Claude Code 2.1.357. The real Claude CLI used a local mock API.
 
 ## Reproduction
 
 The [frozen implementation](https://github.com/ohamin26/workrelay/tree/676dfadd915e87785c55f776f5654febed6893a7/tests/benchmark) ran on 2026-12-24 on macOS arm64 with semver 7.7.4, Node 22.23.1, npm 10.9.8, Ruby 4.0.5, host Git 2.55.0, isolated Git 2.54.0, Codex CLI 0.179.0 and `gpt-6.2-sol` on low effort. The same library and CLI task as #104 ran concurrently in ABC and CBA order. The session closed 500 ms after the readiness command started during the change. The first verification injected the old policy. C's embedded host ran the automatic capability checks with a known compatible Node validator. Recompute totals and per-run intervals with the following commands.
+
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/segments.jsonl
@@ -91,6 +93,8 @@ npm run test:benchmark
 ```
 
 Historical comparison requires all six #104 Git bundles and the reference commit. Live replication uses macOS `sandbox-exec`, authenticated Codex and an interactive terminal following the [proxy procedure](supervised.md). There is no experimental call or time cap. Account usage applies.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/676dfadd915e87785c55f776f5654febed6893a7).
 
 ```sh
 node tests/benchmark/segments/reliability.cjs "$BUNDLES_104"

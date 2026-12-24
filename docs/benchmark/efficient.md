@@ -55,7 +55,9 @@ The [frozen implementation](https://github.com/ohamin26/workrelay/tree/74caf761a
 
 A and B followed the [manual procedure](operator.md). In C the host recorded approved inputs and checkpoints. The product supervisor decided when to recover or repair. Codex edited the code. Repair prompts retained the full active criteria and failure evidence, removing only identical fields with a matching ID. Direct handoff required full revalidation, reviewed fixed text and explicit mock publication authority. The `directMs` interval is already included in `auto-verify`. The experiment excludes model-written PR descriptions and separate publication approval waits.
 
-The [host commands](../../skills/workrelay/references/supervision.md) support Codex and Claude Code. A separate live Codex CLI check confirmed repair and completion. The real Claude Code 2.1.357 CLI wrote a file and reported completion against a local mock API. Test doubles covered recovery, repair and handoff. We did not measure live Claude model performance.
+The [host commands](https://github.com/ohamin26/workrelay/blob/74caf761ac3ae9c1bc979341fb9166d0d80a4009/skills/workrelay/references/supervision.md) support Codex and Claude Code. A separate live Codex CLI check confirmed repair and completion. The real Claude Code 2.1.357 CLI wrote a file and reported completion against a local mock API. Test doubles covered recovery, repair and handoff. We did not measure live Claude model performance.
+
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/efficient.jsonl
@@ -64,6 +66,8 @@ npm run test:benchmark
 ```
 
 The historical comparison requires the six original #84 Git bundles and reference commit. Live runs require an isolated environment with authenticated Codex, an interactive terminal and macOS `sandbox-exec`. Follow the [operator procedure](supervised.md). The experiment imposes no time or call cap and consumes account usage.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/74caf761ac3ae9c1bc979341fb9166d0d80a4009).
 
 ```sh
 node tests/benchmark/efficient/reliability.cjs "$BUNDLES_84"

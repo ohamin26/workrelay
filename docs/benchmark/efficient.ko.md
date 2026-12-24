@@ -55,7 +55,9 @@ C는 A보다 캐시 입력이 105,745개 줄고 일반 입력과 출력은 각�
 
 A·B는 [수동 절차](operator.ko.md)를 따랐다. C에서는 호스트가 승인된 요청·변경과 체크포인트를 기록했다. 제품 감독기가 복구와 수정 여부를 결정하고 Codex가 코드 수정을 맡았다. 수정 요청에는 현재 기준 전체와 실패 근거를 전달하고, 같은 ID에서 내용까지 일치하는 중복 필드만 줄였다. 전체 재검증 후 검토한 고정 문안과 모의 게시 권한으로 직접 인계했다. 인계 시간 `directMs`는 `auto-verify`에 포함돼 있다. 모델이 PR 문안을 작성하거나 별도 게시 승인을 기다리는 경우는 측정하지 않았다.
 
-[호스트 명령](../../skills/workrelay/references/supervision.ko.md)은 Codex와 Claude Code를 지원한다. 실제 Codex CLI의 수정과 완료를 별도로 확인했다. Claude Code 2.1.357은 로컬 모의 API에 연결한 실제 CLI의 파일 쓰기와 완료 신호, 테스트 대역을 통한 복구·수정·인계를 확인했다. Claude 실모델의 시간이나 토큰을 측정하지 않았다.
+[호스트 명령](https://github.com/ohamin26/workrelay/blob/74caf761ac3ae9c1bc979341fb9166d0d80a4009/skills/workrelay/references/supervision.ko.md)은 Codex와 Claude Code를 지원한다. 실제 Codex CLI의 수정과 완료를 별도로 확인했다. Claude Code 2.1.357은 로컬 모의 API에 연결한 실제 CLI의 파일 쓰기와 완료 신호, 테스트 대역을 통한 복구·수정·인계를 확인했다. Claude 실모델의 시간이나 토큰을 측정하지 않았다.
+
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
 
 ```sh
 node tests/benchmark/operator/report.cjs docs/benchmark/efficient.jsonl
@@ -64,6 +66,8 @@ npm run test:benchmark
 ```
 
 과거 판정 재현에는 #84의 원본 Git 번들 6개가 있는 디렉터리와 기준 커밋이 필요하다. 라이브 재실행은 인증된 Codex, 대화형 터미널, macOS `sandbox-exec`가 있는 격리 환경에서 [대리 조작 절차](supervised.ko.md)를 따른다. 실험용 호출·시간 상한은 없고 계정 사용량이 발생한다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/74caf761ac3ae9c1bc979341fb9166d0d80a4009)에서 실행한다.
 
 ```sh
 node tests/benchmark/efficient/reliability.cjs "$BUNDLES_84"

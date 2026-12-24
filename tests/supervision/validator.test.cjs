@@ -254,21 +254,30 @@ printf '%s\\n' '[]'
   }
 });
 
-test('an installed Homebrew Ruby can still run an external isolated validator', async t => {
-  if (process.platform !== 'darwin') return;
-  const ruby = spawnSync('which', ['ruby'], {encoding:'utf8'}).stdout.trim();
-  if (!ruby || !/\/Cellar\/ruby[^/]*\/[\d._]+\/bin\/ruby$/.test(fs.realpathSync(ruby))) return;
-  const { work, shell, worker, Validator, isolationAvailable } = fixture(t);
+const externalRuby = process.env.WORKRELAY_EXTERNAL_RUBY_VALIDATOR;
+test('an explicitly selected Homebrew Ruby can run an external isolated validator', {
+  skip: !externalRuby || process.platform !== 'darwin',
+}, async t => {
+  assert.ok(path.isAbsolute(externalRuby), 'Expected an absolute path to the external interpreter.');
+  const interpreter = fs.realpathSync(externalRuby);
+  assert.match(interpreter, /\/Cellar\/ruby[^/]*\/[\d._]+\/bin\/ruby$/);
+  const { root, work, shell, worker, Validator, isolationAvailable } = fixture(t);
+  const bin = path.join(root, 'external-bin');
+  fs.mkdirSync(bin, { mode: 0o700 });
+  fs.symlinkSync(interpreter, path.join(bin, 'ruby'));
+  const previousPath = process.env.PATH;
+  t.after(() => {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+  });
+  process.env.PATH = bin + path.delimiter + (previousPath ?? '');
   fs.writeFileSync(shell, `#!/usr/bin/env ruby
 # workrelay: isolated-v1
 require 'json'
 abort unless ENV['WORKRELAY_ISOLATED'] == '1' && JSON.parse(STDIN.read).key?('criteria')
 puts JSON.generate([])
 `);
-  if (!await isolationAvailable(shell)) {
-    assert.notEqual(process.env.WORKRELAY_REQUIRE_ISOLATION, '1');
-    return;
-  }
+  assert.equal(await isolationAvailable(shell), true, 'Expected macOS validator isolation for this compatibility check.');
   const validator = new Validator(work, shell, worker);
   assert.equal(await validator.liveEnabled('claude', 'on'), true);
   const report = await validator.verify({run:'external', criteria:[], planSha256:'1'.repeat(64), provisional:true});

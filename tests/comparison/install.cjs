@@ -62,14 +62,12 @@ function copyWithBothHosts(installer, home) {
 }
 
 function archives(directory) {
-  const r = path.join(directory, 'archive-r');
-  fs.mkdirSync(r);
-  execFileSync(process.execPath, [path.join(root, 'scripts/pack-workrelay.cjs'), '--out-dir', r], {
-    cwd: r, stdio: 'pipe', timeout: 60_000
-  });
-  const baseline = fs.readdirSync(r).filter(name => name.endsWith('.tgz'));
-  assert.equal(baseline.length, 1);
-  return { R: path.join(r, baseline[0]), TS: pack('ts', directory), TG: pack('tg', directory) };
+  // Do not label the new default Node artifact as a historical Ruby build.
+  const baseline = process.argv[2];
+  if (!baseline) throw new Error('Supply a trusted pre-cutover Ruby tarball from the archived comparison commit.');
+  const files = execFileSync('tar', ['-tzf', path.resolve(baseline)], { encoding:'utf8' }).split('\n');
+  assert.ok(files.includes('package/skills/workrelay/scripts/verify.rb'));
+  return { R: path.resolve(baseline), TS: pack('ts', directory), TG: pack('tg', directory) };
 }
 
 function extract(directory, paths) {

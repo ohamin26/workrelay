@@ -1,11 +1,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
-const path = require('node:path');
 const { test } = require('node:test');
 
-const fixture = path.join(__dirname, 'supervisor-crash.rb');
+const { supervisor } = require('./baseline-6e75e1d.json');
 
 const rejectedResume = {
   exit: 64,
@@ -29,7 +27,6 @@ const existingAssignment = {
 const cases = [
   {
     boundary: 'verification-recorded',
-    recoveryTarget: 'restore summary and continue to feedback with the recorded run',
     legacy: {
       checkpointReferencesVerification: false,
       repairCount: 0,
@@ -40,7 +37,6 @@ const cases = [
   },
   {
     boundary: 'repair-assigned',
-    recoveryTarget: 'reuse the existing repair slot and deliver it once',
     legacy: {
       checkpointReferencesVerification: true,
       repairCount: 1,
@@ -52,17 +48,9 @@ const cases = [
 ];
 
 for (const provider of ['codex', 'claude']) {
-  for (const { boundary, legacy, recoveryTarget } of cases) {
-    test(`Ruby ${provider} supervisor baseline at ${boundary}`, (context) => {
-      const { error, status, signal, stdout, stderr } = spawnSync('ruby', [fixture, boundary, provider], {
-        encoding: 'utf8',
-        timeout: 30_000,
-      });
-      assert.ifError(error);
-      assert.equal(signal, null);
-      assert.equal(status, 0, stderr || stdout);
-      assert.equal(stderr, '');
-      assert.deepEqual(JSON.parse(stdout), {
+  for (const { boundary, legacy } of cases) {
+    test(`Recorded Ruby ${provider} supervisor baseline at ${boundary}`, () => {
+      assert.deepEqual(supervisor[provider][boundary], {
         termination: 'SIGKILL',
         actions: ['verify', 'revision'],
         verificationCount: 1,
@@ -71,7 +59,6 @@ for (const provider of ['codex', 'claude']) {
         githubCalls: 0,
         ...legacy,
       });
-      context.diagnostic(`Pending stage 5 recovery: ${recoveryTarget}.`);
     });
   }
 }

@@ -9,9 +9,10 @@ const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 
-const scripts = path.resolve(__dirname, '../../skills/workrelay/scripts');
 const providerScript = path.join(__dirname, 'local-provider.cjs');
-const runtime = process.env.WORKRELAY_MIGRATION_LOCAL_RUNTIME;
+const runtime = process.env.WORKRELAY_MIGRATION_LOCAL_RUNTIME
+  ? path.resolve(process.env.WORKRELAY_MIGRATION_LOCAL_RUNTIME)
+  : path.resolve(__dirname, '../../.candidate/common/workrelay.cjs');
 const source = 'Inspect the synthetic report. 한글\n';
 const task = 'local-contract';
 const target = { target: 'example/synthetic', base: 'main' };
@@ -23,8 +24,8 @@ const notes = {
 const digest = value => createHash('sha256').update(value).digest('hex');
 const quote = value => "'" + value.replaceAll("'", "'\"'\"'") + "'";
 
-// Run both runtimes through the same entry point contract. Build an independent
-// fixture for every scenario. All digest assertions use the actual record bytes.
+// Exercise the Node CLI in an independent fixture for every scenario.
+// All digest assertions use the actual record bytes.
 function fixture(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-local-contract-')));
   const records = path.join(root, 'records');
@@ -73,8 +74,7 @@ function fixture(t) {
     return result.stdout.trim();
   }
   function cli(command, args = [], { status = 0, diagnostic } = {}) {
-    const entry = runtime ? [path.resolve(runtime), command] : [path.join(scripts, command + '.rb')];
-    const result = spawn(runtime ? process.execPath : 'ruby', [...entry, ...args]);
+    const result = spawn(process.execPath, [runtime, command, ...args]);
     assert.equal(result.status, status, `${command} ${args[0] || ''}\n${result.stdout}\n${result.stderr}`);
     if (diagnostic) assert.match(result.stderr, diagnostic);
     else assert.equal(result.stderr, '', `${command} wrote an unexpected diagnostic`);

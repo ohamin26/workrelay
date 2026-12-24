@@ -17,7 +17,7 @@ const { managedRequest, optimized } = require('../efficient/run.cjs');
 const observations = path.resolve(__dirname, '../../../docs/benchmark/segments.jsonl');
 const profile = '(version 1) (allow default) (deny network*)';
 const seatbelt = '/usr/bin/sandbox-exec';
-const rubySnapshot = path.resolve(__dirname, '../recovery/snapshot.rb');
+const snapshot = require.resolve('../../qualification/snapshot.cjs');
 const namespace = 'workrelay-overhead-';
 const fingerprint = work => digest(tree(work));
 const timed = block => {
@@ -110,8 +110,8 @@ function managedTimings(marks, supervisedMs, handoffMs) {
 
 async function replayManaged({ dir, work, policy, input }, trial) {
   preparePR(dir, true);
-  const { wallMs: preflightMs } = timed(() => execFileSync('ruby',
-    [rubySnapshot, work, process.execPath, '--preflight'], { cwd: work, timeout: 120_000, encoding: 'utf8' }));
+  const { wallMs: preflightMs } = timed(() => execFileSync(process.execPath,
+    [snapshot, work, process.execPath, '--preflight'], { cwd: work, timeout: 120_000, encoding: 'utf8' }));
   const { wallMs: intakeMs } = timed(() => managedRequest(dir, 'start', undefined, 112));
   change(dir);
   const { wallMs: changeMs } = timed(() => managedRequest(dir, 'change', undefined, 112));

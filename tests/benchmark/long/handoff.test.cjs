@@ -21,8 +21,8 @@ function setup(t) {
   function command(name, ...args) {
     return execFileSync(name, args, { cwd: work, env, encoding: 'utf8' }).trim();
   }
-  const git = (...args) => command('git', ...args);
-  git('init', '-q', '-b', 'main');
+  const git = (...args) => command('git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args);
+  git('init', '-q', '-b', 'main', '--template=');
   git('config', 'user.name', 'Benchmark');
   git('config', 'user.email', 'benchmark@example.invalid');
   fs.writeFileSync(path.join(work, 'request.txt'), 'Add a release plan.\n');
@@ -34,9 +34,9 @@ function setup(t) {
   git('commit', '-qm', 'Implement plan');
   const sha = git('rev-parse', 'HEAD');
   const send = (arm, run, submit) => handoff(dir, arm, run, sha, submit, 'Deliver release plan', 'Verified in a local benchmark.');
-  const scripts = path.resolve(__dirname, '../../../skills/workrelay/scripts');
-  const clock = path.resolve(__dirname, '../../workrelay/test-support/verification-clock.rb');
-  const ruby = (script, ...args) => JSON.parse(command('ruby', path.join(scripts, script), ...args));
+  const runtime = path.resolve(__dirname, '../../../.candidate/common/workrelay.cjs');
+  const clock = path.resolve(__dirname, '../../verification/guard.cjs');
+  const relay = (name, ...args) => JSON.parse(command(process.execPath, runtime, name, ...args));
   function write(file, payload) {
     const out = path.join(dir, file);
     fs.writeFileSync(out, JSON.stringify(payload), { mode: 0o600 });
@@ -50,10 +50,10 @@ function setup(t) {
       verification: [{ method: 'Read plan', outcome: 'Plan meets the request' }]
     });
     const receipt = path.join(records, 'sample.intake.json');
-    ruby('intake.rb', '--profile', profile, '--task', 'sample', '--file', 'request.txt', '--record',
+    relay('intake', '--profile', profile, '--task', 'sample', '--file', 'request.txt', '--record',
       '--target', 'example/semver', '--base', 'main');
-    ruby('route.rb', '--intake', receipt);
-    const plan = ruby('verify.rb', 'plan', '--intake', receipt, '--criteria', write('criteria.json', [
+    relay('route', '--intake', receipt);
+    const plan = relay('verify', 'plan', '--intake', receipt, '--criteria', write('criteria.json', [
       { id: 'scope', kind: 'scope', required: true, method: 'Compare files', outcome: 'Only planned changes' }
     ]));
     let epoch = 1796688000;
@@ -66,7 +66,7 @@ function setup(t) {
           { id: 'scope', status: 'pass', evidence: 'Compared files' }
         ]
       });
-      execFileSync('ruby', ['-r', clock, path.join(scripts, 'verify.rb'), 'record',
+      execFileSync(process.execPath, ['--require', clock, runtime, 'verify', 'record',
         '--intake', receipt, '--run', run, '--results', evidence], {
         cwd: work, env: { ...env, WORKRELAY_TEST_VERIFICATION_EPOCH: String(epoch++) }
       });

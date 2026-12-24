@@ -65,12 +65,13 @@ test('real host management and verified direct handoff retain all checks and onl
     },
     append: row => turns.push(row)
   }, {
+    prepareObservation: () => ({}),
     verify: (dir, run) => {
       const fail = ++validations === 1;
       const sha = revision(dir);
       const checks = ids.map(id => ({ id, status: fail && id === 'policy' ? 'fail' : 'pass', evidence: 'Fixture result' }));
       appendEvent(dir, { verb: 'verify', run, revision: sha, passed: fail ? 4 : 11, total: 11 });
-      return { revision: sha, checks };
+      return { revision: sha, head: sha, checks };
     }
   });
   assert.equal(result.state, 'verified');
@@ -137,13 +138,16 @@ for (const scenario of ['repair', 'provisional', 'invalid', 'extra prose', 'chan
       },
       append: row => turns.push(row)
     }, {
+      prepareObservation: (_dir, { kind }) => {
+        if (kind === 'snapshot' && scenario === 'repair') fs.writeFileSync(injected, 'defect');
+        return {};
+      },
       verify: (dir, run, timing, provisional) => {
         const early = !phases.includes('close');
         assert.equal(Boolean(provisional), early);
         phases.push('verify');
         const fail = early && scenario === 'repair';
         if (!early && scenario === 'repair') assert.ok(Number.isSafeInteger(timing.repairMs));
-        if (fail) fs.writeFileSync(injected, 'defect');
         const sha = revision(dir);
         const checks = ['profile-1', 'api', 'cli', 'policy', 'tests', 'scope'].map(id =>
           ({ id, status: fail && ['policy', 'tests'].includes(id) ? 'fail' : 'pass', evidence: 'Fixture result' }));

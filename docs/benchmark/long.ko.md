@@ -64,12 +64,16 @@
 
 저장소 루트에서 새 모델 호출 없이 측정값과 검증 절차를 확인한다.
 
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
+
 ```sh
 node tests/benchmark/long/report.cjs docs/benchmark/long.jsonl
 npm run test:benchmark
 ```
 
 새로 실행하려면 위 환경의 별도 전체 클론과 인증된 Codex, 일반 Node 설치 트리의 동일 npm 배포본, macOS의 `sandbox-exec`가 필요하다. 민감한 자료가 없는 격리된 환경에서 실행한다. `--live`는 **호출 횟수와 전체 시간에 상한 없이 계정 사용량이 발생**한다. 폴더는 비공개로 보관한다.
+
+아래 명령은 [해당 실험의 고정 체크아웃](https://github.com/ohamin26/workrelay/tree/80055f8148b920d987b7d60fc1e7a3a69d434c20)에서 실행한다.
 
 ```sh
 OUT=$(mktemp -d)
@@ -78,6 +82,8 @@ node tests/benchmark/long/report.cjs "$OUT/live/results.jsonl"
 ```
 
 추가 검사는 생성된 코드를 실행하므로 같은 파일을 볼 수 있는 네트워크·인증 정보 차단 환경에서 실행한다. 원본 작업 폴더 없이 공개된 숫자만으로는 제출 코드를 재채점할 수 없다.
+
+사후 추가 검사는 [결과 커밋의 코드](https://github.com/ohamin26/workrelay/blob/6e75e1d7fe92a3b34138709376ff8e40301644f3/tests/benchmark/long/audit.cjs)를 사용한다.
 
 ```sh
 node tests/benchmark/long/audit.cjs "$OUT/live" "$OUT/live/results.jsonl"

@@ -5,16 +5,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { run } = require('../efficient/reliability.cjs');
-const { baseline: recoveryBaseline } = require('../recovery/reliability.cjs');
-
-function gradeSnapshot(work) {
-  const output = execFileSync('ruby', [
-    path.resolve(__dirname, '../recovery/snapshot.rb'), work, process.execPath
-  ], { cwd: work, env: { PATH: process.env.PATH }, encoding: 'utf8', timeout: 120_000 });
-  const { result, input, isolated } = JSON.parse(output);
-  assert.equal(isolated, true, 'Expected a successful OS-isolated validation');
-  return { acceptance: result, input };
-}
+const { baseline: recoveryBaseline, gradeSnapshot } = require('../recovery/reliability.cjs');
 
 function runCurrentContract(dir, suite, networkDenied) {
   if (suite !== 'test-supervise-cli.rb') return networkDenied(dir, suite);

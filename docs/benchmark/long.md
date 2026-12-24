@@ -64,12 +64,16 @@ On 2026-12-23 we ran one multi-stage feature task twice per condition, using the
 
 Recompute results and check the protocol from the repository root without model calls.
 
+Before running tests from the current checkout, install the development dependencies with `npm ci --ignore-scripts` and build with `npm run build`.
+
 ```sh
 node tests/benchmark/long/report.cjs docs/benchmark/long.jsonl
 npm run test:benchmark
 ```
 
 For a new run, use a separate full clone with the versions above, authenticated Codex, identical npm contents under the Node installation and macOS `sandbox-exec`. Use an isolated environment without sensitive data. **`--live` incurs account usage without a call or overall time cap.** Keep the output private.
+
+Run the commands below from a separate [pinned checkout](https://github.com/ohamin26/workrelay/tree/80055f8148b920d987b7d60fc1e7a3a69d434c20).
 
 ```sh
 OUT=$(mktemp -d)
@@ -78,6 +82,8 @@ node tests/benchmark/long/report.cjs "$OUT/live/results.jsonl"
 ```
 
 The supplemental audit runs generated code. Use an offline sandbox without credentials with access to the same files. Published counters alone cannot regrade the code.
+
+Use the [retained audit](https://github.com/ohamin26/workrelay/blob/6e75e1d7fe92a3b34138709376ff8e40301644f3/tests/benchmark/long/audit.cjs) for the post-run checks.
 
 ```sh
 node tests/benchmark/long/audit.cjs "$OUT/live" "$OUT/live/results.jsonl"

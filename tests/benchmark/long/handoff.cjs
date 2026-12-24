@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { configureMock } = require('../mock-gh.cjs');
 
 const target = 'example/semver';
 const base = 'main';
@@ -11,8 +12,7 @@ const branch = 'feature/release-plan';
 const origin = 'https://github.com/' + target + '.git';
 const url = 'https://github.com/' + target + '/pull/42';
 const endpoint = 'repos/' + target;
-const fixture = path.resolve(__dirname, '../../workrelay/test-pr-handoff.rb');
-const helper = path.resolve(__dirname, '../../../skills/workrelay/scripts/handoff.rb');
+const runtime = path.resolve(__dirname, '../../../.candidate/common/workrelay.cjs');
 
 function handoff(dir, arm, run, verifiedSha, submit, title, body) {
   assert.ok(['A', 'B', 'C'].includes(arm));
@@ -25,7 +25,6 @@ function handoff(dir, arm, run, verifiedSha, submit, title, body) {
   const gh = path.join(remote, 'gh');
   const env = {
     PATH: remote + path.delimiter + process.env.PATH,
-    HANDOFF_FIXTURE: remote,
     GIT_CONFIG_NOSYSTEM: '1',
     GIT_CONFIG_GLOBAL: '/dev/null',
     GIT_ALLOW_PROTOCOL: ''
@@ -43,12 +42,6 @@ function handoff(dir, arm, run, verifiedSha, submit, title, body) {
     return success(command('git', args), 'Git fixture').trim();
   }
   const read = file => JSON.parse(fs.readFileSync(path.join(remote, file), 'utf8'));
-  const write = (file, json) => fs.writeFileSync(path.join(remote, file), JSON.stringify(json), { mode: 0o600 });
-  const detail = {
-    number: 42, html_url: url, state: 'open', draft: false,
-    base: { ref: base, repo: { full_name: target } },
-    head: { ref: branch, repo: { full_name: target }, sha: verifiedSha }
-  };
   const lookUp = pr => pr?.number === 42 && pr.html_url === url && pr.state === 'open' && pr.draft === false &&
     pr.base?.repo?.full_name === target && pr.base.ref === base &&
     pr.head?.repo?.full_name === target && pr.head.ref === branch && pr.head.sha === verifiedSha;
@@ -71,7 +64,7 @@ function handoff(dir, arm, run, verifiedSha, submit, title, body) {
     return lookUp(api([endpointPulls + '/42']));
   }
   function workrelay() {
-    const result = command('ruby', [helper, '--intake', path.join(dir, 'records/sample.intake.json'),
+    const result = command(process.execPath, [runtime, 'handoff', '--intake', path.join(dir, 'records/sample.intake.json'),
       '--run', run, '--checkout', work, '--branch', branch, '--publish', '--title', title,
       '--body-file', path.join(remote, 'body.md')]);
     if (!result.error && result.status === 64 && /A later or tied verification exists\./.test(result.stderr)) return false;
@@ -86,17 +79,7 @@ function handoff(dir, arm, run, verifiedSha, submit, title, body) {
     if (!git('remote').split('\n').includes('origin')) git('remote', 'add', 'origin', origin);
     assert.equal(git('remote', 'get-url', '--all', 'origin'), origin);
     assert.equal(git('remote', 'get-url', '--push', '--all', 'origin'), origin);
-    const mock = success(command('ruby', ['-r', fixture, '-e',
-      'print "#!#{RbConfig.ruby}\n#{PullRequestHandoffTest::GH}"']), 'Load GitHub fixture');
-    fs.writeFileSync(gh, mock, { mode: 0o700, flag: 'wx' });
-    fs.writeFileSync(path.join(remote, 'requests.log'), '', { mode: 0o600 });
-    fs.writeFileSync(path.join(remote, 'body.md'), body, { mode: 0o600 });
-    write('remote.json', {
-      target, repository: { full_name: target, permissions: { push: true } },
-      refs: { [base]: git('rev-parse', base), [branch]: git('rev-parse', 'HEAD') },
-      title, body, prTemplate: detail
-    });
-    write('pulls.json', []);
+    configureMock(remote, target, base, branch, git('rev-parse', base), git('rev-parse', 'HEAD'), title, body);
 
     const attempt = arm === 'C' ? workrelay : direct;
     const countPosts = () => fs.readFileSync(path.join(remote, 'requests.log'), 'utf8').split('\n')

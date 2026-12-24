@@ -25,7 +25,7 @@ if (stop && operation !== 'start') {
 
 const journal = require(runtime);
 process.once('message', async ({ run, input }) => {
-  let legacy;
+  let direct;
   try {
     const authorize = () => true;
     let value;
@@ -33,14 +33,14 @@ process.once('message', async ({ run, input }) => {
       const link = fs.linkSync;
       fs.linkSync = (source, destination) => {
         const guard = destination.endsWith('.intake.json');
-        function runLegacy() {
-          const prior = spawnSync('ruby', input, { encoding: 'utf8', timeout: 10_000 });
+        function runDirect() {
+          const prior = spawnSync(process.execPath, input, { encoding: 'utf8', timeout: 10_000 });
           if (prior.error) throw prior.error;
-          legacy = { code: prior.status, signal: prior.signal };
+          direct = { code: prior.status, signal: prior.signal };
         }
-        if (guard && stop === 'legacy-first') runLegacy();
+        if (guard && stop === 'direct-first') runDirect();
         link(source, destination);
-        if (guard && stop === 'journal-first') runLegacy();
+        if (guard && stop === 'journal-first') runDirect();
       };
       try { value = await journal.startJournal(run); }
       finally { fs.linkSync = link; }
@@ -49,9 +49,9 @@ process.once('message', async ({ run, input }) => {
     } else {
       value = await journal.recordAttempt(run, input, authorize);
     }
-    process.send({ value, legacy }, () => process.disconnect());
+    process.send({ value, direct }, () => process.disconnect());
   } catch (error) {
-    process.send({ error: error.message, code: error.code, legacy }, () => process.disconnect());
+    process.send({ error: error.message, code: error.code, direct }, () => process.disconnect());
   }
 });
 process.send({ ready: true });

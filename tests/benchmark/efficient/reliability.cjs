@@ -11,6 +11,7 @@ const { source } = require('../projects/protocol.cjs');
 
 const root = path.resolve(__dirname, '../../..');
 const reference = '4cdf7ee192b798ea584bfd2dee65cdc28edde647';
+const historicalContracts = '6e75e1d7fe92a3b34138709376ff8e40301644f3';
 const contractSuites = ['test-verification-evidence.rb', 'test-pr-handoff.rb', 'test-feedback.rb', 'test-supervisor.rb'];
 const networkDenied = '(version 1) (allow default) (deny network*)';
 const mutations = {
@@ -77,7 +78,7 @@ function compareContracts(baseline, current, suites, runCurrentContract) {
   });
 }
 
-function compareBundles(bundles, baseline, { baselineRef, observations, suites, gradeSnapshot, runCurrentContract }) {
+function compareBundles(bundles, baseline, { baselineRef, observations, suites, gradeSnapshot, runCurrentContract, contractCheckout }) {
   assert.equal(process.platform, 'darwin');
   const sourceTree = source('semver');
   const rows = validate(fs.readFileSync(observations, 'utf8')
@@ -133,7 +134,8 @@ function compareBundles(bundles, baseline, { baselineRef, observations, suites, 
       fs.rmSync(work, { recursive: true, force: true });
     }
   }
-  return { reference: baselineRef, trials, contracts: compareContracts(baseline, root, suites, runCurrentContract) };
+  return { reference: baselineRef, trials, historicalContracts,
+    contracts: compareContracts(baseline, contractCheckout, suites, runCurrentContract) };
 }
 
 function run(bundles, {
@@ -144,16 +146,25 @@ function run(bundles, {
   runCurrentContract
 } = {}) {
   assert.match(baselineRef, /^[a-f0-9]{40}$/);
-  const baseline = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-baseline-'));
-  try {
-    const archive = execFileSync('git', ['archive', '--format=tar', baselineRef, 'skills', 'tests'], {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-baseline-'));
+  function extract(ref, name) {
+    const target = path.join(scratch, name);
+    fs.mkdirSync(target, { mode: 0o700 });
+    const archive = execFileSync('git', ['archive', '--format=tar', ref, 'skills', 'tests'], {
       cwd: root, maxBuffer: 32 * 1024 * 1024
     });
-    execFileSync('tar', ['-xf', '-', '-C', baseline], { input: archive });
-    return compareBundles(bundles, baseline,
-      { baselineRef, observations, gradeSnapshot, runCurrentContract, suites: [...contractSuites, ...extraSuites] });
+    execFileSync('tar', ['-xf', '-', '-C', target], { input: archive });
+    return target;
+  }
+  try {
+    const baseline = extract(baselineRef, 'baseline');
+    // The named Ruby assertions remain comparable on the pre-transition code.
+    // Candidate validation uses this checkout's Node adapter and snapshots.
+    const contractCheckout = extract(historicalContracts, 'historical');
+    return compareBundles(bundles, baseline, { baselineRef, observations, gradeSnapshot, runCurrentContract,
+      contractCheckout, suites: [...contractSuites, ...extraSuites] });
   } finally {
-    fs.rmSync(baseline, { recursive: true, force: true });
+    fs.rmSync(scratch, { recursive: true, force: true });
   }
 }
 

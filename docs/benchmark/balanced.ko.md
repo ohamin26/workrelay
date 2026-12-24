@@ -182,6 +182,8 @@ C의 일반 입력은 A보다 한 건에 7,636토큰 많았다. 첫 구현과 �
 
 저장소에 기록한 결과는 아래 명령으로 다시 집계할 수 있다. JSON의 시간 단위는 ms이며 비율은 0~1이다. 표본 수와 각 조건·위치별 값, 회차별 차이, 모델 없는 대조가 포함된다.
 
+현재 체크아웃에서 시험을 실행하기 전에 `npm ci --ignore-scripts`로 개발 의존성을 설치하고 `npm run build`로 빌드한다.
+
 ```sh
 D=docs/benchmark
 node tests/benchmark/balanced/report.cjs "$D/balanced.jsonl" "$D/balanced-timeline.json" "$D/balanced-overhead.json"
@@ -189,6 +191,8 @@ npm run test:benchmark
 ```
 
 재측정하려면 인증된 Codex, macOS 격리 환경과 대화형 터미널이 필요하며 계정 사용량이 발생한다. [대리 사용자 절차](supervised.ko.md)에 따라 표시된 순서로 각 조건에 시작을 지시하고 변경과 재개는 직접 처리한다. C는 중단 후 감독기가 재개한다. `BUNDLES_112`는 이전 제출물 6개의 Git 번들이 있는 디렉터리다. 판정 대조에는 #113 병합 커밋이 필요하다.
+
+아래 명령은 실측 코드와 사후 검증 도구를 포함한 [결과 PR 병합 커밋](https://github.com/ohamin26/workrelay/tree/a93c5c6b537ad41833a1bec31b2ad784027c152c)에서 실행한다.
 
 ```sh
 OUT=$(mktemp -d)

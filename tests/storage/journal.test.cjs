@@ -13,7 +13,7 @@ const runtime = path.resolve(
   process.env.WORKRELAY_JOURNAL_RUNTIME || path.join(__dirname, '../../.candidate/common/journal.cjs'),
 );
 const journal = require(runtime);
-const scriptDir = path.resolve(__dirname, '../../skills/workrelay/scripts');
+const cli = path.resolve(__dirname, '../../.candidate/common/workrelay.cjs');
 const child = path.join(__dirname, 'journal-child.cjs');
 const digest = raw => createHash('sha256').update(raw).digest('hex');
 const target = { planSha256: 'b'.repeat(64), revision: 'c'.repeat(40) };
@@ -61,7 +61,7 @@ async function openChild(t, action, stop) {
   };
 }
 
-function createLegacyProfile(f) {
+function createDirectProfile(f) {
   const profile = path.join(f.root, 'profile.json');
   const request = path.join(f.root, 'request.md');
   fs.writeFileSync(request, 'Private original request. 한글\n', { mode: 0o600 });
@@ -74,8 +74,8 @@ function createLegacyProfile(f) {
   return ['--profile', profile, '--task', f.key.task, '--file', request];
 }
 
-function ruby(command, args) {
-  const result = spawnSync('ruby', [path.join(scriptDir, command + '.rb'), ...args], {
+function callCli(command, args) {
+  const result = spawnSync(process.execPath, [cli, command, ...args], {
     encoding: 'utf8', timeout: 15_000,
   });
   assert.ifError(result.error);
@@ -83,60 +83,63 @@ function ruby(command, args) {
   return result;
 }
 
-test('rejects activation on a legacy task without touching any of its bytes or inodes', async t => {
+test('rejects activation on a prepared direct task without touching any of its bytes or inodes', async t => {
   const f = fixture(t);
-  const flags = createLegacyProfile(f);
-  assert.equal(ruby('intake', [...flags, '--record']).status, 0);
+  const flags = createDirectProfile(f);
+  assert.equal(callCli('intake', [...flags, '--record']).status, 0);
   const before = f.snapshot();
   await assert.rejects(f.init(), /existing records/);
   assert.deepEqual(f.snapshot(), before);
-  // Legacy also continues to prepare an existing record after refusal.
-  const route = ruby('route', ['--intake', f.file('intake.json')]);
+  // The direct intake remains usable after refusal.
+  const route = callCli('route', ['--intake', f.file('intake.json')]);
   assert.equal(route.status, 0, route.stderr);
 });
 
-for (const order of ['legacy-first', 'journal-first']) {
-  test(`legacy and journal initialization race on the same create-only intake directory entry (${order})`, async t => {
+for (const order of ['direct-first', 'journal-first']) {
+  test(`direct intake and journal initialization race on the same create-only intake directory entry (${order})`, async t => {
     const f = fixture(t);
-    const flags = createLegacyProfile(f);
-    const preview = ruby('intake', flags);
+    const flags = createDirectProfile(f);
+    const preview = callCli('intake', flags);
     assert.equal(preview.status, 0, preview.stderr);
     const start = { ...f.key, intakeSha256: digest(preview.stdout), executionSha256: 'd'.repeat(64) };
     const worker = await openChild(t, 'start', order);
-    const result = await worker.send(start, [path.join(scriptDir, 'intake.rb'), ...flags, '--record']);
+    const result = await worker.send(start, [cli, 'intake', ...flags, '--record']);
     assert.deepEqual(await worker.exit, [0, null]);
-    assert.equal(result.legacy.signal, null);
-    if (order === 'legacy-first') {
-      assert.equal(result.legacy.code, 0);
+    assert.equal(result.direct.signal, null);
+    if (order === 'direct-first') {
+      assert.equal(result.direct.code, 0);
       assert.match(result.error, /already exists/);
       assert.equal(fs.readFileSync(f.file('intake.json'), 'utf8'), preview.stdout);
       assert.equal(fs.existsSync(f.file('journal.json')), false);
     } else {
-      assert.equal(result.legacy.code, 73);
+      assert.equal(result.direct.code, 73);
       assert.deepEqual(journal.readJournal(start).run, result.value);
     }
   });
 }
 
-test('private guard blocks legacy sequential writes while approval waits and delivery is unconfirmed', async t => {
+test('private guard blocks the direct commands while approval waits and delivery is unconfirmed', async t => {
   const f = fixture(t);
-  const flags = createLegacyProfile(f);
-  const preview = ruby('intake', flags);
+  const flags = createDirectProfile(f);
+  const preview = callCli('intake', flags);
   assert.equal(preview.status, 0, preview.stderr);
   const run = await f.init({ intake: preview.stdout, intakeSha256: digest(preview.stdout) });
   assert.equal(journal.readJournal(run).intake, preview.stdout);
   assert.match(fs.readFileSync(f.file('intake.json'), 'utf8'), /workrelay-task-journal/);
   const input = await approvalWait(run);
 
-  function checkLegacy() {
+  function checkDirect() {
     const before = f.snapshot();
-    assert.equal(ruby('intake', [...flags, '--record']).status, 73);
+    assert.equal(callCli('intake', [...flags, '--record']).status, 73);
     for (const [command, flags] of [
-      ['route', []], ['verify', ['current']], ['checkpoint', ['resume']], ['supervise', ['status']],
+      ['route', []], ['verify', ['current']], ['checkpoint', ['resume']],
     ]) {
-      const legacy = ruby(command, [...flags, '--intake', f.file('intake.json')]);
-      assert.notEqual(legacy.status, 0, legacy.stdout);
+      const direct = callCli(command, [...flags, '--intake', f.file('intake.json')]);
+      assert.equal(direct.status, 64, direct.stdout);
     }
+    // The supervisor recognizes the guard and can inspect it without writing.
+    const status = callCli('supervise', ['status', '--intake', f.file('intake.json')]);
+    assert.deepEqual([status.status, JSON.parse(status.stdout), status.stderr], [0, { state: 'idle' }, '']);
     assert.deepEqual(f.snapshot(), before);
     for (const [name, entry] of Object.entries(before)) {
       assert.equal(entry[1], 0o600, name);
@@ -144,10 +147,10 @@ test('private guard blocks legacy sequential writes while approval waits and del
     }
   }
 
-  checkLegacy();
+  checkDirect();
   const action = await journal.acceptDecision(run, input, allow);
   await journal.recordAttempt(run, action.id, allow);
-  checkLegacy();
+  checkDirect();
 });
 
 test('approval requires the same task, wait, target, decision, and live authority', async t => {

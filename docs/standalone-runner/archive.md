@@ -23,7 +23,9 @@ Replace the example criterion and evidence-run ID with the frozen criterion ID a
 
 Registered-session compatibility preserves the existing configured linked worktree and its associated prompts/logs. It does not make the runner the owner of WorkRelay's intake or PR destination, and it does not authorize moving, cleaning, committing, pushing, or merging. If that runner is unavailable, use the original project/operator recovery procedure; do not reconstruct its state from a new session.
 
-For the first binding, pass the original registration file to the current skill: `ruby "$SKILL_DIR/scripts/route.rb" --intake "$INTAKE" --session "$SESSION_METADATA"`. Only then run the validation above. To test interoperability without using project records, run `npm run test:runner-compat -- "$RUNNER"` from the WorkRelay source root; this test creates its own temporary worktree, config, and logs.
+For the first binding, pass the original registration file to `node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --session "$SESSION_METADATA"`, then run the validation above.
+
+The optional compatibility test uses a temporary worktree, configuration and logs. From the WorkRelay source root, run `npm ci --ignore-scripts`, `npm run build` and `npm run test:runner-compat -- "$RUNNER"`. This test requires Ruby and the [pinned compatibility commit](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3) in your local Git history.
 
 ## Upgrade or retire the old helper safely
 

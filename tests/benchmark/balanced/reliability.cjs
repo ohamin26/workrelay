@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { validate } = require('../operator/report.cjs');
 const { compareGrades } = require('../efficient/reliability.cjs');
+const { gradeSnapshot } = require('../recovery/reliability.cjs');
 const { policyPath, stalePolicy } = require('../long/task.cjs');
 const { source } = require('../projects/protocol.cjs');
 const { git, offlineGrade } = require('./regrade.cjs');
@@ -25,15 +26,7 @@ function defects(sourceTree) {
   };
 }
 
-function snapshotGrade(work) {
-  const output = execFileSync('ruby', [path.resolve(__dirname, '../recovery/snapshot.rb'), work, process.execPath],
-    { cwd: work, env: { PATH: process.env.PATH }, encoding: 'utf8', timeout: 120_000 });
-  const { result, input, isolated } = JSON.parse(output);
-  assert.equal(isolated, true, 'Expected OS-isolated verification');
-  return { acceptance: result, input };
-}
-
-function compareInput(work, baseline, defect, { direct = offlineGrade, isolated = snapshotGrade } = {}) {
+function compareInput(work, baseline, defect, { direct = offlineGrade, isolated = gradeSnapshot } = {}) {
   const includeAudit = !defect;
   const before = direct(work, { version: baseline, includeAudit });
   const after = direct(work, { includeAudit });

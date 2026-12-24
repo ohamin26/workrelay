@@ -17,7 +17,7 @@ For normal usage see the [Codex and Claude Code quick start](../../../README.md#
 
 ## What changes
 
-Beta runner/skill behavior and record format were retained. The common skill includes the full MIT license and adds an [npm installer](../../installation/npm.md). Release units were GitHub `v1.0.0` and npm `workrelay@1.0.0`. Internal skill version (`0.5.0`) and the existing runner package version are separate. Do not identify an installation by the skill's `VERSION` alone. Upgrading from alpha (`0.3.0`) also adds implementer routing and conditional merge helper.
+Beta runner/skill behavior and record format were retained. The common skill includes the full MIT license and adds an [npm installer](https://github.com/ohamin26/workrelay/blob/40b445941f90ad739e74f0dd006126e9b4b5c0e1/docs/installation/npm.md). Release units were GitHub `v1.0.0` and npm `workrelay@1.0.0`. Internal skill version (`0.5.0`) and the existing runner package version are separate. Do not identify an installation by the skill's `VERSION` alone. Upgrading from alpha (`0.3.0`) also adds implementer routing and conditional merge helper.
 
 | Tested path | Result and boundary |
 |---|---|
@@ -56,7 +56,7 @@ mv "$STAGE/new" "$DEST"
 ruby "$DEST/scripts/intake.rb" --help
 ~~~
 
-For a real first task, follow the [profile/intake example](../../portable-intake/usage.md). Keep profiles, inputs, and `records/` outside skill installation. Run intake → verification plan → owner lookup. **On resume, do not create another intake or plan.** Re-run `route.rb --intake "$INTAKE"` using original receipt; record results against frozen plan with a new run ID per the [verification guide](../../verification-evidence/usage.md). If a PR already exists, use [same-PR lookup](../../pr-handoff/usage.md) to check URL, target, and verified SHA.
+For a real first task, follow the [profile/intake example](https://github.com/ohamin26/workrelay/blob/40b445941f90ad739e74f0dd006126e9b4b5c0e1/docs/portable-intake/usage.md). Keep profiles, inputs, and `records/` outside skill installation. Run intake → verification plan → owner lookup. **On resume, do not create another intake or plan.** Re-run `route.rb --intake "$INTAKE"` using original receipt; record results against frozen plan with a new run ID per the [verification guide](https://github.com/ohamin26/workrelay/blob/40b445941f90ad739e74f0dd006126e9b4b5c0e1/docs/verification-evidence/usage.md). If a PR already exists, use [same-PR lookup](https://github.com/ohamin26/workrelay/blob/40b445941f90ad739e74f0dd006126e9b4b5c0e1/docs/pr-handoff/usage.md) to check URL, target, and verified SHA.
 
 <a id="이미-설치한-경우-교체와-복귀"></a>
 
@@ -92,7 +92,7 @@ For a real first task, follow the [profile/intake example](../../portable-intake
 The original list documents v1.0.0 and is **historical evidence, not standing publication approval**.
 
 1. From the exact clean merge SHA, run both existing npm suites and `npm run test:workrelay-package`. With a local-only (never pushed) candidate tag, test installation/resume/upgrade/rollback above.
-2. Build from that same SHA using the [package guide](../../installation/npm.md). Inspect tarball file list, actual manifest version, and SHA-512 (SRI); record full source SHA in issue #11. Publish the **exact verified .tgz**. Never publish root's existing `worktree-orchestrator` package or a source subdirectory.
+2. Build from that same SHA using the [package guide](https://github.com/ohamin26/workrelay/blob/40b445941f90ad739e74f0dd006126e9b4b5c0e1/docs/installation/npm.md). Inspect tarball file list, actual manifest version, and SHA-512 (SRI); record full source SHA in issue #11. Publish the **exact verified .tgz**. Never publish root's existing `worktree-orchestrator` package or a source subdirectory.
 3. **Before separate approval, do not publish to npm, create a remote tag, or create any GitHub Release (including drafts).** Approval must name GitHub repository/tag/full SHA and official npm package/version/tarball SRI. Verify npm publisher identity/authority, no version/tag conflicts, and exact MIT license text in source, tarball, and installed skill. Never alter old beta tags. If name, contents, or SHA differ, stop and obtain fresh approval.
 4. After approval, publish both artifacts from the same release unit. In a fresh GitHub clone verify tag → approved SHA and stable Release → tag. Compare npm registry version/integrity. If only one side succeeds, do not call the release complete; inspect remote state without deleting or overwriting versions/tags.
 5. Only after both sides verify, update README installation instructions to the verified npm version and test from an empty home. Record links, remote SHA, and integrity in issue #11.
