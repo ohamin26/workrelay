@@ -20,6 +20,7 @@ New to WorkRelay? Start with the [installation command and first request](../REA
 
 These guides describe the skill, contribution, release workflow, and the optional external runner. You do not need a GitHub Project, tmux, OMX, or the archived runner to use WorkRelay. English guides are the default; select the linked Korean edition at the top of each guide.
 
+- [Architecture review and engine decision](architecture/review.md) · [Phased refactoring plan](architecture/roadmap.md).
 - **Design and acceptance:** [PR workflow design](pr-workflow/design.md) · [archived runner guide](standalone-runner/archive.md).
 - **Measurement:** [Six balanced rounds of Codex and WorkRelay](benchmark/balanced.md) · [From failed verification to a confirmed PR](benchmark/segments.md) · [Reusing tests and commits](benchmark/recovery.md) · [Independent feedback during a model turn](benchmark/live.md) · [Repair guidance and full task timing](benchmark/repair.md) · [Task automation and verification reliability](benchmark/efficient.md) · [Supervised recovery before and after](benchmark/supervised.md) · [Proxy interventions and elapsed time](benchmark/operator.md) · [Recovery, repair and PR handoff](benchmark/long.md) · [Three Codex workflows on real npm packages](benchmark/projects.md) · [Stale PR checks and short local tasks](benchmark/comparison.md).
 - **Contributions:** [issue and PR workflow](github-project/workflow.md) · [branch naming](github-project/branch-naming.md).

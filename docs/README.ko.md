@@ -10,6 +10,7 @@ WorkRelay 스킬을 설치하고 작업을 접수·검증·PR 인계하는 방�
 
 | 기능 폴더 | 문서 | 용도 |
 |---|---|---|
+| `architecture/` | [아키텍처 리뷰와 실행 엔진 결정](architecture/review.ko.md) · [단계별 리팩터링 계획](architecture/roadmap.ko.md) | 실행 구조, 장애 복구, LangGraph 재평가, 단계별 검증·복귀 기준 |
 | `installation/` | [설치 확인과 문제 해결](installation/quickstart.ko.md) · [npm 설치기](installation/npm.ko.md) | Codex·Claude Code 사용자 설치, 호출, 업그레이드, 환경별 제한 |
 | `standalone-runner/` | [보관된 실행기 사용·업그레이드](standalone-runner/archive.ko.md) | 과거 독립 실행기의 기존 설치와 세션 호환성 |
 | `pr-workflow/` | [범용 PR 작업 스킬 설계](pr-workflow/design.ko.md) | 프로필, 수행·검증 역할, PR 필수·머지 별도 승인 원칙 |
