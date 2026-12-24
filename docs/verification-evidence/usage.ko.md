@@ -2,20 +2,20 @@
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-`skills/workrelay/scripts/verify.rb`는 접수 기록에 검증 계획과 작업자가 관찰한 결과를 연결합니다. `plan`은 계획을 고정하고, `record`는 한 실행의 상태와 관찰을 추가합니다. **검사를 실행하거나 사실 여부를 독립 판정하지 않습니다.** 기록된 `completed`는 검증 보고서의 상태이지, PR 생성·승인·머지 완료를 뜻하지 않습니다. Git이 없는 작업 공간에서도 쓸 수 있습니다.
+`verify`는 접수 기록에 검증 계획과 작업자가 관찰한 결과를 연결합니다. `plan`은 계획을 고정하고, `record`는 한 실행의 상태와 관찰을 추가합니다. **검사를 실행하거나 사실 여부를 독립 판정하지 않습니다.** 기록된 `completed`는 검증 보고서의 상태이지, PR 생성·승인·머지 완료를 뜻하지 않습니다. Git이 없는 작업 공간에서도 쓸 수 있습니다.
 
 완료로 인정하기 전에 바인딩된 경로를 확인합니다. 레거시 복구는 [실행 참조](../../skills/workrelay/references/execution.ko.md)를 참고하세요. 특정 실행의 로컬 상태를 확인하려면:
 
 ```sh
-ruby "$SKILL_DIR/scripts/status.rb" --intake "$INTAKE" --run "$RUN"
+node "$SKILL_DIR/runtime/workrelay.cjs" status --intake "$INTAKE" --run "$RUN"
 ```
 
 status는 잠금을 얻거나 명령을 실행하지 않으며 제출 체크아웃·GitHub·게시 권한을 확인하지 않습니다. `state.run=verified`는 해당 실행이 통과했다는 뜻이고, `actions.handoff.status`는 최신성까지 확인합니다. 뒤에서 검사가 실패하면 이전 실행은 여전히 `verified`여도 인계는 `blocked`입니다. 인계·병합 시에는 작업 잠금 안에서 다시 확인합니다. 같은 시각의 기록과 이전 형식에 대해서는 [검증 관찰 안내](../../skills/workrelay/references/verification.ko.md)를 참고하세요.
 
 ## 준비
 
-- Ruby 표준 라이브러리와 WorkRelay 스킬 폴더가 필요합니다.
-- 먼저 `intake.rb --record`로 만든 접수 기록이 있어야 합니다. 검증 계획은 이 기록에 묶입니다.
+- Node.js 22 이상과 Node 실행기가 포함된 WorkRelay 스킬 폴더가 필요합니다.
+- 먼저 `intake --record`로 만든 접수 기록이 있어야 합니다. 검증 계획은 이 기록에 묶입니다.
 - 이번 작업의 행동 기준과 범위 기준을 [예시 기준 파일](../../skills/workrelay/assets/verification-criteria.example.json)처럼 별도 JSON 파일로 준비합니다. 저장된 계획은 수정할 수 없습니다.
 - 검증하려는 버전을 식별하는 실제 revision을 정합니다. Git 작업은 `git rev-parse HEAD`, Git 없는 산출물은 검증한 산출물의 콘텐츠 SHA-256(여러 파일이면 전체 산출물을 대표하는 고정 명세의 해시)을 사용할 수 있습니다. 변경되면 이전 근거를 새 버전에 적용하지 말고 다시 검증합니다.
 
@@ -24,7 +24,7 @@ status는 잠금을 얻거나 명령을 실행하지 않으며 제출 체크아�
 ```sh
 TASK='document-review'
 SKILL_DIR='/path/to/skills/workrelay'
-ruby "$SKILL_DIR/scripts/verify.rb" plan \
+node "$SKILL_DIR/runtime/workrelay.cjs" verify plan \
   --intake "$RECORDS_DIR/$TASK.intake.json" \
   --criteria "$PRIVATE_DIR/criteria.json" > "$PRIVATE_DIR/plan.json"
 ```
@@ -35,7 +35,7 @@ ruby "$SKILL_DIR/scripts/verify.rb" plan \
 
 **소스 스킬 0.7.0 이상**에서 지원합니다. 기존 npm 패키지 1.1.0에는 이 명령이 없습니다. 개정한 작업에 구버전 도우미를 섞지 마세요. 단순히 검사에 실패했다면 작업을 수정하고 새 실행을 기록하세요. 사용자가 원하는 결과를 바꾼 경우에만 [개정 승인 절차](../../skills/workrelay/references/verification.ko.md)를 따르세요.
 
-예를 들어 원래 요청은 문서 원본 보존이었지만 사용자가 각 지적에 근거 문단도 요구했다고 가정합니다. `ruby "$SKILL_DIR/scripts/verify.rb" current --intake "$INTAKE"`로 현재 계획을 읽고 다음과 같이 비공개 변경 파일을 준비합니다.
+예를 들어 원래 요청은 문서 원본 보존이었지만 사용자가 각 지적에 근거 문단도 요구했다고 가정합니다. `node "$SKILL_DIR/runtime/workrelay.cjs" verify current --intake "$INTAKE"`로 현재 계획을 읽고 다음과 같이 비공개 변경 파일을 준비합니다.
 
 ```json
 {
@@ -112,7 +112,7 @@ export ORCHESTRATION_CONFIG="/absolute/path/to/your/existing/orchestration.confi
 
 ```sh
 # plan.json 안의 planSha256 값을 results.json의 planSha256에 넣는다.
-ruby "$SKILL_DIR/scripts/verify.rb" record \
+node "$SKILL_DIR/runtime/workrelay.cjs" verify record \
   --intake "$RECORDS_DIR/$TASK.intake.json" \
   --run 'review-1' --results "$PRIVATE_DIR/results.json"
 ```
@@ -124,7 +124,7 @@ ruby "$SKILL_DIR/scripts/verify.rb" record \
 **소스 스킬 0.8.0 이상에서 지원하며 npm 1.1.0에는 없습니다.** 위 예시라면 제출할 체크아웃과 추가 파일을 수정할 권한을 확인합니다. `REVISION`에는 실제 커밋이나 산출물 해시를 넣습니다. 수정이 허용될 때만 `ACCESS=allowed`로 지정하고, 권한이 없으면 `denied`, 사용자 판단이 필요하면 `needs_input`을 사용합니다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/feedback.rb" --intake "$RECORDS_DIR/$TASK.intake.json" \
+node "$SKILL_DIR/runtime/workrelay.cjs" feedback --intake "$RECORDS_DIR/$TASK.intake.json" \
   --run review-1 --revision "$REVISION" --access "$ACCESS"
 ```
 

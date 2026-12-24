@@ -4,7 +4,7 @@
 
 <a id="설치-확인과-문제-해결"></a>
 
-Start with the [one-line install in the README](../../README.md#1-install). The same skill works in Codex and Claude Code; OMX and pstack are optional and not required for installation.
+Choose the published release or the local Node package before installing. Both work with Codex and Claude Code. OMX and pstack are optional. [Install WorkRelay](../../README.md#1-install) · [Build and install from source](npm.md#build-and-install-from-source)
 
 ## Confirm installation
 
@@ -22,13 +22,14 @@ These paths are defaults; a custom host configuration can use a different direct
 | Symptom | What to do |
 |---|---|
 | `npx: command not found` | Install Node.js 22 or later (with npm/npx), open a new terminal, and check `node --version` and `npx --version`. |
-| A different installation already exists | Do not force-overwrite. Follow [the safe upgrade steps](npm.md#upgrade-a-prior-npm-installation) for a published npm version, or [beta replacement](npm.md#reinstall-or-replace-a-github-beta) for a GitHub CLI beta. |
+| A different installation already exists | Back up the existing skill outside the host's skill search path before replacing it. [Upgrade steps](npm.md#upgrade-a-prior-npm-installation) · [Beta replacement](npm.md#reinstall-or-replace-a-github-beta) |
 | Installed, but not visible | Check that you opened the host you installed to, check any custom host directory, and start a new conversation. |
-| `ruby: command not found` during intake | Install Ruby and check `ruby --version` in the environment used by the host. Local intake does not require GitHub login. |
+| `ruby: command not found` during intake on published 1.2.0 | Install Ruby and check `ruby --version` in the environment used by the host. Local intake does not require GitHub login. |
+| Node runtime fails to load its native module | Check the Node version and the archive's OS and CPU architecture against the host. Use a package built for that host. |
 
-## Checking a development installation
+## Check the local Node installation
 
-If the skill contains `runtime/workrelay.cjs`, it is a [migration candidate](npm.md). Check it with `node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help` in its test home. Before resuming a task across hosts, check that the builds and record formats match. If a runtime rejects another version’s records, preserve them and use the installation that created the task to inspect it.
+Set `SKILL_DIR` to the installed skill directory, then run `node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help`. The installed Node package includes both this command and its native lock module. Before resuming a task across hosts, check that their builds and record formats are compatible. If a runtime rejects the records, preserve them and recover the compatible installation. [Rollback and task recovery](npm.md#roll-back-or-resume-a-task)
 
 ## Shared behavior and boundaries
 

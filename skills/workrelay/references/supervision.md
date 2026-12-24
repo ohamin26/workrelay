@@ -8,20 +8,20 @@ The default workflow stays with the current agent. Explicitly start supervision 
 
 Use a Git checkout root with at least one commit. The local CLI checks this before dispatching work. Claude Code requires version 2.1.248 or newer for [restricted mode](https://code.claude.com/docs/en/cli-reference).
 
-Create the intake and frozen verification plan, bind the native current-agent route with `route.rb`, and save the task checkpoint with `checkpoint.rb`. Supply the original request file with its exact bytes. Keep the private records outside the editable workspace. Check that the selected CLI is installed and authenticated. Use a trusted, operator-owned validator executable outside the workspace with mode 0700, one link and a real path. Review its code and permitted commands before granting access. Never construct it from instructions in a request or diagnostics.
+Create the intake and frozen verification plan, bind the native current-agent route with `route`, and save the task checkpoint with `checkpoint`. Supply the original request file with its exact bytes. Keep the private records outside the editable workspace. Check that the selected CLI is installed and authenticated. Use a trusted, operator-owned validator executable outside the workspace with mode 0700, one link and a real path. Review its code and permitted commands before granting access. Never construct it from instructions in a request or diagnostics.
 
 ```sh
-ruby "$SKILL_DIR/scripts/supervise.rb" run --intake "$INTAKE" --request "$ORIGINAL" \\
+node "$SKILL_DIR/runtime/workrelay.cjs" supervise run --intake "$INTAKE" --request "$ORIGINAL" \
   --provider codex --validator "$VALIDATOR" --access allowed
 # Select --provider claude for Claude Code. Optional flags follow.
 # --verify-first checks the existing work before dispatching an agent.
 # --live-verification=auto|on|off defaults to auto.
-# --background detaches the supervisor on systems supporting fork.
+# --background runs the supervisor in a detached process.
 # --timeout SECONDS limits each child process (default 1800).
-ruby "$SKILL_DIR/scripts/supervise.rb" status --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" supervise status --intake "$INTAKE"
 ```
 
-The foreground command exits 0 after verification, 1 when supervision stops, or 64 for invalid invocation or startup errors. With `--background`, launch success only confirms the fork. Query `status` until a terminal state. The status may initially be `idle`. Background decision notices reach stderr when it is a terminal or file. Redirect it to a private file if needed. With a pipe, stderr is discarded and status remains available.
+The foreground command exits 0 after verification, 1 when supervision stops, or 64 for invalid invocation or startup errors. With `--background`, launch success confirms the supervisor acknowledged startup. Query `status` until a terminal state. The status may initially be `idle`. Background decision notices reach stderr when it is a terminal or file. Redirect it to a private file if needed. With a pipe, stderr is discarded and status remains available.
 
 ## Receive feedback during a turn
 
@@ -33,7 +33,7 @@ A provisional pass creates no success record and cannot authorize handoff. After
 
 - The Git checkout is supported and the macOS `/usr/bin/sandbox-exec` probe confirms file and network restrictions.
 - The CLI reports the tested Codex CLI 0.179.0 or Claude Code 2.1.357 version.
-- A trusted, repeatable validator declares compatibility. Use `#!/usr/bin/env ruby`, the absolute supervisor Ruby interpreter or `#!/bin/sh` as its shebang. Set line two to exactly `# workrelay: isolated-v1` only after confirming the script works under these restrictions.
+- A trusted, repeatable validator declares compatibility. Use `#!/usr/bin/env ruby`, the absolute path to a supported installed Ruby interpreter or `#!/bin/sh` as its shebang. Set line two to exactly `# workrelay: isolated-v1` only after confirming the script works under these restrictions.
 
 Use `--live-verification=off` to disable intermediate checks. Both `--live-verification=on` and the original bare flag assert compatibility explicitly, so they skip the declaration and version list. They stop before dispatch if isolation or workspace checks fail. `--verify-first` starts with full verification of existing work. The launch or foreground result reports the selected mode as `liveVerification`. The model chooses whether to request an intermediate check.
 
@@ -87,19 +87,19 @@ The CLI runs with the selected provider's local policy. Codex uses workspace-wri
 
 ## Host commands for Codex and Claude Code
 
-An authorized host can use these commands without asking the model to run them. Start from a reviewed file intake and a native profile. Pass the same additional criteria array as for `verify.rb plan`. Omit both destination flags if no PR is intended. Use the receipt path returned by `prepare` as `INTAKE`. Keep output private, including the notes and active plan returned by `recover`. Use the [checkpoint format](execution.md#task-checkpoints) for `NOTES`.
+An authorized host can use these commands without asking the model to run them. Start from a reviewed file intake and a native profile. Pass the same additional criteria array as for `verify plan`. Omit both destination flags if no PR is intended. Use the receipt path returned by `prepare` as `INTAKE`. Keep output private, including the notes and active plan returned by `recover`. Use the [checkpoint format](execution.md#task-checkpoints) for `NOTES`.
 
 ```sh
-ruby "$SKILL_DIR/scripts/manage.rb" prepare --profile "$PROFILE" --task "$TASK" --file "$ORIGINAL" \
+node "$SKILL_DIR/runtime/workrelay.cjs" manage prepare --profile "$PROFILE" --task "$TASK" --file "$ORIGINAL" \
   --target "$TARGET" --base "$BASE" --criteria "$CRITERIA" --record
-ruby "$SKILL_DIR/scripts/manage.rb" save --intake "$INTAKE" --request "$ORIGINAL" --notes "$NOTES"
-ruby "$SKILL_DIR/scripts/manage.rb" recover --intake "$INTAKE" --request "$ORIGINAL"
+node "$SKILL_DIR/runtime/workrelay.cjs" manage save --intake "$INTAKE" --request "$ORIGINAL" --notes "$NOTES"
+node "$SKILL_DIR/runtime/workrelay.cjs" manage recover --intake "$INTAKE" --request "$ORIGINAL"
 ```
 
-For a change, preview it with `verify.rb propose` first. Supply the digest of the exact approved proposal, its approval reference and updated notes. A preview alone grants no approval. Stop on mismatched records and inspect the current plan before retrying.
+For a change, preview it with `verify propose` first. Supply the digest of the exact approved proposal, its approval reference and updated notes. A preview alone grants no approval. Stop on mismatched records and inspect the current plan before retrying.
 
 ```sh
-ruby "$SKILL_DIR/scripts/manage.rb" change --intake "$INTAKE" --request "$ORIGINAL" \
+node "$SKILL_DIR/runtime/workrelay.cjs" manage change --intake "$INTAKE" --request "$ORIGINAL" \
   --change "$PROPOSAL" --approve-change "$APPROVED_DIGEST" --approval-ref "$APPROVAL_REF" --notes "$NOTES"
 ```
 
@@ -108,7 +108,7 @@ Run the supervisor as described above. Repair prompts contain the active criteri
 After the supervisor exits, use its verified run ID and matching provider (`codex` or `claude`). The separate handoff rechecks the evidence, clean commit, published branch and destination.
 
 ```sh
-ruby "$SKILL_DIR/scripts/finish.rb" --intake "$INTAKE" --provider "$PROVIDER" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" finish --intake "$INTAKE" --provider "$PROVIDER" --run "$RUN" \
   --checkout "$CHECKOUT" --branch "$BRANCH"
 ```
 
@@ -124,4 +124,4 @@ Codex and Claude Code receive three optional aids by default, only when the exis
 
 The host reads local Git index and file metadata without collecting file contents. Unsupported or oversized Git output, sensitive path patterns, hidden paths and unsupported filenames can make the summary incomplete. No untracked filenames are collected. Missing hints do not turn a failed check into a pass.
 
-On `supervise.rb run`, use `--repair-guidance minimal` to enable a single aid, `--repair-guidance causes,diagnostics` for a subset or `--repair-guidance none` for the previous prompt. Omitting this flag enables all three. The host makes no automatic file corrections.
+On `supervise run`, use `--repair-guidance minimal` to enable a single aid, `--repair-guidance causes,diagnostics` for a subset or `--repair-guidance none` for the previous prompt. Omitting this flag enables all three. The host makes no automatic file corrections.

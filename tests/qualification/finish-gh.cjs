@@ -18,7 +18,7 @@ const pull = () => ({
   number: 42, html_url: s.prUrl, state: committed ? 'closed' : 'open',
   draft: false, merged: committed, merge_commit_sha: committed ? s.mergeSha : null,
   base: { ref: 'main', repo: { full_name: s.target } },
-  head: { ref: s.branch, repo: { full_name: s.target }, sha: s.head },
+  head: { ref: s.branch, repo: { full_name: s.target }, sha: s.prHead ?? s.head },
 });
 function lost() {
   console.error('private fixture transport (HTTP 503)');
@@ -44,8 +44,8 @@ if (args[0] === 'pr') {
     result({ data: { repository: { nameWithOwner: s.target, pullRequest: {
       number: 42, url: s.prUrl, state: committed ? 'MERGED' : 'OPEN',
       baseRefName: 'main', headRefName: s.branch, headRepository: { nameWithOwner: s.target },
-      headRefOid: s.head, baseRefOid: s.baseSha,
-      headRef: committed ? null : { target: { oid: s.head } },
+      headRefOid: s.prHead ?? s.head, baseRefOid: s.baseSha,
+      headRef: committed ? null : { target: { oid: s.prHead ?? s.head } },
       baseRef: { target: { oid: committed ? s.mergeSha : s.baseSha }, branchProtectionRule: null },
       mergeCommit: committed ? { oid: s.mergeSha } : null,
       mergedAt: committed ? '2026-01-01T00:00:01Z' : null,

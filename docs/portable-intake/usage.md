@@ -4,7 +4,7 @@
 
 <a id="범용-작업-접수와-프로필"></a>
 
-WorkRelay keeps the **source of a request** separate from the **destination for its result**. The `intake.rb` command reads a profile and a request, then prints an intake receipt. It works outside a Git repository. It does **not** create a PR, access a remote repository, perform the task, or run verification.
+WorkRelay keeps the **source of a request** separate from the **destination for its result**. The `intake` command reads a profile and a request, then prints an intake receipt. It works outside a Git repository. It does **not** create a PR, access a remote repository, perform the task, or run verification.
 
 New to WorkRelay? Install it using the [Codex and Claude Code quick start](../../README.md#1-install). This guide shows how to run the same intake operation directly.
 
@@ -12,7 +12,7 @@ New to WorkRelay? Install it using the [Codex and Claude Code quick start](../..
 
 ## Prepare profiles
 
-Set `SKILL_DIR` to the installed WorkRelay skill directory. Ruby is required; the current directory does not need to be a Git repository. Replace `/path/to/skills/workrelay` with the real path to your installed skill.
+Set `SKILL_DIR` to the installed WorkRelay skill directory. These examples require Node.js 22 or later and the installed Node edition. You can use them outside a Git repository. Replace `/path/to/skills/workrelay` with the real path to your installed skill.
 
 ```sh
 SKILL_DIR="/path/to/skills/workrelay"
@@ -44,7 +44,7 @@ The development example asks whether three links can be opened by keyboard on mo
 When the user has selected a destination for this task, pass both `--target` and `--base`. Here, `example/web` and `main` illustrate the format; this command does not publish anything. `--chat` reads the request from standard input.
 
 ```sh
-printf '%s\n' 'Make the three links usable by keyboard on mobile.' | ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/dev/profile.json" --task mobile-links --chat --target example/web --base main --record
+printf '%s\n' 'Make the three links usable by keyboard on mobile.' | node "$SKILL_DIR/runtime/workrelay.cjs" intake --profile "$PRIVATE_DIR/dev/profile.json" --task mobile-links --chat --target example/web --base main --record
 ```
 
 Inspect `source.type`, `destination`, `skillVersion`, `profile.id`, and `profile.version` in the JSON output. With `--record`, intake creates `$PRIVATE_DIR/dev/records/mobile-links.intake.json` with mode `0600`. It never overwrites an existing receipt with the same name. The record stores a request hash, not the request text. For optional, private retention and recovery, see [request recovery](../../skills/workrelay/references/execution.md#request-recovery).
@@ -57,7 +57,7 @@ The request file and the repository that will receive the result can be differen
 
 ```sh
 printf '%s\n' 'Preserve the original and prepare a document-review report.' > request.txt
-ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" --task document-review --file request.txt
+node "$SKILL_DIR/runtime/workrelay.cjs" intake --profile "$PRIVATE_DIR/docs/profile.json" --task document-review --file request.txt
 ```
 
 ## Choose a destination after intake
@@ -65,9 +65,9 @@ ruby "$SKILL_DIR/scripts/intake.rb" --profile "$PRIVATE_DIR/docs/profile.json" -
 If you recorded a task before choosing a destination, keep its original receipt. Use the following commands only with the repository and base branch the user explicitly selected. Keep the output of `show` private.
 
 ```sh
-ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
-ruby "$SKILL_DIR/scripts/destination.rb" confirm --intake "$INTAKE" --target "$TARGET" --base "$BASE"
-ruby "$SKILL_DIR/scripts/destination.rb" show --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" destination show --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" destination confirm --intake "$INTAKE" --target "$TARGET" --base "$BASE"
+node "$SKILL_DIR/runtime/workrelay.cjs" destination show --intake "$INTAKE"
 ```
 
 The source changes from `unselected` to `confirmation` while `intakeSha256` stays the same. A choice made at intake has source `intake` and cannot be replaced. A later choice creates one private, task-bound event beside the intake. A preview, profile default or Git remote is not a confirmation. Handoff and merge both check that choice against the actual PR. If absent, ambiguous or inconsistent, stop. Confirmation performs no remote writes: reading an existing PR, publishing a branch or PR, and approving a merge for a specific PR and HEAD are separate actions. If an older skill already saved a feedback stop (including `handoff_blocked`), preserve it, resolve the cause and verify again under a new run ID; confirmation cannot clear a stop.

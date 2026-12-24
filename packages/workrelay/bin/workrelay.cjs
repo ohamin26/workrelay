@@ -5,7 +5,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const readline = require('node:readline');
-const { spawnSync } = require('node:child_process');
 const manifest = require('../package.json');
 const { version } = manifest;
 
@@ -46,6 +45,27 @@ function directory(dir) {
   const entry = stat(dir);
   if (entry && !entry.isDirectory()) throw new Error(`일반 디렉터리가 아닙니다(링크 포함): ${dir}`);
   return entry;
+}
+
+function validateRuntime() {
+  if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Node.js 22 이상이 필요합니다.');
+  if (manifest.os?.length !== 1 || manifest.os[0] !== process.platform ||
+      manifest.cpu?.length !== 1 || manifest.cpu[0] !== process.arch) {
+    throw new Error(`현재 플랫폼과 아키텍처에 맞는 패키지가 필요합니다: ${process.platform}/${process.arch}`);
+  }
+  const runtime = path.join(payload, 'runtime');
+  if (!directory(payload) || !directory(runtime) ||
+      !['SKILL.md', 'runtime/workrelay.cjs', 'runtime/flock.node'].every(file => stat(path.join(payload, file))?.isFile())) {
+    throw new Error('스킬 본문 또는 실행기가 없는 패키지입니다. 검증된 npm 배포물을 사용하세요.');
+  }
+  try {
+    const lock = require(path.join(runtime, 'flock.node'));
+    if (typeof lock.tryExclusiveLock !== 'function' || typeof lock.processGroupCallsDenied !== 'function') {
+      throw new Error('Invalid lock binding');
+    }
+  } catch {
+    throw new Error('현재 플랫폼에서 파일 잠금 모듈을 실행할 수 없습니다. 이 환경에서 빌드한 패키지를 사용하세요.');
+  }
 }
 
 // Check existing ancestors even for custom homes outside $HOME. Allow macOS's
@@ -132,11 +152,7 @@ async function main(args) {
   if (args.length === 1 && ['--version', '-v'].includes(args[0])) return console.log(version);
   if (args[0] !== 'init') throw new Error('알 수 없는 명령입니다. workrelay --help를 확인하세요.');
   const choice = await select(args.slice(1));
-  const probe = manifest.private === true && manifest.name === 'workrelay-runtime-probe';
-  if (!probe && spawnSync('ruby', ['--version'], { stdio: 'ignore', timeout: 5000 }).status !== 0) {
-    throw new Error('Ruby를 실행할 수 없습니다. Ruby를 설치하고 ruby --version을 확인한 뒤 다시 시도하세요.');
-  }
-  if (!stat(path.join(payload, 'SKILL.md'))?.isFile()) throw new Error('스킬 본문이 없는 패키지입니다. 검증된 npm 배포물을 사용하세요.');
+  validateRuntime();
   const plans = (choice === 'both' ? Object.values(hosts) : [hosts[choice]]).map(preflight);
   if (plans.length === 2) {
     const [a, b] = plans.map(p => p.target);

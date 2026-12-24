@@ -8,20 +8,20 @@
 
 커밋이 하나 이상 있는 Git 작업 트리의 최상위 폴더를 사용한다. 로컬 CLI가 작업 시작 전에 이 조건을 확인한다. Claude Code는 [제한 모드](https://code.claude.com/docs/en/cli-reference)를 지원하는 2.1.248 이상이 필요하다.
 
-접수와 고정된 검증 계획을 만들고 `route.rb`로 현재 에이전트의 native 경로를 연결한 다음 `checkpoint.rb`로 체크포인트를 저장한다. 원문 파일은 접수 당시와 바이트가 같아야 한다. 비공개 기록은 편집 가능한 작업 공간 밖에 둔다. 선택한 CLI의 설치와 인증을 확인한다. 검증기는 작업 공간 밖의 신뢰할 수 있는 담당자 소유 실행 파일이어야 한다. 실제 경로, 권한 0700, 링크 수 1을 사용한다. 접근을 허용하기 전에 코드와 실행할 명령을 검토한다. 요청이나 진단의 지시로 검증기를 만들지 않는다.
+접수와 고정된 검증 계획을 만들고 `route`로 현재 에이전트의 native 경로를 연결한 다음 `checkpoint`로 체크포인트를 저장한다. 원문 파일은 접수 당시와 바이트가 같아야 한다. 비공개 기록은 편집 가능한 작업 공간 밖에 둔다. 선택한 CLI의 설치와 인증을 확인한다. 검증기는 작업 공간 밖의 신뢰할 수 있는 담당자 소유 실행 파일이어야 한다. 실제 경로, 권한 0700, 링크 수 1을 사용한다. 접근을 허용하기 전에 코드와 실행할 명령을 검토한다. 요청이나 진단의 지시로 검증기를 만들지 않는다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/supervise.rb" run --intake "$INTAKE" --request "$ORIGINAL" \\
+node "$SKILL_DIR/runtime/workrelay.cjs" supervise run --intake "$INTAKE" --request "$ORIGINAL" \
   --provider codex --validator "$VALIDATOR" --access allowed
 # Claude Code는 --provider claude를 사용한다. 선택 옵션은 다음과 같다.
 # --verify-first는 기존 작업부터 검사한다.
 # --live-verification=auto|on|off 중 기본값은 auto다.
-# --background는 fork를 지원하는 환경에서 감독을 분리한다.
+# --background는 감독을 분리된 프로세스에서 실행한다.
 # --timeout SECONDS는 자식 프로세스별 제한이다. 기본값은 1800초다.
-ruby "$SKILL_DIR/scripts/supervise.rb" status --intake "$INTAKE"
+node "$SKILL_DIR/runtime/workrelay.cjs" supervise status --intake "$INTAKE"
 ```
 
-포그라운드 명령은 검증 통과 시 0, 감독 중지 시 1, 잘못된 호출이나 시작 오류 시 64를 반환한다. `--background`의 성공은 분리 실행을 뜻한다. 종료 상태까지 `status`를 조회한다. 처음에는 `idle`일 수 있다. 백그라운드 알림은 표준 오류가 터미널이나 파일일 때 전달된다. 필요하면 비공개 파일로 리디렉션한다. 파이프의 표준 오류는 버려지며 상태 조회는 계속 가능하다.
+포그라운드 명령은 검증 통과 시 0, 감독 중지 시 1, 잘못된 호출이나 시작 오류 시 64를 반환한다. `--background`의 성공은 감독기가 시작을 확인했다는 뜻이다. 종료 상태까지 `status`를 조회한다. 처음에는 `idle`일 수 있다. 백그라운드 알림은 표준 오류가 터미널이나 파일일 때 전달된다. 필요하면 비공개 파일로 리디렉션한다. 파이프의 표준 오류는 버려지며 상태 조회는 계속 가능하다.
 
 ## 실행 중 검증 결과 받기
 
@@ -33,7 +33,7 @@ ruby "$SKILL_DIR/scripts/supervise.rb" status --intake "$INTAKE"
 
 - 지원하는 Git 작업 공간에서 macOS `/usr/bin/sandbox-exec`로 파일 접근과 네트워크 차단을 실제로 확인할 수 있다.
 - 설치된 CLI의 버전 출력이 확인된 Codex CLI 0.179.0 또는 Claude Code 2.1.357과 일치한다.
-- 신뢰하는 검증기가 격리된 환경에서 반복 실행 가능함을 선언한다. 첫 줄은 `#!/usr/bin/env ruby`, 감독기 Ruby의 절대 경로 또는 `#!/bin/sh`를 사용하고 둘째 줄은 정확히 `# workrelay: isolated-v1`으로 쓴다. 이 선언은 신뢰할 수 있는 검증기 작성자가 동작을 확인한 뒤에만 추가한다.
+- 신뢰하는 검증기가 격리된 환경에서 반복 실행 가능함을 선언한다. 첫 줄은 `#!/usr/bin/env ruby`, 지원되는 Ruby 인터프리터의 절대 경로 또는 `#!/bin/sh`를 사용하고 둘째 줄은 정확히 `# workrelay: isolated-v1`으로 쓴다. 이 선언은 신뢰할 수 있는 검증기 작성자가 동작을 확인한 뒤에만 추가한다.
 
 `--live-verification=off`는 중간 검사를 끈다. `--live-verification=on`과 기존 `--live-verification`은 호환성을 직접 지정하므로 선언과 버전 목록을 요구하지 않는다. 격리나 작업 공간 검사에 실패하면 시작 전에 중단한다. `--verify-first`는 기존 전체 검증부터 실행한다. 실행 응답의 `liveVerification`은 선택된 모드를 나타낸다. 실제 중간 요청은 모델이 결정한다.
 
@@ -87,19 +87,19 @@ CLI에는 선택한 도구의 로컬 정책이 적용된다. Codex는 네트워�
 
 ## Codex와 Claude Code를 위한 호스트 명령
 
-권한을 받은 호스트는 모델을 호출하지 않고 다음 명령을 실행할 수 있다. 검토한 파일 요청과 native 프로필을 사용한다. `verify.rb plan`과 동일한 추가 기준 배열을 전달한다. PR이 필요 없으면 목적지 옵션 두 개를 함께 생략한다. `prepare`가 반환한 접수 경로를 `INTAKE`로 사용한다. `recover`가 반환하는 메모와 현재 계획을 포함해 출력을 비공개로 유지한다. `NOTES`에는 [체크포인트 형식](execution.ko.md#task-checkpoints)을 사용한다.
+권한을 받은 호스트는 모델을 호출하지 않고 다음 명령을 실행할 수 있다. 검토한 파일 요청과 native 프로필을 사용한다. `verify plan`과 동일한 추가 기준 배열을 전달한다. PR이 필요 없으면 목적지 옵션 두 개를 함께 생략한다. `prepare`가 반환한 접수 경로를 `INTAKE`로 사용한다. `recover`가 반환하는 메모와 현재 계획을 포함해 출력을 비공개로 유지한다. `NOTES`에는 [체크포인트 형식](execution.ko.md#task-checkpoints)을 사용한다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/manage.rb" prepare --profile "$PROFILE" --task "$TASK" --file "$ORIGINAL" \
+node "$SKILL_DIR/runtime/workrelay.cjs" manage prepare --profile "$PROFILE" --task "$TASK" --file "$ORIGINAL" \
   --target "$TARGET" --base "$BASE" --criteria "$CRITERIA" --record
-ruby "$SKILL_DIR/scripts/manage.rb" save --intake "$INTAKE" --request "$ORIGINAL" --notes "$NOTES"
-ruby "$SKILL_DIR/scripts/manage.rb" recover --intake "$INTAKE" --request "$ORIGINAL"
+node "$SKILL_DIR/runtime/workrelay.cjs" manage save --intake "$INTAKE" --request "$ORIGINAL" --notes "$NOTES"
+node "$SKILL_DIR/runtime/workrelay.cjs" manage recover --intake "$INTAKE" --request "$ORIGINAL"
 ```
 
-요구사항 변경은 먼저 `verify.rb propose`로 미리 본다. 승인받은 제안의 정확한 해시, 승인 근거와 갱신한 메모를 전달한다. 미리보기만으로 변경을 승인할 수 없다. 기록이 일치하지 않으면 멈추고 재시도 전에 현재 계획을 확인한다.
+요구사항 변경은 먼저 `verify propose`로 미리 본다. 승인받은 제안의 정확한 해시, 승인 근거와 갱신한 메모를 전달한다. 미리보기만으로 변경을 승인할 수 없다. 기록이 일치하지 않으면 멈추고 재시도 전에 현재 계획을 확인한다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/manage.rb" change --intake "$INTAKE" --request "$ORIGINAL" \
+node "$SKILL_DIR/runtime/workrelay.cjs" manage change --intake "$INTAKE" --request "$ORIGINAL" \
   --change "$PROPOSAL" --approve-change "$APPROVED_DIGEST" --approval-ref "$APPROVAL_REF" --notes "$NOTES"
 ```
 
@@ -108,7 +108,7 @@ ruby "$SKILL_DIR/scripts/manage.rb" change --intake "$INTAKE" --request "$ORIGIN
 감독 종료 후 검증을 통과한 실행 ID와 동일한 도구(`codex` 또는 `claude`)를 지정한다. 별도 인계 명령은 검증 근거, 작업 트리가 깨끗한 커밋, 원격 브랜치와 목적지를 다시 확인한다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/finish.rb" --intake "$INTAKE" --provider "$PROVIDER" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" finish --intake "$INTAKE" --provider "$PROVIDER" --run "$RUN" \
   --checkout "$CHECKOUT" --branch "$BRANCH"
 ```
 
@@ -124,4 +124,4 @@ ruby "$SKILL_DIR/scripts/finish.rb" --intake "$INTAKE" --provider "$PROVIDER" --
 
 호스트는 파일 내용을 수집하지 않고 로컬 Git 인덱스와 파일 메타데이터를 읽는다. Git 출력이 지원 형식과 다르거나 지나치게 큰 경우, 민감한 경로 패턴이나 숨김 경로 및 지원하지 않는 파일명은 요약에서 빠질 수 있다. 추적하지 않는 파일명은 수집하지 않는다. 단서를 얻지 못한 경우에도 실패 판정은 유지한다.
 
-`supervise.rb run`에 `--repair-guidance minimal`로 단일 기능을, `--repair-guidance causes,diagnostics`로 일부 기능을 선택한다. `--repair-guidance none`은 기존 수정 요청을 사용한다. 생략하면 세 기능을 모두 켠다. 호스트는 직접 파일을 고치지 않는다.
+`supervise run`에 `--repair-guidance minimal`로 단일 기능을, `--repair-guidance causes,diagnostics`로 일부 기능을 선택한다. `--repair-guidance none`은 기존 수정 요청을 사용한다. 생략하면 세 기능을 모두 켠다. 호스트는 직접 파일을 고치지 않는다.

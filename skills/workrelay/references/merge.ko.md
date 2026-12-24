@@ -7,7 +7,7 @@
 ### 조회와 재개
 
 ```sh
-ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" merge --intake "$INTAKE" --run "$RUN" \
   --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
 ```
 
@@ -20,7 +20,7 @@ ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
 신뢰할 수 있는 경로를 통해 승인된 **PR의 전체 URL과 검증한 40자리 HEAD**를 확인한다. 원격의 현재 값을 자동으로 가져와 채우지 않는다. 저장소 자체 개발에 대한 상시 위임이 적용된다면, 해당 정책의 저장소·기여자·대상 브랜치·검사·리뷰 조건을 확인하고 특정 PR 하나에만 적용한다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/merge.rb" --intake "$INTAKE" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" merge --intake "$INTAKE" --run "$RUN" \
   --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" \
   --approve-pr "$APPROVED_PR_URL" --approve-head "$APPROVED_FULL_SHA"
 ```

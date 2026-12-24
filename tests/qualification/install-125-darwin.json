@@ -1,0 +1,249 @@
+{
+  "node": "v22.23.1",
+  "os": "darwin",
+  "arch": "arm64",
+  "command": "init --agent both",
+  "extractionTimed": false,
+  "archives": {
+    "R": {
+      "version": "1.2.0",
+      "sha256": "489a1db856977dd6c3d57266f7491a7f107edf906dd0d9339e952966137406b1"
+    },
+    "TS": {
+      "version": "1.2.0",
+      "sha256": "6ceb784a12ffa49615752f039c35c3779c4491cff7c93389d64d7ffbcb6e8342"
+    }
+  },
+  "orders": [
+    [
+      "R",
+      "TS"
+    ],
+    [
+      "TS",
+      "R"
+    ],
+    [
+      "TS",
+      "R"
+    ],
+    [
+      "R",
+      "TS"
+    ],
+    [
+      "R",
+      "TS"
+    ],
+    [
+      "TS",
+      "R"
+    ]
+  ],
+  "samples": [
+    {
+      "round": 1,
+      "position": 1,
+      "variant": "R",
+      "initMs": 50.53883300000001,
+      "archiveBytes": 105706,
+      "installedBytes": 334499,
+      "codexBytes": 334499,
+      "claudeBytes": 334499
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "variant": "TS",
+      "initMs": 90.02949999999998,
+      "archiveBytes": 107924,
+      "installedBytes": 342767,
+      "codexBytes": 342767,
+      "claudeBytes": 342767
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "variant": "TS",
+      "initMs": 30.229749999999967,
+      "archiveBytes": 107924,
+      "installedBytes": 342767,
+      "codexBytes": 342767,
+      "claudeBytes": 342767
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "variant": "R",
+      "initMs": 43.20875000000001,
+      "archiveBytes": 105706,
+      "installedBytes": 334499,
+      "codexBytes": 334499,
+      "claudeBytes": 334499
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "variant": "TS",
+      "initMs": 30.625458999999978,
+      "archiveBytes": 107924,
+      "installedBytes": 342767,
+      "codexBytes": 342767,
+      "claudeBytes": 342767
+    },
+    {
+      "round": 3,
+      "position": 2,
+      "variant": "R",
+      "initMs": 43.792958,
+      "archiveBytes": 105706,
+      "installedBytes": 334499,
+      "codexBytes": 334499,
+      "claudeBytes": 334499
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "variant": "R",
+      "initMs": 45.82945799999993,
+      "archiveBytes": 105706,
+      "installedBytes": 334499,
+      "codexBytes": 334499,
+      "claudeBytes": 334499
+    },
+    {
+      "round": 4,
+      "position": 2,
+      "variant": "TS",
+      "initMs": 29.545375000000035,
+      "archiveBytes": 107924,
+      "installedBytes": 342767,
+      "codexBytes": 342767,
+      "claudeBytes": 342767
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "variant": "R",
+      "initMs": 44.731874999999945,
+      "archiveBytes": 105706,
+      "installedBytes": 334499,
+      "codexBytes": 334499,
+      "claudeBytes": 334499
+    },
+    {
+      "round": 5,
+      "position": 2,
+      "variant": "TS",
+      "initMs": 29.301415999999904,
+      "archiveBytes": 107924,
+      "installedBytes": 342767,
+      "codexBytes": 342767,
+      "claudeBytes": 342767
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "variant": "TS",
+      "initMs": 38.32016599999997,
+      "archiveBytes": 107924,
+      "installedBytes": 342767,
+      "codexBytes": 342767,
+      "claudeBytes": 342767
+    },
+    {
+      "round": 6,
+      "position": 2,
+      "variant": "R",
+      "initMs": 44.553042000000005,
+      "archiveBytes": 105706,
+      "installedBytes": 334499,
+      "codexBytes": 334499,
+      "claudeBytes": 334499
+    }
+  ],
+  "summary": {
+    "R": {
+      "archiveBytes": {
+        "n": 6,
+        "mean": 105706,
+        "median": 105706,
+        "sd": 0
+      },
+      "installedBytes": {
+        "n": 6,
+        "mean": 334499,
+        "median": 334499,
+        "sd": 0
+      },
+      "codexBytes": {
+        "n": 6,
+        "mean": 334499,
+        "median": 334499,
+        "sd": 0
+      },
+      "claudeBytes": {
+        "n": 6,
+        "mean": 334499,
+        "median": 334499,
+        "sd": 0
+      },
+      "initMs": {
+        "n": 6,
+        "mean": 45.44248599999998,
+        "median": 44.642458499999975,
+        "sd": 2.6506262594387047
+      }
+    },
+    "TS": {
+      "archiveBytes": {
+        "n": 6,
+        "mean": 107924,
+        "median": 107924,
+        "sd": 0
+      },
+      "installedBytes": {
+        "n": 6,
+        "mean": 342767,
+        "median": 342767,
+        "sd": 0
+      },
+      "codexBytes": {
+        "n": 6,
+        "mean": 342767,
+        "median": 342767,
+        "sd": 0
+      },
+      "claudeBytes": {
+        "n": 6,
+        "mean": 342767,
+        "median": 342767,
+        "sd": 0
+      },
+      "initMs": {
+        "n": 6,
+        "mean": 41.34194433333331,
+        "median": 30.427604499999973,
+        "sd": 24.091768355493652
+      }
+    }
+  },
+  "pass": true,
+  "gates": {
+    "archiveBytes": {
+      "deltaFromR": 2218,
+      "limit": 1048576,
+      "pass": true
+    },
+    "installedBytes": {
+      "deltaFromR": 8268,
+      "limit": 4194304,
+      "pass": true
+    },
+    "initMs": {
+      "deltaFromR": -14.214854000000003,
+      "limit": 100,
+      "pass": true
+    }
+  }
+}

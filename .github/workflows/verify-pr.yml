@@ -26,10 +26,14 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
-      - name: Check original and isolated candidate packaging
+      - name: Check default and isolated candidate packaging
         run: |
-          npm run pack:workrelay -- --out-dir "$RUNNER_TEMP/original"
+          npm run pack:workrelay -- --out-dir "$RUNNER_TEMP/default"
           npm run pack:workrelay:candidate -- --out-dir "$RUNNER_TEMP/probes"
+      - name: Verify the default installer and the legacy publication barrier
+        run: |
+          npm run test:workrelay-package
+          node tests/compat/publication.cjs "$PWD" "$PWD/.candidate/qualification/workrelay.cjs"
       - run: npm run test:feasibility
       - run: npm run test:storage
       - run: npm run test:verification
@@ -44,26 +48,6 @@ jobs:
       - run: npm run test:qualification
         env:
           WORKRELAY_REQUIRE_ISOLATION: "1"
-      - name: Measure the installed candidate and replay both supervisors
-        if: github.head_ref == 'test/runtime-qualification'
-        shell: bash
-        run: |
-          set -euo pipefail
-          node tests/qualification/install-measure.cjs > install.json
-          result=0
-          node tests/comparison/bench.cjs 12 > trials.json || result=$?
-          node tests/comparison/evidence.cjs
-          exit "$result"
-      - name: Measure supervisor candidates with balanced execution order
-        if: github.head_ref == 'test/supervisor-comparison'
-        shell: bash
-        run: |
-          set -euo pipefail
-          node tests/comparison/install.cjs > install.json
-          result=0
-          node tests/comparison/bench.cjs 12 > trials.json || result=$?
-          node tests/comparison/evidence.cjs
-          exit "$result"
   verify:
     name: WorkRelay PR verification
     needs: candidates
@@ -92,7 +76,10 @@ jobs:
           node-version: "22"
           package-manager-cache: false
       - name: Verify current WorkRelay without the standalone runner
-        run: npm test
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          npm test
       - name: Compare runtime contracts and reproduce recovery boundaries
         run: npm run test:parity
       - name: Check interoperability with the archived evidence producer
@@ -107,6 +94,4 @@ jobs:
           test "$(git -C "$archive" rev-parse 'FETCH_HEAD^{commit}')" = "$RUNNER_COMMIT"
           git -C "$archive" checkout --quiet --detach "$RUNNER_COMMIT"
           npm run test:runner-compat -- "$archive/bin/orchestrator"
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
           node tests/verification/runner.cjs "$archive/bin/orchestrator"

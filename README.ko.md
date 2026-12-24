@@ -16,13 +16,15 @@ WorkRelay는 **Codex와 Claude Code**용 범용 스킬입니다. 채팅이나 �
 
 ## 1. 설치
 
-Node.js 22 이상(npx 포함)과 Ruby를 준비하고 **터미널**에서 실행하세요.
+게시된 WorkRelay 1.2.0은 Ruby를 사용하며 npm이 포함된 Node.js 22 이상이 필요합니다. 터미널에서 버전을 지정해 실행하세요.
 
 ```sh
-npx workrelay@latest init
+npx workrelay@1.2.0 init
 ```
 
-**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 선택합니다. 설치는 사용자 환경에 이뤄지므로 프로젝트마다 반복할 필요가 없습니다. WorkRelay 설치만으로 npm 로그인이나 GitHub CLI가 필요하지 않습니다. 자동화 환경에서는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요. 게시 이후 재현 가능한 버전 고정이 필요하면 `npx workrelay@1.2.0 init`을 사용하세요.
+**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 선택합니다. 설치는 사용자 환경에 이뤄지므로 프로젝트마다 반복할 필요가 없습니다. WorkRelay 설치만으로 npm 로그인이나 GitHub CLI가 필요하지 않습니다. 자동화 환경에서는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요.
+
+현재 소스는 macOS와 Linux용 Node 실행기를 빌드합니다. 이 저장소의 Node 명령을 쓰려면 운영체제와 CPU 아키텍처에 맞는 로컬 패키지를 만들어 설치하세요. npm에 게시된 설치본에는 해당 릴리스 문서를 사용하세요. [소스에서 빌드하고 설치](docs/installation/npm.ko.md#소스에서-빌드하고-설치) · [WorkRelay 1.2.0](https://github.com/ohamin26/workrelay/tree/v1.2.0)
 
 [설치·문제 해결](docs/installation/quickstart.ko.md) · [설치와 베타 교체](docs/installation/npm.ko.md) · [npm 패키지](https://www.npmjs.com/package/workrelay) · [최신 GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/latest)
 

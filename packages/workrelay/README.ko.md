@@ -14,10 +14,10 @@ WorkRelay는 채팅이나 파일로 받은 요청을 구체적인 작업으로 �
 
 ## 설치
 
-Node.js 22 이상(`npx` 포함)과 Ruby가 필요합니다. 선택할 Codex 또는 Claude Code는 미리 설치해 주세요. 터미널에서 실행합니다.
+로컬 WorkRelay 패키지에는 npm이 포함된 Node.js 22 이상이 필요합니다. macOS와 Linux를 지원하며, 빌드한 운영체제와 CPU 아키텍처가 설치 환경과 일치해야 합니다. `WORKRELAY_TARBALL`에 빌드한 tarball의 절대 경로를 지정하세요. 사용할 호스트 앱을 먼저 설치하세요. [소스 빌드와 패키징](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md#소스에서-빌드하고-설치)
 
 ```sh
-npx workrelay@1.2.0 init
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
 ```
 
 **1. Codex**, **2. Claude Code**, **3. 둘 다** 중 선택하세요. 사용자 계정에 설치하므로 프로젝트마다 반복할 필요가 없습니다. npm 로그인, GitHub CLI, GitHub 인증은 설치에 필요하지 않습니다.
@@ -25,12 +25,12 @@ npx workrelay@1.2.0 init
 메뉴 없이 선택하려면 다음 명령을 사용하세요.
 
 ```sh
-npx workrelay@1.2.0 init --agent codex
-npx workrelay@1.2.0 init --agent claude-code
-npx workrelay@1.2.0 init --agent both
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent codex
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent claude-code
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent both
 ```
 
-이미 동일한 스킬이 설치돼 있으면 그대로 둡니다. 베타·수정본·부분 설치뿐 아니라 1.1.0 설치처럼 내용이 달라도 덮어쓰지 않고 중단합니다. 기존 설치를 교체하기 전에 [백업을 포함한 업그레이드 및 복구 절차](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md)를 따르세요.
+이미 동일한 스킬이 설치돼 있으면 그대로 둡니다. 내용이 다르거나 설치가 불완전하면 덮어쓰지 않고 중단합니다. 교체하기 전에 기존 스킬을 백업하세요. npm에 게시된 1.2.0 패키지는 Ruby를 사용하므로 해당 릴리스의 설치 안내를 확인하세요. [업그레이드와 복귀](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md#이전-npm-설치본-업그레이드) · [WorkRelay 1.2.0](https://github.com/ohamin26/workrelay/tree/v1.2.0)
 
 ## 작업 요청 시작하기
 
@@ -52,7 +52,7 @@ $workrelay 이 README의 설치 안내를 검토해줘. 원본은 수정하지 �
 
 ## 중단한 작업 이어가기
 
-예시: “이 작업의 결정 사항과 실패 이유, 마지막 검사와 다음 행동을 비공개 체크포인트로 남겨줘.” 다음 대화에서는 같은 작업 ID와 기록 위치를 지정하고 [체크포인트 복구](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.ko.md#task-checkpoints)를 요청하세요.
+이 작업의 결정 사항과 실패 이유, 마지막 검사와 다음 행동을 비공개 체크포인트로 남겨 달라고 요청하세요. 다음 대화에서는 같은 작업 ID와 기록 위치를 지정하고 체크포인트 복구를 요청하세요. [작업 체크포인트](https://github.com/ohamin26/workrelay/blob/main/skills/workrelay/references/execution.ko.md#task-checkpoints)
 
 기본 접수는 원문 대신 지문만 저장합니다. 민감하지 않은 최초 요청을 나중에 복구하려면 원문이 있을 때 보존을 명시적으로 허용하세요. 제출 저장소와 대상 브랜치를 나중에 확정해도 게시·병합 권한이 생기지는 않습니다.
 

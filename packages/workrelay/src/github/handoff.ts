@@ -54,6 +54,22 @@ export function ensureRecord(records:string, name:string, expected:unknown, crea
   if (!isDeepStrictEqual(data, expected)) throw new RecordError('Existing handoff record conflicts with this branch or verified PR.');
 }
 
+// Legacy handoff checks the *entire* version-one pin before contacting GitHub
+// but does not know about publish-attempt.json. Bind a new reservation to that
+// same create-only path, so an older installation stops even on a stale list.
+export function checkHandoffPin(input: Intake, pin: Fields): boolean {
+  const {records, task} = input;
+  const file = join(records, task + '.handoff-pin.json');
+  if (!present(file)) return false;
+  const stored = json(readPrivate(file, 'Handoff pin'), 'Handoff pin');
+  if (isDeepStrictEqual(stored, pin)) return true;
+  const attempt = readPrivate(join(records, task + '.publish-attempt.json'), 'Publication attempt');
+  if (!isDeepStrictEqual(stored, {...pin, schemaVersion:2, attemptSha256:sha256(attempt)})) {
+    throw new RecordError('Existing handoff pin conflicts with this publication.');
+  }
+  return true;
+}
+
 export { loadIntake };
 export async function withRemoteLock<T>(input: Intake, action:()=>T, finish = false): Promise<T> {
   const {records, task} = input;
@@ -132,13 +148,13 @@ function reconcile(input:Intake, options:Options, boundary:(name:string)=>void):
   const marker = join(records,attemptName);
   const exists = (name:string) => present(join(records,name));
   const pending = () => blocked('unconfirmed','The previous publication is unconfirmed. Inspect the recorded attempt and PR. No new request was sent.');
-  ensureRecord(records,pinName,pin,false);
+  const pinned = checkHandoffPin(input,pin);
   const publication = reviewed(options,records);
   let prior: Fields | undefined;
   if (present(marker)) {
     prior = object(json(readPrivate(marker,'Publication attempt'),'Publication attempt'),
       [...Object.keys(pin),'attemptId','verifiedHead','payloadSha256','run','planSha256','status'],'Publication attempt');
-    if (prior.status !== 'unconfirmed' || !Object.entries(pin).every(([k,v])=>prior![k]===v) ||
+    if (!pinned || prior.status !== 'unconfirmed' || !Object.entries(pin).every(([k,v])=>prior![k]===v) ||
         !/^[a-f0-9-]{36}$/.test(String(prior.attemptId)) || !/^[a-f0-9]{64}$/.test(String(prior.payloadSha256)) ||
         !/^[a-f0-9]{64}$/.test(String(prior.planSha256))) throw new RecordError('Conflicting publication marker.');
   }
@@ -150,23 +166,26 @@ function reconcile(input:Intake, options:Options, boundary:(name:string)=>void):
   };
   let sent = false;
   const observed = inspectPullRequest({
-    target,base,branch,revision,checkout,task,publication:prior ? undefined : publication,
+    // A version-one pin with no identity may be an interrupted legacy POST.
+    // A matching PR can still be confirmed by lookup, never by resubmission.
+    target,base,branch,revision,checkout,task,publication:prior || pinned ? undefined : publication,
     beforePublish() {
-      if (!publication || prior || exists(identity) || exists(receipt) || present(marker)) {
+      if (!publication || prior || exists(pinName) || exists(identity) || exists(receipt) || present(marker)) {
         throw new RecordError('A previous handoff or publication attempt exists. No replacement was opened.');
       }
       check();
       if (!isDeepStrictEqual(publication,reviewed(options,records))) throw new InvalidInput('The reviewed publication changed.');
-      ensureRecord(records,pinName,pin,true);
-      savePrivate(records,attemptName,pretty({...pin,attemptId:randomUUID(),verifiedHead:revision,
-        payloadSha256:sha256(line(publication)),run:completed.run,planSha256:completed.planSha256,status:'unconfirmed'}));
+      const attempt = pretty({...pin,attemptId:randomUUID(),verifiedHead:revision,
+        payloadSha256:sha256(line(publication)),run:completed.run,planSha256:completed.planSha256,status:'unconfirmed'});
+      savePrivate(records,pinName,pretty({...pin,schemaVersion:2,attemptSha256:sha256(attempt)}));
+      savePrivate(records,attemptName,attempt);
       boundary('before-post');
       sent = true;
     },
   });
   if (sent) boundary('after-post');
   if (!['open','created'].includes(observed.status)) {
-    if ((sent || prior) && !exists(identity) && ['no_pr','blocked'].includes(observed.status)) return pending();
+    if ((sent || prior || pinned) && !exists(identity) && ['no_pr','blocked'].includes(observed.status)) return pending();
     return blocked(observed.status, observed.status === 'no_pr' ?
       'No open PR matches. Confirm publication authority and use --publish with a reviewed title and body.' :
       observed.nextAction ?? 'Inspect GitHub and retry the read-only handoff.');
@@ -179,7 +198,10 @@ function reconcile(input:Intake, options:Options, boundary:(name:string)=>void):
   }
   if (prior && !exists(identity) && prior.verifiedHead !== revision) return pending();
   check();
-  ensureRecord(records,pinName,pin,true);
+  if (!checkHandoffPin(input,pin)) {
+    if (pinned || sent || prior) throw new RecordError('Publication pin is missing.');
+    savePrivate(records,pinName,pretty(pin));
+  }
   ensureRecord(records,identity,{...pin,prUrl},true);
   const summary = {status:'handed_off',target,base,branch,verifiedHead:revision,prUrl};
   ensureRecord(records,receipt,{...summary,schemaVersion:1,task,run:completed.run,

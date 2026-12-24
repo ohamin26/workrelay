@@ -9,14 +9,20 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const sourcePackage = path.join(root, 'packages', 'workrelay');
 const payload = path.join(root, 'skills', 'workrelay');
+const runtime = path.join(root, '.candidate', 'qualification');
 const license = path.join(root, 'LICENSE');
 const packageFiles = ['package.json', 'README.md', 'bin/workrelay.cjs'];
+const runtimeFiles = ['workrelay.cjs', 'flock.node', 'NOTICE.txt'];
 const payloadFiles = [
   'LICENSE', 'SKILL.md', 'SKILL.ko.md', 'VERSION',
   'assets/development.example.json', 'assets/document-review.example.json', 'assets/verification-criteria.example.json',
   'references/execution.md', 'references/execution.ko.md', 'references/merge.md', 'references/merge.ko.md',
   'references/supervision.md', 'references/supervision.ko.md',
-  'references/verification.md', 'references/verification.ko.md',
+  'references/verification.md', 'references/verification.ko.md'
+];
+// The legacy implementation is still used by compatibility tests in this
+// checkout. It is not part of the installed skill.
+const legacyFiles = [
   'scripts/checkpoint.rb', 'scripts/destination.rb', 'scripts/feedback.rb', 'scripts/finish.rb', 'scripts/handoff.rb',
   'scripts/intake.rb', 'scripts/manage.rb', 'scripts/merge.rb',
   'scripts/request.rb', 'scripts/route.rb', 'scripts/status.rb', 'scripts/supervise.rb', 'scripts/verify.rb',
@@ -63,14 +69,15 @@ function run() {
 
   for (const required of packageFiles.map((file) => path.join(sourcePackage, file)).concat([
     path.join(sourcePackage, 'README.ko.md'),
-    license, path.join(payload, 'LICENSE'), path.join(payload, 'SKILL.md'), path.join(payload, 'VERSION')
+    license, path.join(payload, 'LICENSE'), path.join(payload, 'SKILL.md'), path.join(payload, 'VERSION'),
+    ...runtimeFiles.map(file => path.join(runtime, file))
   ])) {
     if (!fs.existsSync(required)) throw new Error(`Missing package input: ${path.relative(root, required)}`);
   }
   assertRealDirectories([
     root,
     path.join(root, 'packages'), sourcePackage, path.join(sourcePackage, 'bin'),
-    path.join(root, 'skills'), payload
+    path.join(root, 'skills'), payload, path.dirname(runtime), runtime
   ]);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(sourcePackage, 'package.json'), 'utf8'));
@@ -90,6 +97,9 @@ function run() {
   }
   if (manifest.scripts || manifest.dependencies || manifest.devDependencies || manifest.optionalDependencies || manifest.peerDependencies) {
     throw new Error('The installer package must not contain lifecycle scripts or dependencies.');
+  }
+  if (!['darwin', 'linux'].includes(process.platform) || !manifest.os?.includes(process.platform)) {
+    throw new Error('The WorkRelay runtime package requires a macOS or Linux host.');
   }
   const basename = `${manifest.name}-${manifest.version}.tgz`;
 
@@ -111,6 +121,8 @@ function run() {
     const stageManifestPath = path.join(stage, 'package.json');
     const stageManifest = JSON.parse(fs.readFileSync(stageManifestPath, 'utf8'));
     delete stageManifest.private;
+    stageManifest.os = [process.platform];
+    stageManifest.cpu = [process.arch];
     fs.writeFileSync(stageManifestPath, `${JSON.stringify(stageManifest, null, 2)}\n`, { mode: 0o600 });
     const actualFiles = [];
     function collect(directory, prefix = '') {
@@ -124,7 +136,8 @@ function run() {
       }
     }
     collect(payload);
-    const unexpected = actualFiles.filter((file) => !payloadFiles.includes(file));
+    const allowedSources = new Set(payloadFiles.concat(legacyFiles));
+    const unexpected = actualFiles.filter(file => !allowedSources.has(file));
     const missing = payloadFiles.filter((file) => !actualFiles.includes(file));
     if (unexpected.length || missing.length) {
       throw new Error(`Canonical skill file set mismatch (unexpected: ${unexpected.join(', ') || 'none'}; missing: ${missing.join(', ') || 'none'}).`);
@@ -136,13 +149,27 @@ function run() {
       copyRegularFile(source, path.join(stage, 'skills', 'workrelay', file));
     }
 
-    if (process.platform === 'win32' && (!process.env.npm_execpath || !path.isAbsolute(process.env.npm_execpath))) {
-      throw new Error('On Windows, run this builder via npm exec so it can use the active npm CLI safely.');
+    const stagedRuntime = path.join(stage, 'skills', 'workrelay', 'runtime');
+    for (const file of runtimeFiles) {
+      const source = path.join(runtime, file);
+      if (fs.lstatSync(source).size === 0) throw new Error(`Empty runtime build output: ${file}`);
+      const destination = path.join(stagedRuntime, file);
+      copyRegularFile(source, destination);
+      fs.chmodSync(destination, 0o644);
     }
-    const command = process.platform === 'win32' ? process.execPath : 'npm';
-    const prefixArgs = process.platform === 'win32' ? [process.env.npm_execpath] : [];
-    const result = spawnSync(command,
-      prefixArgs.concat(['pack', '--offline', '--ignore-scripts', '--pack-destination', packOutput]), {
+    const notice = fs.readFileSync(path.join(stagedRuntime, 'NOTICE.txt'), 'utf8');
+    if (notice !== 'No bundled third-party modules.\n') {
+      throw new Error('The WorkRelay runtime bundle must have no third-party dependencies.');
+    }
+    try {
+      const lock = require(path.join(stagedRuntime, 'flock.node'));
+      if (typeof lock.tryExclusiveLock !== 'function' || typeof lock.processGroupCallsDenied !== 'function') {
+        throw new Error('Missing lock or isolation probe');
+      }
+    } catch {
+      throw new Error('Invalid native lock module for this platform and architecture. Rebuild the runtime.');
+    }
+    const result = spawnSync('npm', ['pack', '--offline', '--ignore-scripts', '--pack-destination', packOutput], {
         cwd: stage,
         encoding: 'utf8',
         stdio: 'inherit',

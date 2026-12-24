@@ -14,10 +14,10 @@
 
 ## 조회 → 필요할 때만 생성
 
-Git과 인증된 GitHub CLI(`gh api --paginate --slurp` 지원)가 필요하다. 먼저 원격 변경 없이 확인한다.
+Git과 `gh api --paginate --slurp`를 지원하는 인증된 GitHub CLI를 준비한다. `SKILL_DIR`에는 설치한 Node 스킬의 경로를 지정한다. 먼저 읽기 전용으로 조회한다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" \
   --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
 ```
 
@@ -26,7 +26,7 @@ ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" \
 원격 브랜치는 있지만 PR이 없다면, 검토한 공개용 제목과 본문으로 생성한다. `--publish`는 이번 PR 생성을 요청하는 옵션이지 프로필에 대한 포괄 권한이 아니다.
 
 ```sh
-ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" \
+node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" \
   --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" \
   --publish --title "$REVIEWED_TITLE" --body-file "$REVIEWED_PR_BODY"
 ```
@@ -35,7 +35,7 @@ ruby "$SKILL_DIR/scripts/handoff.rb" --intake "$INTAKE" --run "$RUN" \
 
 ## 다시 실행할 때
 
-- 같은 작업·브랜치로 다시 조회한다. 생성 응답을 잃었더라도 원격을 다시 읽고 같은 PR을 찾는다. 로컬 인계 기록은 원격 조회를 대체하지 않는다.
+- 같은 작업·브랜치로 다시 조회한다. 생성 응답을 잃었다면 `--publish` 없이 원격을 조회해 기존 전송 시도와 PR을 대조한다. 여전히 미확인이라면 시도 기록을 보존한다.
 - SHA 불일치, 잘못된 목적지, 모호한 후보, 초안·종료된 PR, 조회 실패는 인계 완료가 아니다. 권한을 확인할 수 없으면 새 PR을 만들지 않는다. 다른 브랜치로 바꿔 중복 PR을 열지 않는다.
 - 한 번 확인한 PR은 같은 작업의 다음 검증 실행에서도 같은 URL을 사용한다. 검증한 새 커밋으로 기존 작업 브랜치를 갱신할 수 있지만, 예전에 인계한 PR이 보이지 않으면 다른 PR을 열어 대체하지 않는다.
 - GitHub의 생성 요청은 SHA가 아닌 브랜치를 받는다. 생성과 원격 HEAD 변경을 한 동작으로 잠글 수 없으므로, 생성 응답만으로 성공 처리하지 않고 원격 ref와 PR 상세를 다시 대조한다. 그 사이 상태가 바뀌었거나 조회하지 못하면 인계하지 않는다.
