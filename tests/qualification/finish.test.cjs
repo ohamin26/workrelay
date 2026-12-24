@@ -75,7 +75,7 @@ function remoteFixture(t, { active = runtime, verifyFirst = false } = {}) {
     fs.writeFileSync(file, encode(change(JSON.parse(original))));
     try { fn(); } finally { fs.writeFileSync(file, original); }
   };
-  const run = (provider, access = 'allowed', mode = 'off') => f.cli(...f.argv('run', provider,
+  const run = (provider, access = 'allowed', mode = 'off', operation = 'run') => f.cli(...f.argv(operation, provider,
     ['--live-verification=' + mode, ...(verifyFirst ? ['--verify-first'] : [])], 20, access));
   return { ...f, run, record, state, configure, calls, mutations, approval, publication, cli, finish, tamper,
     head, mergeSha, intake };
@@ -351,29 +351,61 @@ for (const provider of ['codex', 'claude']) {
   });
 }
 
+function canIsolate(t) {
+  if (process.platform === 'darwin') {
+    if (spawnSync('/usr/bin/sandbox-exec',
+      ['-p', '(version 1)(allow default)', '/bin/sh', '-c', ':'], { timeout: 5000 }).status === 0) return true;
+    if (process.env.WORKRELAY_REQUIRE_ISOLATION === '1') assert.fail('macOS validator isolation was unavailable.');
+  }
+  t.skip('macOS sandbox unavailable to this process');
+  return false;
+}
+
+function liveFixture(t, provider, scenario, active) {
+  const f = remoteFixture(t, { active });
+  const root = path.dirname(f.workspace);
+  const executable = path.join(root, 'bin', provider);
+  fs.writeFileSync(executable, '#!/bin/sh\nexec ' + [process.execPath, path.join(__dirname, 'finish-live.cjs'),
+    path.join(root, 'trace.ndjson'), provider, scenario].map(quote).join(' ') + ' "$@"\n');
+  const checks = JSON.stringify(['profile-1', 'report', 'scope'].map(id =>
+    ({ id, status: 'pass', evidence: 'Provisional independent observation.' })));
+  fs.writeFileSync(path.join(root, 'approved validator'), [
+    '#!/bin/sh', '# workrelay: isolated-v1', 'set -eu', '[ "${WORKRELAY_ISOLATED:-}" = 1 ]',
+    'IFS= read -r report < report.md', '[ "$report" = "The report includes observations." ]',
+    'printf "%s\\n" ' + quote(checks), '',
+  ].join('\n'));
+  return f;
+}
+
 for (const provider of ['codex', 'claude']) {
-  test(provider + ' actual isolated provisional pass cannot reach handoff, finish or merge', t => {
-    const available = process.platform === 'darwin' && spawnSync('/usr/bin/sandbox-exec',
-      ['-p', '(version 1)(allow default)', '/bin/sh', '-c', ':'], { timeout: 5000 }).status === 0;
-    if (!available) {
-      if (process.platform === 'darwin' && process.env.WORKRELAY_REQUIRE_ISOLATION === '1') {
-        assert.fail('macOS validator isolation was unavailable.');
+  test(provider + ' installed runtime cannot replay an unconfirmed live prompt', t => {
+    if (!canIsolate(t)) return;
+    const root = scratch();
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const host = provider === 'claude' ? 'claude-code' : 'codex';
+    const { cli } = installRuntime(root, buildPackage(path.join(root, 'out')), 'home', host, 'workrelay');
+    for (const scenario of ['wrong-path', 'disconnect', 'signal']) {
+      const f = liveFixture(t, provider, scenario, cli);
+      const expected = provider === 'codex' && scenario === 'wrong-path' ? ['start'] : ['start', 'prompt'];
+      for (const operation of ['run', 'resume']) {
+        const result = f.run(provider, 'allowed', 'on', operation);
+        assert.equal(result.status, 1, result.stdout + result.stderr);
+        const status = JSON.parse(result.stdout);
+        assert.equal(status.state, 'needs_input');
+        assert.equal(status.run, null);
+        assert.equal(status.restarts, 0);
+        if (scenario === 'signal') assert.equal(status.reason, 'unknown_delivery');
+        assert.deepEqual(f.observe().map(row => row.stage), expected);
+        assert.deepEqual(privateReceipt(f, 'journal.json').actions.map(row => row.kind), ['start']);
+        assert.deepEqual(f.verifications(), []);
+        assert.deepEqual(f.calls(), []);
       }
-      t.skip('macOS sandbox unavailable to this process');
-      return;
     }
-    const f = remoteFixture(t);
-    const root = path.dirname(f.workspace);
-    const executable = path.join(root, 'bin', provider);
-    fs.writeFileSync(executable, '#!/bin/sh\nexec ' + [process.execPath, path.join(__dirname, 'finish-live.cjs'),
-      path.join(root, 'trace.ndjson'), provider].map(quote).join(' ') + ' "$@"\n');
-    const checks = JSON.stringify(['profile-1', 'report', 'scope'].map(id =>
-      ({ id, status: 'pass', evidence: 'Provisional independent observation.' })));
-    fs.writeFileSync(path.join(root, 'approved validator'), [
-      '#!/bin/sh', '# workrelay: isolated-v1', 'set -eu', '[ "${WORKRELAY_ISOLATED:-}" = 1 ]',
-      'IFS= read -r report < report.md', '[ "$report" = "The report includes observations." ]',
-      'printf "%s\\n" ' + quote(checks), '',
-    ].join('\n'));
+  });
+
+  test(provider + ' actual isolated provisional pass cannot reach handoff, finish or merge', t => {
+    if (!canIsolate(t)) return;
+    const f = liveFixture(t, provider, 'provisional', runtime);
     const outcome = f.run(provider, 'allowed', 'on');
     assert.equal(outcome.status, 1, outcome.stderr + outcome.stdout);
     const observed = JSON.parse(outcome.stdout);
