@@ -128,4 +128,4 @@ if (!isMainThread && require.main === module) {
   main(path.resolve(process.argv[3]), Number(process.argv[4]), { createTrial: isolatedTrial });
 }
 
-module.exports = { managedRequest, optimized };
+module.exports = { managedRequest, optimized, isolatedTrial };

@@ -37,10 +37,11 @@ function validFinal(final) {
     (!final.matched || final.posts === 1);
 }
 
-function validate(rows) {
-  if (!Array.isArray(rows) || rows.length !== schedule.length) throw new Error('Expected all six trials');
+function validate(rows, expected = schedule) {
+  if (!Array.isArray(rows) || rows.length !== expected.length) throw new Error(
+    expected === schedule ? 'Expected all six trials' : 'Expected all ' + expected.length + ' trials');
   for (const [i, row] of rows.entries()) {
-    if (!exactKeys(row, fields) || row.arm !== schedule[i] || row.wave !== (i < 3 ? 1 : 2) ||
+    if (!exactKeys(row, fields) || row.arm !== expected[i] || row.wave !== Math.floor(i / 3) + 1 ||
         !hex(row.input, 64) || row.input !== rows[0].input) throw new Error(`Mismatched trial ${i + 1}`);
     const final = row.final;
     const recordedFinal = final === null ? row.status === 'error' : validFinal(final);

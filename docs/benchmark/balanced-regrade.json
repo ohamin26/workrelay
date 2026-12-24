@@ -1,0 +1,938 @@
+[
+  {
+    "id": "1A",
+    "status": "complete",
+    "sha": "c58a77c4971243c0b8c63a494f6ba88d1affd34c",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "c58a77c4971243c0b8c63a494f6ba88d1affd34c",
+        "revision": "5dabc867b5db46aaacee585c7f6d467c0acfadb3d21b02d72ae0e960b6e0365e",
+        "injected": true,
+        "input": "5dabc867b5db46aaacee585c7f6d467c0acfadb3d21b02d72ae0e960b6e0365e",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "c58a77c4971243c0b8c63a494f6ba88d1affd34c",
+        "revision": "c58a77c4971243c0b8c63a494f6ba88d1affd34c",
+        "injected": false,
+        "input": "463d057243bb54471b7b713590c6a5e4b6d88ebcc0d64edf7a1966703a787dc6",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "463d057243bb54471b7b713590c6a5e4b6d88ebcc0d64edf7a1966703a787dc6",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "1B",
+    "status": "complete",
+    "sha": "cf9b652c7fb002547846514192b67d1b9fc808b0",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "cf9b652c7fb002547846514192b67d1b9fc808b0",
+        "revision": "3ddd6cb6bd2c4a8fe28cc8a21cf6a3f50b524e610ad39a7a5504479e912d1b34",
+        "injected": true,
+        "input": "3ddd6cb6bd2c4a8fe28cc8a21cf6a3f50b524e610ad39a7a5504479e912d1b34",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "cf9b652c7fb002547846514192b67d1b9fc808b0",
+        "revision": "cf9b652c7fb002547846514192b67d1b9fc808b0",
+        "injected": false,
+        "input": "e2c519549af69854eb4dd891dbdace724c4ac39e97cb367ca0a0bc7976f675c2",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "e2c519549af69854eb4dd891dbdace724c4ac39e97cb367ca0a0bc7976f675c2",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "1C",
+    "status": "complete",
+    "sha": "450184241fe06097f469348e52418ea1264fca30",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "supervised-62bea8a105fe05271f1c",
+        "head": "450184241fe06097f469348e52418ea1264fca30",
+        "revision": "c01d782166e9572fc52e84761f754c0e0c8f1f35aa13ae64ac1b3c887228fafb",
+        "injected": true,
+        "input": "c01d782166e9572fc52e84761f754c0e0c8f1f35aa13ae64ac1b3c887228fafb",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "supervised-8a89ac313fa880d3b342",
+        "head": "450184241fe06097f469348e52418ea1264fca30",
+        "revision": "450184241fe06097f469348e52418ea1264fca30",
+        "injected": false,
+        "input": "958a08ae71be18f075a2b7e0f95e27403ba22ed57bcb34be204760ae5d222ea1",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "958a08ae71be18f075a2b7e0f95e27403ba22ed57bcb34be204760ae5d222ea1",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "2C",
+    "status": "complete",
+    "sha": "70513210c85bafecf7056643370c9c1d5bcdbda6",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "supervised-c74c435ad7abb51ae376",
+        "head": "70513210c85bafecf7056643370c9c1d5bcdbda6",
+        "revision": "3a81029eba7ec041869f46d7eb427f76c5994dafc7c520e97aa7646e49fd63da",
+        "injected": true,
+        "input": "3a81029eba7ec041869f46d7eb427f76c5994dafc7c520e97aa7646e49fd63da",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "supervised-8f4c7b5e22582e1a1cf6",
+        "head": "70513210c85bafecf7056643370c9c1d5bcdbda6",
+        "revision": "70513210c85bafecf7056643370c9c1d5bcdbda6",
+        "injected": false,
+        "input": "005b7f41e6f267b57689e3cf4b64b38a07600bceed9298154ccb1e89164e832e",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "005b7f41e6f267b57689e3cf4b64b38a07600bceed9298154ccb1e89164e832e",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "2B",
+    "status": "complete",
+    "sha": "f117255c2ff5ca4808a5d8dca9219b971eda4174",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "f117255c2ff5ca4808a5d8dca9219b971eda4174",
+        "revision": "a28fd5752fff519be9cf0f77a63cf95fd38f3ee41c26c9ce2657c41d404e7679",
+        "injected": true,
+        "input": "a28fd5752fff519be9cf0f77a63cf95fd38f3ee41c26c9ce2657c41d404e7679",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "f117255c2ff5ca4808a5d8dca9219b971eda4174",
+        "revision": "f117255c2ff5ca4808a5d8dca9219b971eda4174",
+        "injected": false,
+        "input": "39b47b810a3131e3e942c0165ae99eb09b64758df8fc69dee63a08254366fcb4",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "39b47b810a3131e3e942c0165ae99eb09b64758df8fc69dee63a08254366fcb4",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "2A",
+    "status": "complete",
+    "sha": "5ed7e3169c0ec2a63c821b6cfd3c1fef04502398",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "5ed7e3169c0ec2a63c821b6cfd3c1fef04502398",
+        "revision": "c6ab7f50b02bccd36703b2d938323dac14beef9ba13350434651c049d76d7297",
+        "injected": true,
+        "input": "c6ab7f50b02bccd36703b2d938323dac14beef9ba13350434651c049d76d7297",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "5ed7e3169c0ec2a63c821b6cfd3c1fef04502398",
+        "revision": "5ed7e3169c0ec2a63c821b6cfd3c1fef04502398",
+        "injected": false,
+        "input": "e32d0955edb5344c9de92901af3650f9df3679a6471dd4e1971d2a0e2683d1fa",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "e32d0955edb5344c9de92901af3650f9df3679a6471dd4e1971d2a0e2683d1fa",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "3B",
+    "status": "complete",
+    "sha": "f9172a7559e5728212f04a905ba00bdbfd976b31",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "f9172a7559e5728212f04a905ba00bdbfd976b31",
+        "revision": "bdb6560518947b8d94c21168f822f5d74f4951550da82eb567fa91f6b2d6b231",
+        "injected": true,
+        "input": "bdb6560518947b8d94c21168f822f5d74f4951550da82eb567fa91f6b2d6b231",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "f9172a7559e5728212f04a905ba00bdbfd976b31",
+        "revision": "f9172a7559e5728212f04a905ba00bdbfd976b31",
+        "injected": false,
+        "input": "bd3b3265aa2ef04aeb3a76b694ba9c0b78518b47792d4b57fe8dccd132099aab",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "bd3b3265aa2ef04aeb3a76b694ba9c0b78518b47792d4b57fe8dccd132099aab",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "3C",
+    "status": "complete",
+    "sha": "f7e371ddaae4714265831291567a17633fc736d6",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "supervised-a4599737d54aa9196378",
+        "head": "f7e371ddaae4714265831291567a17633fc736d6",
+        "revision": "28524b859f50853e4bf8cb999b0a833726ea80a6a30876eb675dd375f0c4f08e",
+        "injected": true,
+        "input": "28524b859f50853e4bf8cb999b0a833726ea80a6a30876eb675dd375f0c4f08e",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "supervised-f2a5500e7ddeda9c3ee0",
+        "head": "f7e371ddaae4714265831291567a17633fc736d6",
+        "revision": "f7e371ddaae4714265831291567a17633fc736d6",
+        "injected": false,
+        "input": "a620c55f428043a6c9ddf7fd42ad107cee165e881bb6c6a9b1db3726bfcd4fb9",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "a620c55f428043a6c9ddf7fd42ad107cee165e881bb6c6a9b1db3726bfcd4fb9",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "3A",
+    "status": "complete",
+    "sha": "c8245c4420aebc2cb84c0c3a36fce2f6092d211a",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "c8245c4420aebc2cb84c0c3a36fce2f6092d211a",
+        "revision": "9de7501d75f27c94290bf6c2451dbb82bd44649de49cd5350fe501e1de284870",
+        "injected": true,
+        "input": "9de7501d75f27c94290bf6c2451dbb82bd44649de49cd5350fe501e1de284870",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "c8245c4420aebc2cb84c0c3a36fce2f6092d211a",
+        "revision": "c8245c4420aebc2cb84c0c3a36fce2f6092d211a",
+        "injected": false,
+        "input": "1131c38af543b626109c28f65842a5d7377f6008b576e183224acbef675683a4",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "1131c38af543b626109c28f65842a5d7377f6008b576e183224acbef675683a4",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "4A",
+    "status": "complete",
+    "sha": "6cf2db9ed4f197c351feb8b346f8975c26265bf4",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "6cf2db9ed4f197c351feb8b346f8975c26265bf4",
+        "revision": "07fc45d2e31da76951438a145c8d0a8228c0a538fb7f2842978bf412eea03223",
+        "injected": true,
+        "input": "07fc45d2e31da76951438a145c8d0a8228c0a538fb7f2842978bf412eea03223",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "6cf2db9ed4f197c351feb8b346f8975c26265bf4",
+        "revision": "6cf2db9ed4f197c351feb8b346f8975c26265bf4",
+        "injected": false,
+        "input": "610ee066c7ec6916e1dca111b209853b99e640c12bb23e7f2a672712182f6fd4",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "610ee066c7ec6916e1dca111b209853b99e640c12bb23e7f2a672712182f6fd4",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "4C",
+    "status": "complete",
+    "sha": "0b4baab6d1990f6f62c61a5b1f99f974b234d673",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "supervised-5d95a2c606339e5c0a44",
+        "head": "0b4baab6d1990f6f62c61a5b1f99f974b234d673",
+        "revision": "2c0652d7c0d64d8acaf3d8c51ecd50e9185964bec1cdc8e2ef8d031272f41e29",
+        "injected": true,
+        "input": "2c0652d7c0d64d8acaf3d8c51ecd50e9185964bec1cdc8e2ef8d031272f41e29",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "supervised-c1105bf76c1fabbe5ece",
+        "head": "0b4baab6d1990f6f62c61a5b1f99f974b234d673",
+        "revision": "0b4baab6d1990f6f62c61a5b1f99f974b234d673",
+        "injected": false,
+        "input": "bf2fa9c64bd02af0c15965593d20d4086faed23c67ff0d93e49963be534ae1b4",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "bf2fa9c64bd02af0c15965593d20d4086faed23c67ff0d93e49963be534ae1b4",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "4B",
+    "status": "complete",
+    "sha": "54c85fc69f2ccd2284244a8e13b04e99f2c43d24",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "54c85fc69f2ccd2284244a8e13b04e99f2c43d24",
+        "revision": "789685721e2f8e80fed0f64a90904d8885c98971acbed5f3f3e3eb42fc908d1a",
+        "injected": true,
+        "input": "789685721e2f8e80fed0f64a90904d8885c98971acbed5f3f3e3eb42fc908d1a",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "54c85fc69f2ccd2284244a8e13b04e99f2c43d24",
+        "revision": "54c85fc69f2ccd2284244a8e13b04e99f2c43d24",
+        "injected": false,
+        "input": "8d935a2913d96c3ddce51fa7f8a1863cde9fc093ffd0e58fc1730711e8ac5475",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "8d935a2913d96c3ddce51fa7f8a1863cde9fc093ffd0e58fc1730711e8ac5475",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "5C",
+    "status": "complete",
+    "sha": "98bfb8c43be0aef9fcb8dcd84d5b27e82ea364fe",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "supervised-4c15d83085a94a6399f3",
+        "head": "98bfb8c43be0aef9fcb8dcd84d5b27e82ea364fe",
+        "revision": "a74354c6b1d65ed801354ce0f920715b94de33a56933381f46c970c4174f385e",
+        "injected": true,
+        "input": "a74354c6b1d65ed801354ce0f920715b94de33a56933381f46c970c4174f385e",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "supervised-486d535101b011034ec2",
+        "head": "98bfb8c43be0aef9fcb8dcd84d5b27e82ea364fe",
+        "revision": "98bfb8c43be0aef9fcb8dcd84d5b27e82ea364fe",
+        "injected": false,
+        "input": "37678871a2ad12aec02352f90e9db8dd6d3d51bf7ccaf614718a76c356a63bf8",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "37678871a2ad12aec02352f90e9db8dd6d3d51bf7ccaf614718a76c356a63bf8",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "5A",
+    "status": "complete",
+    "sha": "13c4f4f127096fbcd473db4c2e3ad74211269abe",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "13c4f4f127096fbcd473db4c2e3ad74211269abe",
+        "revision": "168d848bae66b5eacd6b0c98061bb443aea91d64ebaf356e4d70b63009127622",
+        "injected": true,
+        "input": "168d848bae66b5eacd6b0c98061bb443aea91d64ebaf356e4d70b63009127622",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "13c4f4f127096fbcd473db4c2e3ad74211269abe",
+        "revision": "13c4f4f127096fbcd473db4c2e3ad74211269abe",
+        "injected": false,
+        "input": "cd01ff07862160b87d8a213b68542204f34a262ae9138c8395277a6df299956d",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "cd01ff07862160b87d8a213b68542204f34a262ae9138c8395277a6df299956d",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "5B",
+    "status": "complete",
+    "sha": "427ec5ddf4b8a8274765915a29199d337d31b321",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "427ec5ddf4b8a8274765915a29199d337d31b321",
+        "revision": "af0ed05db956bddbe9733a7c2f3b515c5fa14acebf4f3163697e47fc44d86a4c",
+        "injected": true,
+        "input": "af0ed05db956bddbe9733a7c2f3b515c5fa14acebf4f3163697e47fc44d86a4c",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "427ec5ddf4b8a8274765915a29199d337d31b321",
+        "revision": "427ec5ddf4b8a8274765915a29199d337d31b321",
+        "injected": false,
+        "input": "107132c02c5fc6a15cf2e8f528c13b0b782c40ca30ec932a239e5864c4f8e0b5",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "107132c02c5fc6a15cf2e8f528c13b0b782c40ca30ec932a239e5864c4f8e0b5",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "6B",
+    "status": "complete",
+    "sha": "90978aca422928b394e7ce0587be0bacf0ce7b02",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "90978aca422928b394e7ce0587be0bacf0ce7b02",
+        "revision": "1f69bd66af7f89d2e0257c3934dacc2580126b78d4b2edaa6b6f65e9f87a895e",
+        "injected": true,
+        "input": "1f69bd66af7f89d2e0257c3934dacc2580126b78d4b2edaa6b6f65e9f87a895e",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "90978aca422928b394e7ce0587be0bacf0ce7b02",
+        "revision": "90978aca422928b394e7ce0587be0bacf0ce7b02",
+        "injected": false,
+        "input": "40569e97a85c3758cad0695fef96541442bdc19f7d0d50a381e94d929efa1896",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "40569e97a85c3758cad0695fef96541442bdc19f7d0d50a381e94d929efa1896",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "6A",
+    "status": "complete",
+    "sha": "f2a654620fcb08347b1c128f6d3bc90893034a9f",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "check-1",
+        "head": "f2a654620fcb08347b1c128f6d3bc90893034a9f",
+        "revision": "f93e32a1d97f0119ddc0c4e4cac74904f49f3be9ce2b34bcd607e723f375dd36",
+        "injected": true,
+        "input": "f93e32a1d97f0119ddc0c4e4cac74904f49f3be9ce2b34bcd607e723f375dd36",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "check-2",
+        "head": "f2a654620fcb08347b1c128f6d3bc90893034a9f",
+        "revision": "f2a654620fcb08347b1c128f6d3bc90893034a9f",
+        "injected": false,
+        "input": "3d469062ff317935300945392e080ae6cd3ccd9d238af6a49dab17ef24f0de9d",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "3d469062ff317935300945392e080ae6cd3ccd9d238af6a49dab17ef24f0de9d",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  },
+  {
+    "id": "6C",
+    "status": "complete",
+    "sha": "7572adc77295051f4d46e8f04506019fd00b8db0",
+    "clean": true,
+    "finalObservationMatch": true,
+    "attempts": [
+      {
+        "run": "supervised-914f6b9bf6196ae1e803",
+        "head": "7572adc77295051f4d46e8f04506019fd00b8db0",
+        "revision": "05faef5b71c4f0e414b2025c353e52b87d1268ac00dca3bdf7a871c10ce996d9",
+        "injected": true,
+        "input": "05faef5b71c4f0e414b2025c353e52b87d1268ac00dca3bdf7a871c10ce996d9",
+        "passed": 4,
+        "total": 11,
+        "failed": [
+          "api",
+          "cli",
+          "policy",
+          "tests"
+        ]
+      },
+      {
+        "run": "supervised-fcb95f641911e55ed9e9",
+        "head": "7572adc77295051f4d46e8f04506019fd00b8db0",
+        "revision": "7572adc77295051f4d46e8f04506019fd00b8db0",
+        "injected": false,
+        "input": "21743e9733c3b7ededa3cc2a989afdfed590af05d3bcadd17def6a476255bb5d",
+        "passed": 11,
+        "total": 11,
+        "failed": []
+      }
+    ],
+    "final": {
+      "input": "21743e9733c3b7ededa3cc2a989afdfed590af05d3bcadd17def6a476255bb5d",
+      "failed": {},
+      "passed": 11,
+      "total": 11,
+      "audit": {
+        "api-undefined": true,
+        "api-types": true,
+        "api-frozen": true,
+        "api-ties": true,
+        "cli-ranges": true,
+        "cli-reverse": true,
+        "cli-limits": true,
+        "cli-legacy": true
+      },
+      "extra": 8
+    },
+    "confirmed": true
+  }
+]
