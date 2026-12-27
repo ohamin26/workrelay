@@ -2,6 +2,8 @@
 
 [사전 판정표](../migration/README.ko.md)를 적용했다. 비교 기준은 #120의 `d68535fe7bdf94c4f2898e8d2e5332405e27a297`이다. #125에서 자체 감독기를 기본으로 채택했다. [#137](https://github.com/ohamin26/workrelay/issues/137)부터 현재 빌드에는 LangGraph 후보를 포함하지 않는다. 당시 코드와 의존성은 아래 고정 커밋에 보존된다.
 
+후속 [#146 동적 분기와 부분 복구 실험](../parallel-recovery/README.ko.md)은 한 커밋의 여러 자료를 병렬로 읽고 성공한 분기를 재사용할 때의 유지보수성과 비용을 비교했다. 두 연구의 시나리오가 다르므로 수치를 합산하지 않는다.
+
 ## 현재 회귀 검사
 
 현재 트리에서 `npm test`를 실행하면 자체 감독기의 복구, 안전 중단, 독립 검증과 추가 개입에 관한 회귀 검사도 실행된다. 이 시험만 따로 실행하려면 `npm run build`, `npm run build:comparison`, `npm run test:comparison` 순서로 실행한다.
