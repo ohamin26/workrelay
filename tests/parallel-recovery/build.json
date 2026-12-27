@@ -1,0 +1,92 @@
+[
+  {
+    "engine": "ts",
+    "version": 0,
+    "jsBytes": 76952,
+    "noticeBytes": 32,
+    "dependencies": [],
+    "sha256": "8585bd943f6e7946f5bcce4c66651ee5a9f839686cb47e038a6f43b3caa4b211"
+  },
+  {
+    "engine": "tg",
+    "version": 0,
+    "jsBytes": 1557574,
+    "noticeBytes": 14513,
+    "dependencies": [
+      "@cfworker/json-schema",
+      "@langchain/core",
+      "@langchain/langgraph",
+      "@langchain/langgraph-checkpoint",
+      "base64-js",
+      "eventemitter3",
+      "js-tiktoken",
+      "langsmith",
+      "mustache",
+      "p-finally",
+      "p-queue",
+      "p-timeout",
+      "zod"
+    ],
+    "sha256": "3ebf04bd79513968a1082f1e03f1dc60d594b05e43fbb74eafec1123d14228e6"
+  },
+  {
+    "engine": "ts",
+    "version": 1,
+    "jsBytes": 76999,
+    "noticeBytes": 32,
+    "dependencies": [],
+    "sha256": "6d37a6704e515c46c2798662b76345dc61237ed0fef7c52ff365fb9e0c81c403"
+  },
+  {
+    "engine": "tg",
+    "version": 1,
+    "jsBytes": 1557621,
+    "noticeBytes": 14513,
+    "dependencies": [
+      "@cfworker/json-schema",
+      "@langchain/core",
+      "@langchain/langgraph",
+      "@langchain/langgraph-checkpoint",
+      "base64-js",
+      "eventemitter3",
+      "js-tiktoken",
+      "langsmith",
+      "mustache",
+      "p-finally",
+      "p-queue",
+      "p-timeout",
+      "zod"
+    ],
+    "sha256": "30324a8187e056ea2f58a6423e40173f3b6a13fdd88ca48453d7408e331cb035"
+  },
+  {
+    "engine": "ts",
+    "version": 2,
+    "jsBytes": 77083,
+    "noticeBytes": 32,
+    "dependencies": [],
+    "sha256": "059683755c6acc317b09c75ac1d508521b4b142c6d8e61c831f4d2aa7ff288b3"
+  },
+  {
+    "engine": "tg",
+    "version": 2,
+    "jsBytes": 1557705,
+    "noticeBytes": 14513,
+    "dependencies": [
+      "@cfworker/json-schema",
+      "@langchain/core",
+      "@langchain/langgraph",
+      "@langchain/langgraph-checkpoint",
+      "base64-js",
+      "eventemitter3",
+      "js-tiktoken",
+      "langsmith",
+      "mustache",
+      "p-finally",
+      "p-queue",
+      "p-timeout",
+      "zod"
+    ],
+    "sha256": "af5679fb4318f5abf2025af90286c2ed4affc89a08d57d6eddb743b061ee1bb0"
+  }
+]

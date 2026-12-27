@@ -1,6 +1,0 @@
-import type { Part } from './contract.js';
-export function joinable(version: number, parts: Part[]) {
-  if (version !== 1) throw Error('Unknown rule');
-  return parts.some(p => p.kind === 'source') && parts.some(p=>p.kind==='test');
-}
-export function versionFor() { return {}; }
