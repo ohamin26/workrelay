@@ -89,7 +89,7 @@ test('non-interactive signals and provider exit codes distinguish interruption a
   assert.equal(agent.outcome('codex', exited('', 143)), 'failed');
 });
 
-async function live(provider, frames, expected, expectedChecks) {
+async function live(provider, frames, expected, expectedChecks, exit) {
   let argv;
   let cursor = 0;
   let checks = 0;
@@ -100,24 +100,38 @@ async function live(provider, frames, expected, expectedChecks) {
     async converse(args, callback, options) {
       argv = args;
       options.onStart(42, 41);
-      return callback({
-        async sendJson(message) { sent.push(message); },
-        async readJson() {
-          assert.ok(cursor < frames.length, 'unexpected read past the scripted stream');
-          return frames[cursor++];
-        },
-      });
+      try {
+        return await callback({
+          async sendJson(message, onWrite) {
+            onWrite?.('attempted');
+            sent.push(message);
+            onWrite?.('written');
+          },
+          async readJson() {
+            assert.ok(cursor < frames.length, 'unexpected read past the scripted stream');
+            const frame = frames[cursor++];
+            if (frame instanceof Error) throw frame;
+            return frame;
+          },
+        });
+      } finally {
+        if (exit) options.onExit(exit);
+      }
     },
   };
   const result = await agent.liveTurn(provider, runner, workspace, prompt, async (...args) => {
     assert.equal(args.length, 0, 'model controls the verifier arguments');
     return ++checks === 1 ? verdict : '{"status":"repair"}';
-  }, async evidence => { observed.push(evidence); }, { onStart(...ids) { started.push(ids); } });
+  }, evidence => { observed.push(evidence); }, { onStart(...ids) { started.push(ids); } });
   assert.equal(result, expected);
   assert.equal(checks, expectedChecks);
+  assert.ok(!JSON.stringify(observed).includes(prompt));
   assert.deepEqual(started, [[42, 41]]);
   return { argv, sent, observed };
 }
+
+const promptWrite = [{ stage: 'prompt_write_attempted' }, { stage: 'prompt_written' }];
+const unconfirmed = { stage: 'delivery_unconfirmed' };
 
 const codexSandbox = {
   type: 'workspaceWrite', writableRoots: [workspace], networkAccess: false,
@@ -162,6 +176,7 @@ test('Codex sends the task only after proving policy and returns independent too
   assert.deepEqual(sent[5], { id: 10, result: { success: true, contentItems: [{ type: 'inputText', text: verdict }] } });
   assert.deepEqual(observed, [
     { sessionId: 'thread-1', stage: 'session' },
+    ...promptWrite,
     { sessionId: 'thread-1', turnId: 'turn-1', stage: 'acknowledged' },
   ]);
 });
@@ -227,7 +242,7 @@ test('a rejected workspace has no confirmed session even when task text was writ
     const { sent, observed } = await live(provider, frames, 'failed', 0);
     const containingPrompt = sent.filter(message => JSON.stringify(message).includes(prompt));
     assert.deepEqual(containingPrompt.map(message => message.method ?? message.type), writes);
-    assert.deepEqual(observed, []);
+    assert.deepEqual(observed, provider === 'claude' ? [...promptWrite, unconfirmed] : []);
   }
 });
 
@@ -249,6 +264,7 @@ test('Claude keeps one SDK tool and returns both verdicts in the original contro
   assert.deepEqual(replies.map(row => row.id), ['first', 'second']);
   assert.deepEqual(replies.map(row => row.result.content[0].text), [verdict, '{"status":"repair"}']);
   assert.deepEqual(observed, [
+    ...promptWrite,
     { sessionId: 'current-session', stage: 'session' },
     { sessionId: 'current-session', stage: 'acknowledged' },
   ]);
@@ -264,7 +280,13 @@ test('Claude refuses extra tools and unauthorized, premature or duplicate verifi
     claudeReady({ tools: [...prefix.at(-1).tools, 'Bash'] }),
     claudeReady({ permissionMode: 'bypassPermissions' }),
     claudeReady({ mcp_servers: [{ name: 'workrelay', status: 'connected', source: 'project' }] }),
-  ]) await live('claude', frames, 'failed', 0);
+  ]) {
+    const { observed, sent } = await live('claude', frames, 'failed', 0);
+    assert.equal(sent.filter(row => row.type === 'user').length, 1);
+    assert.ok(observed.every(row => row.stage !== 'acknowledged'));
+    assert.deepEqual(observed.at(-1), unconfirmed);
+    if (frames.length === prefix.length) assert.deepEqual(observed, [...promptWrite, unconfirmed]);
+  }
   await live('claude', [...prefix, claudeTool('once'), claudeTool('once')], 'failed', 1);
   await live('claude', [...prefix, claudeTool('once'), claudeTool('different', {}, 'toolu-once')], 'failed', 1);
   await live('claude', [...prefix, claudeTool('once'), claudeRequest('rpc', 'tools/list', undefined, 'once')], 'failed', 1);
@@ -273,15 +295,62 @@ test('Claude refuses extra tools and unauthorized, premature or duplicate verifi
 test('Claude acknowledges only its bound session and refuses denied or approximate completion', async () => {
   const prefix = claudeReady();
   const wrong = await live('claude', [...prefix, claudeResult({ session_id: 'other' })], 'failed', 0);
-  assert.deepEqual(wrong.observed, [{ sessionId: 'current-session', stage: 'session' }]);
+  assert.deepEqual(wrong.observed, [...promptWrite, { sessionId: 'current-session', stage: 'session' }, unconfirmed]);
   const assistant = {
     type: 'assistant', session_id: 'current-session', message: { role: 'assistant', content: [] },
   };
   const right = await live('claude', [...prefix, assistant, assistant, claudeResult()], 'completed', 0);
-  assert.equal(right.observed.length, 2);
+  assert.deepEqual(right.observed, [...promptWrite,
+    { sessionId: 'current-session', stage: 'session' }, { sessionId: 'current-session', stage: 'acknowledged' }]);
   await live('claude', [...prefix, claudeResult({ permission_denials: [{ tool_name: 'Edit' }] })], 'needs_input', 0);
   await live('claude', [...prefix, claudeResult({ result: 'WORKRELAY_NEEDS_INPUT' })], 'needs_input', 0);
   await live('claude', [...prefix, claudeResult({ result: 'quoted WORKRELAY_DONE' })], 'failed', 0);
+});
+
+test('duplicate and stale responses cannot repeat the prompt or authorize verification', async () => {
+  const codex = codexReady();
+  const claude = claudeReady();
+  for (const [provider, frames, expected] of [
+    ['codex', [...codex.slice(0, -1), codex[2], codexCall()], [
+      { stage: 'session', sessionId: 'thread-1' }, ...promptWrite, unconfirmed,
+    ]],
+    ['codex', [...codex, codex.at(-1), codexCall()], [
+      { stage: 'session', sessionId: 'thread-1' }, ...promptWrite,
+      { stage: 'acknowledged', sessionId: 'thread-1', turnId: 'turn-1' },
+    ]],
+    ['claude', [...claude, claude[1], claudeTool('late')], [
+      ...promptWrite, { stage: 'session', sessionId: 'current-session' }, unconfirmed,
+    ]],
+  ]) {
+    const { observed, sent } = await live(provider, frames, 'failed', 0);
+    assert.deepEqual(observed, expected);
+    assert.equal(sent.filter(row => JSON.stringify(row).includes(prompt)).length, 1);
+  }
+});
+
+test('interruption after the task write preserves the exit and leaves receipt unconfirmed', async () => {
+  const exit = { code: null, signal: 'SIGTERM' };
+  for (const [provider, beforeExit, evidence] of [
+    ['codex', codexReady().slice(0, -1), [
+      { stage: 'session', sessionId: 'thread-1' }, ...promptWrite,
+    ]],
+    ['claude', claudeReady(), [
+      ...promptWrite, { stage: 'session', sessionId: 'current-session' },
+    ]],
+  ]) {
+    const { observed, sent } = await live(provider, [...beforeExit, new agent.Interrupted()], 'unknown_delivery', 0, exit);
+    assert.deepEqual(observed, [...evidence, { stage: 'exited', ...exit }, unconfirmed]);
+    assert.equal(sent.filter(row => JSON.stringify(row).includes(prompt)).length, 1);
+  }
+});
+
+test('live interruption after a bound receipt remains recoverable', async () => {
+  const assistant = { type: 'assistant', session_id: 'current-session', message: { role: 'assistant', content: [] } };
+  for (const [provider, frames] of [['codex', codexReady()], ['claude', [...claudeReady(), assistant]]]) {
+    const { observed } = await live(provider, [...frames, new agent.Interrupted()], 'interrupted', 0);
+    assert.equal(observed.filter(event => event.stage === 'acknowledged').length, 1);
+    assert.equal(observed.some(event => event.stage === 'delivery_unconfirmed'), false);
+  }
 });
 
 test('live interruption maps to the lifecycle result and unrelated process errors propagate', async () => {

@@ -1,3 +1,4 @@
+import { Delivery, type DeliveryObserver } from './delivery.js';
 import { CLAUDE_LIVE_TOOL, claudeLiveArgv, runLiveClaude } from './live-claude.js';
 import { CODEX_LIVE_TOOL, codexLiveArgv, runLiveCodex } from './live-codex.js';
 import { Interrupted, type ManagedProcess, type ProcessOptions } from './process.js';
@@ -5,11 +6,6 @@ import { Interrupted, type ManagedProcess, type ProcessOptions } from './process
 export type Provider = 'codex' | 'claude';
 export type Outcome = 'completed' | 'needs_input' | 'interrupted' | 'cancelled' | 'failed';
 export type LiveOutcome = Exclude<Outcome, 'completed'> | { marker: unknown };
-export type DeliveryObserver = (evidence: {
-  sessionId: string;
-  turnId?: string;
-  stage: 'session' | 'acknowledged';
-}) => void | Promise<void>;
 type ProcessResult = { code: number | null; signal: NodeJS.Signals | null; stdout: string };
 
 type Frame = Record<string, unknown>;
@@ -115,21 +111,27 @@ export async function liveTurn(
   verify: () => Promise<string>,
   observe?: DeliveryObserver,
   options?: ProcessOptions,
-): Promise<Outcome> {
+): Promise<Outcome | 'unknown_delivery'> {
+  const delivery = new Delivery(observe);
+  const processOptions = { ...options, onExit: delivery.exit };
   try {
     let result: LiveOutcome;
     switch (provider) {
       case 'codex':
-        result = await runner.converse(codexLiveArgv(), io => runLiveCodex(io, workspace, prompt, verify, observe), options);
+        result = await runner.converse(codexLiveArgv(), io => runLiveCodex(io, workspace, prompt, verify, delivery), processOptions);
         break;
       case 'claude':
-        result = await runner.converse(claudeLiveArgv(), io => runLiveClaude(io, workspace, prompt, verify, observe), options);
+        result = await runner.converse(claudeLiveArgv(), io => runLiveClaude(io, workspace, prompt, verify, delivery), processOptions);
         break;
       default: throw new TypeError('Unknown supervised agent provider.');
     }
     return typeof result === 'object' ? marker(result.marker) : result;
   } catch (error) {
-    if (error instanceof Interrupted) return 'interrupted';
+    // A signal confirms process exit. Between a live write and its receipt
+    // the provider may already have accepted the turn. Never repeat it.
+    if (error instanceof Interrupted) return delivery.unconfirmed ? 'unknown_delivery' : 'interrupted';
     throw error;
+  } finally {
+    delivery.finish();
   }
 }

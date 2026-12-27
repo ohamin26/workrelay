@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { Intake } from '../core/intake.js';
 import { loadIntake } from '../supervisor/task.js';
-import { confirmCompletion } from '../supervisor/inspection.js';
+import { confirmCompletion } from '../supervisor/evidence.js';
 import { localPrerequisites, validateBranch } from '../core/eligibility.js';
 import { completedRun } from '../core/verification.js';
 import {

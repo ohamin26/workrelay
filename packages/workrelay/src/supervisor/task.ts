@@ -35,6 +35,30 @@ export function checkpoint(intake: Intake) {
   return saved.notes as Fields;
 }
 
+export function revocationFile(run: {task: string; runId: string}) {
+  return run.task + '.revoked-' + run.runId + '.json';
+}
+
+export function readSupervision(input: Intake) {
+  const file = join(input.records, input.task + '.supervision.json');
+  return object(json(readPrivate(file, 'Supervision binding'), 'Supervision binding'),
+    ['schemaVersion','records','task','intakeSha256','runId','provider','plan','execution','workspace',
+      'validator','validatorSha256','validatorPath','live','verifyFirst','guidance'], 'Supervision binding');
+}
+
+export function claimedSupervision(input: Intake, provider: string) {
+  const {records, task, sha256: intakeSha256} = input;
+  const journal = readJournal({records, task, intakeSha256});
+  const binding = readSupervision(input);
+  if (binding.schemaVersion !== 1 || binding.records !== records || binding.task !== task ||
+      binding.intakeSha256 !== intakeSha256 || binding.runId !== journal.run.runId ||
+      binding.provider !== provider || binding.execution !== journal.executionSha256 ||
+      typeof binding.plan !== 'string' || typeof binding.live !== 'boolean' ||
+      typeof binding.verifyFirst !== 'boolean') throw new InvalidInput('Supervisor binding changed.');
+  const mode = {live:binding.live, verifyFirst:binding.verifyFirst, planSha256:binding.plan};
+  return {journal, mode, validatorPath:binding.validatorPath};
+}
+
 function identity(path: string) {
   const stat = lstatSync(path, { bigint: true });
   if (realpathSync(path) !== path) throw new InvalidInput('Changed path.');

@@ -16,7 +16,7 @@ This guide describes the current skill/package release checks. The old self-host
    ```
 
    This optional check uses Ruby and fixtures from the [pinned compatibility checkout](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3), whose commit must be available locally. Run it after building the current Node runtime. Ordinary WorkRelay use requires Node.js 22 or later.
-4. Run `npm run build` before packaging if you have not already built this checkout. Run `npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR"` with an empty output directory. Test the archive on the operating system and CPU architecture that built it.
+4. Run `npm run build` in this checkout. Rebuild after changing build inputs or either the skill or npm version. The packer checks the platform, CPU and staged runtime files against the local build record (`.candidate/qualification/build.json`). This record detects mixed artifacts and stays out of the archive. Run `npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR"` with an empty output directory. Test the archive on the operating system and CPU architecture that built it.
 5. Publish only the exact reviewed package artifact and matching Git tag/commit when separately authorized. Never overwrite an existing npm version or tag. Preserve prior versions for rollback; do not copy runner state into the skill installation.
 
 The required **WorkRelay PR verification** check combines the current Node tests and separate compatibility checks against pinned Ruby-era fixtures and the archived evidence producer. See the [GitHub Actions workflow](../../.github/workflows/verify-pr.yml) and the [v1.0.0 release record](stable/release.md).

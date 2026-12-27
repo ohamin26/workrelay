@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
+const { verifyStaged } = require('./build-receipt.cjs');
 const root = path.resolve(__dirname, '..');
 const skill = 'skills/workrelay/';
 const runtime = skill + 'runtime/';
@@ -89,6 +90,7 @@ function pack(engine, output, buildDir = path.join(root, '.candidate')) {
       }
       fs.chmodSync(file, name.startsWith('bin/') ? 0o755 : 0o644);
     }
+    verifyStaged(engineDir, engine, stage);
     fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify(manifest, null, 2) + '\n', { mode: 0o644 });
     const packed = JSON.parse(execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--json'], {
       cwd: stage, env: { ...process.env, npm_config_cache: path.join(tmp, 'cache') },

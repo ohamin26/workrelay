@@ -67,6 +67,29 @@ test('argv, private streams, independent environment, callbacks, and binary traf
   assert.equal(early.stdout, 'closed');
 });
 
+test('input observations distinguish a completed local write from a truncated pipe and an exit', async t => {
+  const { root, node, ManagedProcess } = fixture(t);
+  const runner = new ManagedProcess(root, 4);
+  const input = 'SYNTHETIC_WORKRELAY_WRITE';
+  const trace = [];
+  const options = {
+    onInput: stage => trace.push(stage),
+    onExit: exit => trace.push(exit),
+  };
+  const complete = await runner.call(node("process.stdout.write(require('node:fs').readFileSync(0))"), input, options);
+  assert.equal(complete.stdout, input);
+  assert.deepEqual(trace.splice(0), ['attempted', 'written', { code: 0, signal: null }]);
+
+  const partial = await runner.call(node(`
+    const chunk = Buffer.alloc(1);
+    const received = require('node:fs').readSync(0, chunk);
+    if (received !== 1 || chunk.toString() !== 'S') process.exit(74);
+    process.kill(process.pid, 'SIGTERM');
+  `), input.padEnd(8 * 1024 * 1024, '.'), options);
+  assert.equal(partial.signal, 'SIGTERM');
+  assert.deepEqual(trace, ['attempted', { code: null, signal: 'SIGTERM' }]);
+});
+
 test('bounded input and output, quiet failure and timeout after stdout closure', async t => {
   const { root, node, ManagedProcess, ProcessFailed, TimedOut } = fixture(t);
   const child = new ManagedProcess(root, 4);

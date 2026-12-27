@@ -8,6 +8,7 @@ import { validated } from '../core/route.js';
 import { InvalidInput, json, line, object, ownedDirectory, present, readPrivate, savePrivate, sha256, slug } from '../storage/files.js';
 import { readJournal } from '../storage/journal.js';
 import { argv, outcome, type Outcome, type Provider } from './agent.js';
+import { Delivery } from './delivery.js';
 import { Cancelled, CleanupUnconfirmed, ManagedProcess, ProcessFailed, TimedOut } from './process.js';
 
 type WorkerSpec = {
@@ -172,48 +173,34 @@ function launch(grant: Grant, prompt: string): void {
   child.unref();
 }
 
-function providerEvidence(grant: Grant) {
-  let sessionId: string | null = null;
-  let acknowledged = false;
-
+function providerEvidence(provider: Provider, delivery: Delivery) {
   function admit(value: unknown) {
-    if (!uid(value) || (sessionId && sessionId !== value)) return invalid();
-    if (sessionId === null) {
-      event(grant, 'session', { sessionId: value });
-      sessionId = value;
-    }
-  }
-
-  function acknowledge() {
-    if (sessionId && !acknowledged) {
-      event(grant, 'ack', { sessionId });
-      acknowledged = true;
-    }
+    if (!uid(value) || (delivery.sessionId && delivery.sessionId !== value)) return invalid();
+    if (delivery.sessionId === null) delivery.bind(value);
   }
 
   return {
     line(raw: string) {
-      if (grant.spec.provider !== 'codex' || !raw.trim()) return;
+      if (provider !== 'codex' || !raw.trim()) return;
       // Codex usage and tool events can contain fractional amounts. These
       // events are informational. The provider adapter validates the result.
       let row;
       try { row = JSON.parse(raw); } catch { return; }
       if (row?.type === 'thread.started') admit(row.thread_id);
       if (['item.started', 'item.updated', 'item.completed', 'turn.completed', 'turn.failed'].includes(row?.type)) {
-        acknowledge();
+        delivery.acknowledge();
       }
     },
     finish(stdout: string) {
-      if (grant.spec.provider === 'claude' && stdout.trim()) {
+      if (provider === 'claude' && stdout.trim()) {
         let row;
         try { row = JSON.parse(stdout); } catch { return; }
         if (row?.type === 'result' && row.session_id !== undefined) {
           admit(row.session_id);
-          acknowledge();
+          delivery.acknowledge();
         }
       }
     },
-    status: () => ({ sessionId, acknowledged }),
   };
 }
 
@@ -235,7 +222,12 @@ export async function witnessMain(args: string[]): Promise<void> {
   // invocation of this internal command cannot start a second provider.
   event(grant, 'receipt', { watcher: process.pid });
   const runner = new ManagedProcess(grant.spec.workspace, grant.spec.timeout);
-  const provider = providerEvidence(grant);
+  const delivery = new Delivery(evidence => {
+    if (evidence.stage === 'session' || evidence.stage === 'acknowledged') {
+      event(grant, evidence.stage === 'session' ? 'session' : 'ack', { sessionId: evidence.sessionId });
+    }
+  });
+  const provider = providerEvidence(grant.spec.provider, delivery);
   let started = false;
   let code: number | null = null;
   let signal: NodeJS.Signals | null = null;
@@ -256,6 +248,8 @@ export async function witnessMain(args: string[]): Promise<void> {
         started = true;
       },
       onLine: provider.line,
+      onInput: delivery.input,
+      onExit: delivery.exit,
     });
     code = observed.code;
     signal = observed.signal;
@@ -269,8 +263,9 @@ export async function witnessMain(args: string[]): Promise<void> {
     else return;
   } finally {
     clearInterval(monitor);
+    delivery.finish();
   }
-  event(grant, 'finished', { result, ...provider.status(), started, code, signal });
+  event(grant, 'finished', { result, ...delivery.receipt(), started, code, signal });
 }
 
 function finalResult(grant: Grant, attached: boolean): WorkerResult | null {
@@ -294,7 +289,8 @@ function finalResult(grant: Grant, attached: boolean): WorkerResult | null {
   if (result === 'completed' && (end.code !== 0 || end.signal !== null)) return invalid();
   // The process result is sufficient for an attached caller as before. A
   // restarted supervisor also needs the bound provider acknowledgement.
-  if (!attached && (result === 'completed' || result === 'needs_input') && !end.acknowledged) {
+  if (!attached && !end.acknowledged &&
+      (result === 'completed' || result === 'needs_input' || result === 'interrupted')) {
     return 'unknown_delivery';
   }
   return result;

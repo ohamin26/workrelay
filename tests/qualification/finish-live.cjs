@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const readline = require('node:readline');
-const [trace, provider, ...args] = process.argv.slice(2);
+const [trace, provider, scenario, ...args] = process.argv.slice(2);
 const input = readline.createInterface({ input: process.stdin, terminal: false });
 const messages = input[Symbol.asyncIterator]();
 const send = value => process.stdout.write(JSON.stringify(value) + '\n');
@@ -23,6 +23,10 @@ async function answer(method, result = {}) {
   return message.params;
 }
 
+function event(stage) {
+  fs.appendFileSync(trace, JSON.stringify({ stage }) + '\n');
+}
+
 async function codex() {
   assert.ok(args.includes('app-server') && args.includes('--stdio'));
   const cwd = process.cwd();
@@ -31,9 +35,20 @@ async function codex() {
   await answer('config/read', { config: {} });
   const sandbox = { type: 'workspaceWrite', writableRoots: [cwd], networkAccess: false,
     excludeTmpdirEnvVar: true, excludeSlashTmp: true };
-  const thread = await answer('thread/start', { thread: { id: 'qualified-thread', cwd, ephemeral: true }, sandbox,
+  const thread = await answer('thread/start', { thread: { id: 'qualified-thread',
+    cwd: scenario === 'wrong-path' ? cwd + '-other' : cwd, ephemeral: true }, sandbox,
     approvalPolicy: 'never', modelProvider: 'openai', runtimeWorkspaceRoots: [cwd] });
   assert.deepEqual(thread.dynamicTools.map(tool => tool.name), ['workrelay_verify']);
+  if (scenario === 'wrong-path') {
+    for await (const line of messages) if (JSON.parse(line).method === 'turn/start') event('prompt');
+    return;
+  }
+  if (scenario === 'disconnect' || scenario === 'signal') {
+    assert.equal((await receive()).method, 'turn/start');
+    event('prompt');
+    if (scenario === 'signal') process.kill(process.pid, 'SIGTERM');
+    return;
+  }
   await answer('turn/start', { turn: { id: 'qualified-turn' } });
   send({ id: 'qualified-tool', method: 'item/tool/call',
     params: { threadId: 'qualified-thread', turnId: 'qualified-turn', callId: 'qualified-tool',
@@ -48,7 +63,7 @@ async function codex() {
 }
 function provisional(text) {
   assert.deepEqual(JSON.parse(text), { action: 'provisional' });
-  fs.appendFileSync(trace, JSON.stringify({ stage: 'provisional' }) + '\n');
+  event('provisional');
 }
 
 async function request(id, method, params) {
@@ -68,11 +83,16 @@ async function claude() {
   await request('init', 'initialize', { protocolVersion: '2025-11-25' });
   send({ type: 'control_response', response: { subtype: 'success', request_id: initialize.request_id } });
   assert.equal((await receive()).type, 'user');
+  if (scenario !== 'provisional') event('prompt');
+  if (scenario === 'signal') process.kill(process.pid, 'SIGTERM');
+  if (scenario === 'disconnect') return;
   const tools = await request('list', 'tools/list', {});
   assert.deepEqual(tools.tools.map(tool => tool.name), ['verify']);
-  send({ type: 'system', subtype: 'init', cwd: process.cwd(), session_id: 'qualified-session', permissionMode: 'dontAsk',
+  send({ type: 'system', subtype: 'init', cwd: scenario === 'wrong-path' ? process.cwd() + '-other' : process.cwd(),
+    session_id: 'qualified-session', permissionMode: 'dontAsk',
     tools: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'mcp__workrelay__verify'],
     mcp_servers: [{ name: 'workrelay', status: 'connected', source: 'sdk' }] });
+  if (scenario === 'wrong-path') return;
   send({ type: 'assistant', session_id: 'qualified-session', message: { role: 'assistant', content: [
     { type: 'tool_use', id: 'qualified-tool', name: 'mcp__workrelay__verify' },
   ] } });
@@ -82,6 +102,7 @@ async function claude() {
     permission_denials: [], result: 'WORKRELAY_NEEDS_INPUT' });
 }
 
+if (scenario !== 'provisional') event('start');
 (provider === 'codex' ? codex() : claude()).catch(error => {
   console.error(error.message);
   process.exitCode = 1;

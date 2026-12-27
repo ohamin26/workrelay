@@ -16,7 +16,7 @@
    ```
 
    선택형 검사에는 Ruby와 [고정된 호환성 시험 자료](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3)가 필요합니다. 로컬에서 해당 커밋을 참조할 수 있는 상태로 현재 Node 실행기를 빌드한 뒤 검사하세요. 일반 WorkRelay 실행에는 Node.js 22 이상이 필요합니다.
-4. 현재 체크아웃을 아직 빌드하지 않았다면 `npm run build`를 실행합니다. 비어 있는 출력 디렉터리를 지정해 `npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR"`로 tarball을 만들고, 빌드한 운영체제와 CPU 아키텍처에서 시험합니다.
+4. 현재 체크아웃에서 `npm run build`를 실행합니다. 빌드 입력이나 스킬·npm 버전이 바뀌면 다시 빌드하세요. 패키징 도구는 운영체제·CPU와 스테이징된 실행 파일을 로컬 빌드 기록(`.candidate/qualification/build.json`)과 대조합니다. 이 기록은 파일 혼합을 탐지하는 용도로만 사용하며 배포물에 포함되지 않습니다. 비어 있는 출력 디렉터리를 지정해 `npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR"`로 tarball을 만들고, 빌드한 운영체제와 CPU 아키텍처에서 시험합니다.
 5. 별도 승인 후 검토된 정확한 패키지 산출물과 일치하는 Git 태그/커밋만 게시합니다. 기존 npm 버전이나 태그를 덮어쓰지 마세요. 이전 버전을 복귀용으로 보존하고 실행기 상태를 스킬 설치에 복사하지 마세요.
 
 [GitHub Actions 워크플로](../../.github/workflows/verify-pr.yml)는 필수 검사 **WorkRelay PR verification**의 결과를 보고합니다. 현재 Node 검사와 함께 고정된 Ruby 시험 자료 및 보관 실행기의 검증 근거 호환성을 별도로 확인합니다. 소스·패키지·릴리스의 검증 결과는 해당 릴리스 이슈에 기록하세요. [v1.0.0 릴리스 기록](stable/release.ko.md)은 당시 결과를 담고 있습니다.

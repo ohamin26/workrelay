@@ -24,16 +24,19 @@ const CLEANUP_GRACE_MS = 1000;
 const MAX_TIMER_MS = 2_147_483_647;
 const END_OF_OUTPUT = Symbol('End of child process output');
 
-type Exit = { code: number | null; signal: NodeJS.Signals | null };
+export type Exit = { code: number | null; signal: NodeJS.Signals | null };
 type ProcessResult = Exit & { stdout: string; rawStdout: Buffer };
+export type WriteObserver = (stage: 'attempted' | 'written') => void;
 export type ProcessOptions = {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   onStart?: (pid: number, groupPid: number) => void;
   onLine?: (line: string) => void;
+  onInput?: WriteObserver;
+  onExit?: (exit: Exit) => void;
 };
 export interface Conversation {
-  sendJson(value: unknown): Promise<void>;
+  sendJson(value: unknown, onWrite?: WriteObserver): Promise<void>;
   readJson(): Promise<unknown>;
   closeInput(): void;
 }
@@ -333,6 +336,7 @@ class Child {
           this.result = { code, signal };
           this.stopped = true;
           this.killGroup();
+          this.options.onExit?.({ code, signal });
         } else if (frame.type === 'spawn-error' && !this.ready && !this.stopped) {
           this.stopped = true;
           this.abort(failed());
@@ -366,9 +370,10 @@ class Child {
     this.input.end();
   }
 
-  private async write(bytes: Buffer): Promise<boolean> {
+  private async write(bytes: Buffer, observe?: WriteObserver): Promise<boolean> {
     for (let offset = 0; offset < bytes.length; offset += WRITE_CHUNK) {
       if (this.inputClosed || this.input.destroyed || this.stopped) return false;
+      if (offset === 0) observe?.('attempted');
       const written = deferred<Error | null>();
       this.input.write(bytes.subarray(offset, offset + WRITE_CHUNK), error => written.resolve(error ?? null));
       const error = await this.race(written.promise);
@@ -377,12 +382,13 @@ class Child {
         throw failed();
       }
     }
+    if (bytes.length) observe?.('written');
     return true;
   }
 
   async run(input: Buffer): Promise<ProcessResult> {
     await this.started();
-    await this.write(input);
+    await this.write(input, this.options.onInput);
     this.closeInput();
     const exit = await this.wait(() => this.outputEnded ? this.result : undefined);
     const rawStdout = Buffer.concat(this.chunks, this.received);
@@ -391,7 +397,7 @@ class Child {
 
   conversation(): Conversation {
     return {
-      sendJson: async value => {
+      sendJson: async (value, onWrite) => {
         if (!isObject(value)) throw new ProcessFailed('Expected a JSON object.');
         let raw: string;
         try { raw = JSON.stringify(value); }
@@ -399,7 +405,7 @@ class Child {
         if (typeof raw !== 'string' || !raw.startsWith('{')) throw new ProcessFailed('Invalid child process input.');
         const bytes = Buffer.from(raw + '\n');
         if (bytes.length > OUTPUT_LIMIT) throw new ProcessFailed('Child process input exceeded the limit.');
-        if (!await this.write(bytes)) {
+        if (!await this.write(bytes, onWrite)) {
           // Allow the independent control pipe to deliver the cause of a
           // closed provider stdin before reporting an unclassified failure.
           await this.waitForExitOrGrace();

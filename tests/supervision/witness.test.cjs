@@ -108,6 +108,7 @@ process.stdin.on('end', () => {
   const codex = basename(process.argv[1]) === 'codex';
   const noSession = fs.existsSync('no-session');
   if (codex && !noSession) emit({ type: 'thread.started', thread_id: session });
+  if (fs.existsSync('interrupt')) return process.kill(process.pid, 'SIGTERM');
   const gate = setInterval(() => {
     if (!fs.existsSync('release')) {
       if (Date.now() >= start + 9000) process.exit(1);
@@ -246,14 +247,34 @@ test('a recorded attempt without launch evidence can only stop', t => {
   assert.equal(fs.existsSync(fixture.record('launch')), false);
 });
 
-test('a completed result without provider receipt is only accepted by the attached supervisor', t => {
-  const fixture = setup(t);
-  fixture.add('no-session');
-  fixture.add('release');
-  assert.equal(fixture.syncResult('launch'), 'completed');
-  assert.equal(fixture.syncResult('observe'), 'unknown_delivery');
-  assert.equal(fixture.providerPids().length, 1);
-});
+for (const provider of ['codex', 'claude']) {
+  test(provider + ' accepts completion without a provider receipt only for the attached supervisor', t => {
+    const fixture = setup(t, provider);
+    fixture.add('no-session');
+    fixture.add('release');
+    assert.equal(fixture.syncResult('launch'), 'completed');
+    assert.equal(fixture.syncResult('observe'), 'unknown_delivery');
+    assert.equal(fixture.invoke('launch').status, 1);
+    assert.equal(fixture.providerPids().length, 1);
+  });
+
+  test(provider + ' records an observed interruption independently of a delivery receipt', t => {
+    const fixture = setup(t, provider);
+    fixture.add('no-session');
+    fixture.add('interrupt');
+    assert.equal(fixture.syncResult('launch'), 'interrupted');
+    assert.equal(fixture.syncResult('observe'), 'unknown_delivery');
+    assert.equal(fixture.invoke('launch').status, 1);
+    const end = JSON.parse(fs.readFileSync(fixture.record('finished'), 'utf8'));
+    assert.equal(end.started, true);
+    assert.equal(end.code, null);
+    assert.equal(end.signal, 'SIGTERM');
+    assert.equal(end.sessionId, null);
+    assert.equal(end.acknowledged, false);
+    assert.equal(fs.existsSync(fixture.record('ack')), false);
+    assert.equal(fixture.providerPids().length, 1);
+  });
+}
 
 test('supervisor cancellation persists and tears down the worker', async t => {
   const fixture = setup(t, 'codex', 5);

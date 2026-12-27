@@ -75,7 +75,7 @@ function remoteFixture(t, { active = runtime, verifyFirst = false } = {}) {
     fs.writeFileSync(file, encode(change(JSON.parse(original))));
     try { fn(); } finally { fs.writeFileSync(file, original); }
   };
-  const run = (provider, access = 'allowed', mode = 'off') => f.cli(...f.argv('run', provider,
+  const run = (provider, access = 'allowed', mode = 'off', operation = 'run') => f.cli(...f.argv(operation, provider,
     ['--live-verification=' + mode, ...(verifyFirst ? ['--verify-first'] : [])], 20, access));
   return { ...f, run, record, state, configure, calls, mutations, approval, publication, cli, finish, tamper,
     head, mergeSha, intake };
@@ -282,6 +282,13 @@ for (const provider of ['codex', 'claude']) {
     f.tamper('execution-seal.json', seal => ({ ...seal, executionSha256: 'b'.repeat(64) }), () => {
       rejected(f.finish(run, provider, f.publication));
     });
+    f.tamper('journal.json', journal => ({
+      ...journal,
+      actions: journal.actions.map(action => action.id === run ? { ...action, slot: 'check-99' } : action),
+    }), () => {
+      rejected(f.finish(run, provider, f.publication));
+      rejected(f.cli('handoff', run, f.publication));
+    });
     f.tamper(run + '.observation.json', seal => ({ ...seal, digest: 'c'.repeat(64) }), () => {
       rejected(f.finish(run, provider, f.publication));
       rejected(f.cli('handoff', run, f.publication));
@@ -336,6 +343,57 @@ for (const provider of ['codex', 'claude']) {
     assert.deepEqual(f.mutations(), [create, put]);
   });
 
+  for (const handedOff of [false, true]) {
+    test(provider + ' a saved revocation blocks ' + (handedOff ? 'merge' : 'publication') +
+        ' before the status report is updated', t => {
+      const f = remoteFixture(t);
+      const execution = f.run(provider);
+      assert.equal(execution.status, 0, execution.stderr);
+      const { run } = JSON.parse(execution.stdout);
+      if (handedOff) {
+        f.configure({ mode: 'open' });
+        assert.equal(f.cli('handoff', run).data.status, 'handed_off');
+      }
+      const before = f.calls();
+      const file = f.record('supervisor-status.json');
+      const verified = fs.readFileSync(file);
+      const denied = f.run(provider, 'denied', 'off', 'resume');
+      assert.equal(denied.status, 1, denied.stderr);
+      assert.equal(JSON.parse(denied.stdout).reason, 'permission_denied');
+      const { runId } = privateReceipt(f, 'intake.json');
+      assert.deepEqual(privateReceipt(f, 'revoked-' + runId + '.json'), { runId });
+      // Model a crash between committing the revocation and publishing the new notice.
+      fs.writeFileSync(file, verified);
+      if (handedOff) {
+        rejected(f.cli('merge', run, f.approval));
+      } else {
+        rejected(f.finish(run, provider, f.publication));
+        rejected(f.cli('handoff', run, f.publication));
+      }
+      assert.deepEqual(f.calls(), before);
+      assert.deepEqual(f.mutations(), []);
+    });
+  }
+
+  for (const drift of ['rotated', 'removed']) {
+    test(provider + ' revocation survives a ' + drift + ' validator', t => {
+      const f = remoteFixture(t);
+      const execution = f.run(provider);
+      assert.equal(execution.status, 0, execution.stderr);
+      const { run } = JSON.parse(execution.stdout);
+      const validator = path.join(path.dirname(f.workspace), 'approved validator');
+      if (drift === 'removed') fs.unlinkSync(validator);
+      else fs.appendFileSync(validator, '\n// rotated\n');
+      const denied = f.run(provider, 'denied', 'off', 'resume');
+      assert.equal(denied.status, 1, denied.stderr);
+      assert.equal(JSON.parse(denied.stdout).reason, 'permission_denied');
+      const { runId } = privateReceipt(f, 'intake.json');
+      assert.deepEqual(privateReceipt(f, 'revoked-' + runId + '.json'), { runId });
+      rejected(f.finish(run, provider, f.publication));
+      assert.deepEqual(f.calls(), []);
+    });
+  }
+
   test(provider + ' denied supervisory task cannot publish or merge', t => {
     const f = remoteFixture(t);
     const denied = f.run(provider, 'denied');
@@ -351,29 +409,61 @@ for (const provider of ['codex', 'claude']) {
   });
 }
 
+function canIsolate(t) {
+  if (process.platform === 'darwin') {
+    if (spawnSync('/usr/bin/sandbox-exec',
+      ['-p', '(version 1)(allow default)', '/bin/sh', '-c', ':'], { timeout: 5000 }).status === 0) return true;
+    if (process.env.WORKRELAY_REQUIRE_ISOLATION === '1') assert.fail('macOS validator isolation was unavailable.');
+  }
+  t.skip('macOS sandbox unavailable to this process');
+  return false;
+}
+
+function liveFixture(t, provider, scenario, active) {
+  const f = remoteFixture(t, { active });
+  const root = path.dirname(f.workspace);
+  const executable = path.join(root, 'bin', provider);
+  fs.writeFileSync(executable, '#!/bin/sh\nexec ' + [process.execPath, path.join(__dirname, 'finish-live.cjs'),
+    path.join(root, 'trace.ndjson'), provider, scenario].map(quote).join(' ') + ' "$@"\n');
+  const checks = JSON.stringify(['profile-1', 'report', 'scope'].map(id =>
+    ({ id, status: 'pass', evidence: 'Provisional independent observation.' })));
+  fs.writeFileSync(path.join(root, 'approved validator'), [
+    '#!/bin/sh', '# workrelay: isolated-v1', 'set -eu', '[ "${WORKRELAY_ISOLATED:-}" = 1 ]',
+    'IFS= read -r report < report.md', '[ "$report" = "The report includes observations." ]',
+    'printf "%s\\n" ' + quote(checks), '',
+  ].join('\n'));
+  return f;
+}
+
 for (const provider of ['codex', 'claude']) {
-  test(provider + ' actual isolated provisional pass cannot reach handoff, finish or merge', t => {
-    const available = process.platform === 'darwin' && spawnSync('/usr/bin/sandbox-exec',
-      ['-p', '(version 1)(allow default)', '/bin/sh', '-c', ':'], { timeout: 5000 }).status === 0;
-    if (!available) {
-      if (process.platform === 'darwin' && process.env.WORKRELAY_REQUIRE_ISOLATION === '1') {
-        assert.fail('macOS validator isolation was unavailable.');
+  test(provider + ' installed runtime cannot replay an unconfirmed live prompt', t => {
+    if (!canIsolate(t)) return;
+    const root = scratch();
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const host = provider === 'claude' ? 'claude-code' : 'codex';
+    const { cli } = installRuntime(root, buildPackage(path.join(root, 'out')), 'home', host, 'workrelay');
+    for (const scenario of ['wrong-path', 'disconnect', 'signal']) {
+      const f = liveFixture(t, provider, scenario, cli);
+      const expected = provider === 'codex' && scenario === 'wrong-path' ? ['start'] : ['start', 'prompt'];
+      for (const operation of ['run', 'resume']) {
+        const result = f.run(provider, 'allowed', 'on', operation);
+        assert.equal(result.status, 1, result.stdout + result.stderr);
+        const status = JSON.parse(result.stdout);
+        assert.equal(status.state, 'needs_input');
+        assert.equal(status.run, null);
+        assert.equal(status.restarts, 0);
+        if (scenario === 'signal') assert.equal(status.reason, 'unknown_delivery');
+        assert.deepEqual(f.observe().map(row => row.stage), expected);
+        assert.deepEqual(privateReceipt(f, 'journal.json').actions.map(row => row.kind), ['start']);
+        assert.deepEqual(f.verifications(), []);
+        assert.deepEqual(f.calls(), []);
       }
-      t.skip('macOS sandbox unavailable to this process');
-      return;
     }
-    const f = remoteFixture(t);
-    const root = path.dirname(f.workspace);
-    const executable = path.join(root, 'bin', provider);
-    fs.writeFileSync(executable, '#!/bin/sh\nexec ' + [process.execPath, path.join(__dirname, 'finish-live.cjs'),
-      path.join(root, 'trace.ndjson'), provider].map(quote).join(' ') + ' "$@"\n');
-    const checks = JSON.stringify(['profile-1', 'report', 'scope'].map(id =>
-      ({ id, status: 'pass', evidence: 'Provisional independent observation.' })));
-    fs.writeFileSync(path.join(root, 'approved validator'), [
-      '#!/bin/sh', '# workrelay: isolated-v1', 'set -eu', '[ "${WORKRELAY_ISOLATED:-}" = 1 ]',
-      'IFS= read -r report < report.md', '[ "$report" = "The report includes observations." ]',
-      'printf "%s\\n" ' + quote(checks), '',
-    ].join('\n'));
+  });
+
+  test(provider + ' actual isolated provisional pass cannot reach handoff, finish or merge', t => {
+    if (!canIsolate(t)) return;
+    const f = liveFixture(t, provider, 'provisional', runtime);
     const outcome = f.run(provider, 'allowed', 'on');
     assert.equal(outcome.status, 1, outcome.stderr + outcome.stdout);
     const observed = JSON.parse(outcome.stdout);
@@ -393,5 +483,9 @@ for (const provider of ['codex', 'claude']) {
     assert.deepEqual(f.calls(), []);
     assert.equal(fs.existsSync(f.record('publish-attempt.json')), false);
     assert.equal(fs.existsSync(f.record('merge-attempt.json')), false);
+    const revoked = f.run(provider, 'denied', 'on', 'resume');
+    assert.equal(revoked.status, 1, revoked.stderr);
+    assert.equal(JSON.parse(revoked.stdout).reason, 'permission_denied');
+    assert.deepEqual(f.observe(), [{ stage: 'provisional' }]);
   });
 }
