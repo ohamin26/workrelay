@@ -9,7 +9,7 @@ description: Turn a chat or file request into explicit acceptance criteria, reco
 
 **Keep separate where a request came from, where the work happens, and where its result should go.** Never infer the destination selected for this task from the current directory's Git remote, a URL in the request file, or a profile suggestion.
 
-WorkRelay's basic intake, verification records, and PR handoff do not require tmux, OMX, or a session manager. Existing-runner integration is optional compatibility for projects that already operate one; see the [archived standalone runner guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/standalone-runner/archive.md).
+WorkRelay's basic intake, verification records, and PR handoff do not require tmux, OMX, or a session manager. Existing-runner integration is optional compatibility for projects that already operate one; see the [archived standalone runner guide](https://github.com/ohamin26/workrelay/blob/v2.0.0/docs/standalone-runner/archive.md).
 
 The current agent works alone by default. When the owner explicitly authorizes local supervised Codex or Claude Code execution, follow [optional supervision](references/supervision.md). It requires a frozen native task, checkpoint and trusted validator. Start the supervisor explicitly. It does not publish or merge.
 

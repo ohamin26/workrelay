@@ -10,7 +10,7 @@
 | `supervise run`으로 시작했는데 터미널이 닫혔어요 | [마지막 상태 확인하기](#status) |
 | PR을 열다가 응답이 끊겼어요 | [기존 PR 조회하기](../pr-handoff/usage.ko.md#다시-실행할-때) |
 
-아래 터미널 명령은 [소스에서 빌드한 Node 버전](../installation/quickstart.ko.md)을 기준으로 합니다. `SKILL_DIR`은 설치한 스킬 폴더, `INTAKE`는 처음 저장한 `<작업 ID>.intake.json`의 경로입니다. npm 1.2.0을 쓰고 있다면 [해당 버전의 체크포인트 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.ko.md#task-checkpoints)를 참고하세요.
+아래 터미널 명령은 [WorkRelay 2.0.0](../installation/quickstart.ko.md)을 기준으로 합니다. `SKILL_DIR`은 설치한 스킬 폴더, `INTAKE`는 처음 저장한 `<작업 ID>.intake.json`의 경로입니다. npm 1.2.0을 쓰고 있다면 [해당 버전의 체크포인트 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.ko.md#task-checkpoints)를 참고하세요.
 
 <a id="chat"></a>
 

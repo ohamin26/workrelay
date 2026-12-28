@@ -40,19 +40,26 @@ function npmInstall(npm, archive, agent, home, bin, cache, expected = 0) {
   return checked(process.execPath, args, { env, cwd: home }, expected);
 }
 
-function packageFiles(candidate, root) {
+function packageFiles(candidate, root, release) {
   const folder = unpack(candidate, path.join(root, 'unpacked'));
   const manifest = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8'));
   assert.equal(manifest.name, 'workrelay');
   assert.equal(Object.hasOwn(manifest, 'private'), false);
-  assert.deepEqual(manifest.os, [process.platform]);
-  assert.deepEqual(manifest.cpu, [process.arch]);
+  assert.equal(manifest.version, require('../../packages/workrelay/package.json').version);
+  assert.deepEqual(manifest.os, release ? ['darwin', 'linux'] : [process.platform]);
+  assert.deepEqual(manifest.cpu, release ? ['arm64', 'x64'] : [process.arch]);
   for (const key of ['scripts', 'dependencies', 'optionalDependencies', 'devDependencies', 'peerDependencies']) {
     assert.equal(Object.hasOwn(manifest, key), false);
   }
   const payload = path.join(folder, 'skills/workrelay');
   const inventoryMap = inventory(payload);
-  assert.deepEqual(Object.keys(inventoryMap).filter(file => file.startsWith('runtime/')), [
+  if (release) {
+    const bindings = inventory(path.join(folder, 'prebuilds'));
+    assert.deepEqual(Object.keys(bindings), ['darwin-arm64.node', 'darwin-x64.node', 'linux-arm64.node', 'linux-x64.node']);
+    assert.equal(Object.hasOwn(inventoryMap, 'runtime/flock.node'), false);
+    inventoryMap['runtime/flock.node'] = bindings[process.platform + '-' + process.arch + '.node'];
+  }
+  assert.deepEqual(Object.keys(inventoryMap).filter(file => file.startsWith('runtime/')).sort(), [
     'runtime/NOTICE.txt', 'runtime/flock.node', 'runtime/workrelay.cjs',
   ]);
   assert.equal(Object.keys(inventoryMap).some(file => /\.rb$/.test(file)), false);
@@ -243,13 +250,18 @@ async function exercise(home, host, provider) {
   }
 }
 
-test('npm installs the default TypeScript runtime and recovers work outside the development tree', { timeout: 180_000 }, async t => {
+// A release check runs against the exact archive, without rebuilding it on the test host.
+const release = process.argv[2];
+test(release ? 'install and recover from the specified release archive' :
+  'npm installs the default TypeScript runtime and recovers work outside the development tree', { timeout: 180_000 }, async t => {
   const root = scratch();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const archive = buildPackage(path.join(root, 'artifacts'));
-  const repeat = buildPackage(path.join(root, 'repeat'));
-  assert.deepEqual(fs.readFileSync(archive), fs.readFileSync(repeat), 'Default package must be reproducible.');
-  const files = packageFiles(archive, root);
+  const archive = release ? path.resolve(release) : buildPackage(path.join(root, 'artifacts'));
+  if (!release) {
+    const repeat = buildPackage(path.join(root, 'repeat'));
+    assert.deepEqual(fs.readFileSync(archive), fs.readFileSync(repeat), 'Default package must be reproducible.');
+  }
+  const files = packageFiles(archive, root, release);
   const npm = executable('npm');
   const bin = links(path.join(root, 'npm-bin'), { node: process.execPath });
   assert.deepEqual(fs.readdirSync(bin), ['node']);
@@ -311,8 +323,10 @@ test('npm installs the default TypeScript runtime and recovers work outside the 
 
   // No archive, unpacked original, npm cache or ancestor node_modules remains
   // available to the installed runtimes. Fixtures resolve only Git and doubles.
-  fs.rmSync(path.join(root, 'artifacts'), { recursive: true });
-  fs.rmSync(path.join(root, 'repeat'), { recursive: true });
+  if (!release) {
+    fs.rmSync(path.join(root, 'artifacts'), { recursive: true });
+    fs.rmSync(path.join(root, 'repeat'), { recursive: true });
+  }
   fs.rmSync(npmCache, { recursive: true });
   fs.rmSync(backups, { recursive: true });
   for (const folder of ['artifacts', 'unpacked', 'repeat', 'offline-cache', 'legacy-backups']) {

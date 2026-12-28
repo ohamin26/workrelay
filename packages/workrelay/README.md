@@ -6,25 +6,29 @@ WorkRelay is a skill for **Codex and Claude Code**. It turns a chat message or f
 
 ## Install
 
-This guide covers the **Node package built from source**. If you installed `workrelay@1.2.0` from npm, see the [1.2.0 guide](https://github.com/ohamin26/workrelay/tree/v1.2.0).
+WorkRelay 2.0.0 requires Node.js 22 or later and npm. It supports macOS and glibc-based Linux on arm64 and x64. Run this command in a terminal.
 
-Use Node.js 22 or later with npm on the same OS and CPU architecture used to build this package. It supports macOS and Linux. Set `WORKRELAY_TARBALL` to the absolute path of the tarball you built. Install the host you plan to use before running the initializer. [Build and package from source](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#build-and-install-from-source)
+```sh
+npx workrelay@2.0.0 init
+```
+
+Choose **1. Codex / 2. Claude Code / 3. Both** (`둘 다`). Install once per user. Installation requires neither npm login nor GitHub CLI.
+
+To skip the menu, run one of these commands.
+
+```sh
+npx workrelay@2.0.0 init --agent codex
+npx workrelay@2.0.0 init --agent claude-code
+npx workrelay@2.0.0 init --agent both
+```
+
+The installer leaves identical files in place and stops when an existing skill differs. Back up an earlier installation before replacing it. [Upgrade and rollback](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#upgrade-a-prior-npm-installation)
+
+If you built from source, set `WORKRELAY_TARBALL` to the absolute path of the archive and run this command. [Build from source](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#build-and-install-from-source)
 
 ```sh
 npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
 ```
-
-Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). Installation is per user, so you do not need to repeat it for each project. It does not require npm login, GitHub CLI, or GitHub credentials.
-
-To skip the menu, run just one of these commands.
-
-```sh
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent codex
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent claude-code
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent both
-```
-
-The installer leaves an identical existing skill unchanged. It refuses to overwrite a different or partial installation. Back up the existing skill before an upgrade. [Upgrade and rollback](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#upgrade-a-prior-npm-installation)
 
 ## Start a task
 
@@ -52,7 +56,7 @@ Before closing a conversation, ask WorkRelay to save a checkpoint.
 
 In a new conversation, give the same task ID and records location and ask to continue. Keep the original request, too. By default, intake saves only its hash.
 
-If you started the task with `supervise run` in the **local Node build**, check `supervise status` first. If the supervisor also exited, follow the [recovery guide](https://github.com/ohamin26/workrelay/blob/main/docs/task-resume/usage.md) and use `supervise resume`. WorkRelay checks saved results before sending work and proceeds to any outstanding validation when it can confirm a completed turn.
+If you started the task with `supervise run`, check `supervise status` first. If the supervisor also exited, follow the [recovery guide](https://github.com/ohamin26/workrelay/blob/main/docs/task-resume/usage.md) and use `supervise resume`. WorkRelay checks saved results before sending work and proceeds to any outstanding validation when it can confirm a completed turn.
 
 ## Request a PR handoff
 

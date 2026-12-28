@@ -8,16 +8,15 @@ WorkRelay is a skill for **Codex and Claude Code**. It turns a chat message or f
 
 ## 1. Install
 
-Choose an edition first. Both require Node.js 22 or later with npm.
+WorkRelay 2.0.0 requires Node.js 22 or later and npm. It supports macOS and glibc-based Linux on arm64 and x64. Run this command in a terminal.
 
-| What you want to do | How to install |
-|---|---|
-| Start a task from chat or a file and share verified work in a PR | Install Ruby and run `npx workrelay@1.2.0 init` in a terminal. [1.2.0 guide](https://github.com/ohamin26/workrelay/tree/v1.2.0) |
-| Restart interrupted work, run an independent validator, automate repairs and resume from saved results | [Build and install the Node package](docs/installation/npm.md#build-and-install-from-source) on macOS or Linux. The `supervise` commands below use this edition. |
+```sh
+npx workrelay@2.0.0 init
+```
 
 Choose **1. Codex / 2. Claude Code / 3. Both** (`둘 다`). Install once per user. To skip the menu, append `--agent codex`, `--agent claude-code`, or `--agent both` to `init`. Installation requires neither npm login nor GitHub CLI.
 
-[Check installation and troubleshoot](docs/installation/quickstart.md) · [Upgrade and roll back](docs/installation/npm.md#upgrade-a-prior-npm-installation) · [npm package](https://www.npmjs.com/package/workrelay) · [GitHub releases](https://github.com/ohamin26/workrelay/releases/latest)
+[Check installation and troubleshoot](docs/installation/quickstart.md) · [Upgrade and roll back](docs/installation/npm.md#upgrade-a-prior-npm-installation) · [Build from source](docs/installation/npm.md#build-and-install-from-source) · [npm package](https://www.npmjs.com/package/workrelay) · [GitHub releases](https://github.com/ohamin26/workrelay/releases/latest)
 
 <a id="2-첫-작업-요청"></a>
 
@@ -47,7 +46,7 @@ Before closing a conversation, ask WorkRelay to save a checkpoint.
 
 In a new conversation, give the same task ID and records location and ask to continue. Keep the original request, too. By default, intake saves only its hash.
 
-If you started the task with `supervise run` in the **local Node build**, check `supervise status` first. If the supervisor also exited, follow the [recovery guide](docs/task-resume/usage.md) and use `supervise resume`. WorkRelay checks saved results before sending work and proceeds to any outstanding validation when it can confirm a completed turn.
+If you started the task with `supervise run`, check `supervise status` first. If the supervisor also exited, follow the [recovery guide](docs/task-resume/usage.md) and use `supervise resume`. WorkRelay checks saved results before sending work and proceeds to any outstanding validation when it can confirm a completed turn.
 
 ## 3. Request a PR handoff
 

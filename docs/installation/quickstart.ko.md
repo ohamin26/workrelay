@@ -2,7 +2,7 @@
 
 [English](quickstart.md) | [한국어](quickstart.ko.md)
 
-아직 설치하지 않았다면 [버전 선택과 설치 방법](../../README.ko.md#1-설치)부터 확인하세요. npm의 1.2.0과 소스에서 빌드한 Node 버전은 설치 경로와 채팅 명령이 같습니다. 터미널에서 쓰는 명령은 다릅니다.
+이 문서는 WorkRelay 2.0.0 기준입니다. 아직 설치하지 않았다면 [npm 설치 안내](npm.ko.md)를 참고하세요.
 
 ## 설치 확인
 
@@ -26,7 +26,9 @@ ls "$SKILL_DIR/SKILL.md"
 
 파일이 보이면 해당 도구에서 **새 대화**를 열고 [첫 요청 예시](../../README.ko.md#2-첫-요청-보내기)를 입력하세요. Codex에서는 `$workrelay`, Claude Code에서는 `/workrelay`로 시작합니다. 요청한 작업과 원본을 수정하지 말라는 조건을 제대로 이해했는지 확인하세요.
 
-## 로컬 Node 설치 확인
+<a id="로컬-node-설치-확인"></a>
+
+## Node 실행 확인
 
 같은 터미널에서 아래 명령을 실행하세요. npm에서 `workrelay@1.2.0`을 설치했다면 [해당 버전의 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/quickstart.ko.md)를 따르세요.
 
@@ -50,8 +52,8 @@ printf '%s\n' 'README 원본을 수정하지 말고 검토해 줘.' | \
 | 기존 파일이 달라 설치가 멈춤 | [백업 후 교체하는 방법](npm.ko.md#이전-npm-설치본-업그레이드)을 확인하세요. [GitHub 베타 버전](npm.ko.md#재설치하거나-github-베타-교체)도 먼저 백업하세요. |
 | 설치했는데 채팅에서 스킬이 보이지 않음 | 터미널과 앱에서 `CODEX_HOME`이나 `CLAUDE_CONFIG_DIR`이 같은 폴더를 가리키는지 확인하고 새 대화를 시작하세요. |
 | `ruby: command not found` | npm 1.2.0은 Ruby를 사용합니다. 앱에서도 `ruby --version`이 실행되는지 확인하세요. |
-| `runtime/workrelay.cjs`가 없음 | `scripts/intake.rb`가 있다면 Ruby 버전입니다. Node 명령을 쓰려면 [소스에서 빌드해 설치](npm.ko.md#소스에서-빌드하고-설치)하세요. |
-| `flock.node`를 불러올 수 없음 | `node -p "process.platform + '/' + process.arch"`로 운영체제와 CPU를 확인한 뒤 같은 환경에서 빌드한 패키지를 사용하세요. |
+| `runtime/workrelay.cjs`가 없음 | `scripts/intake.rb`가 있다면 Ruby 버전입니다. Node 명령을 쓰려면 [2.0.0으로 업데이트](npm.ko.md#이전-npm-설치본-업그레이드)하세요. |
+| `flock.node`를 불러올 수 없음 | `node -p "process.platform + '/' + process.arch"`로 운영체제와 CPU를 확인한 뒤 npm 패키지의 지원 환경을 확인하세요. 직접 빌드했다면 같은 운영체제와 CPU에서 사용하세요. |
 | 업데이트 후 예전 작업을 열 수 없음 | 기록을 고치거나 지우지 말고 [이전 설치본을 복원](npm.ko.md#이전-설치본으로-복귀하거나-작업-재개)하세요. |
 
 [채팅이나 파일로 요청하기](../portable-intake/usage.ko.md) · [중단한 작업 이어가기](../task-resume/usage.ko.md) · [기존 실행기와 pstack 사용](../execution-routing/usage.ko.md) · [Claude Code 스킬 공식 문서](https://code.claude.com/docs/en/skills#choose-where-skills-load)
