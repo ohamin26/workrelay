@@ -9,6 +9,12 @@ const manifest = require('../package.json');
 const { version } = manifest;
 
 const payload = path.join(__dirname, '..', 'skills', 'workrelay');
+const runtime = path.join(payload, 'runtime');
+const prebuilds = path.join(__dirname, '..', 'prebuilds');
+const multiPlatform = manifest.os?.length > 1;
+const binding = multiPlatform
+  ? path.join(prebuilds, process.platform + '-' + process.arch + '.node')
+  : path.join(runtime, 'flock.node');
 const hosts = {
   codex: { label: 'Codex', env: 'CODEX_HOME', dir: '.codex', invoke: '$workrelay' },
   'claude-code': { label: 'Claude Code', env: 'CLAUDE_CONFIG_DIR', dir: '.claude', invoke: '/workrelay' },
@@ -49,17 +55,17 @@ function directory(dir) {
 
 function validateRuntime() {
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Node.js 22 이상이 필요합니다.');
-  if (manifest.os?.length !== 1 || manifest.os[0] !== process.platform ||
-      manifest.cpu?.length !== 1 || manifest.cpu[0] !== process.arch) {
+  if (!manifest.os?.includes(process.platform) || !manifest.cpu?.includes(process.arch)) {
     throw new Error(`현재 플랫폼과 아키텍처에 맞는 패키지가 필요합니다: ${process.platform}/${process.arch}`);
   }
-  const runtime = path.join(payload, 'runtime');
   if (!directory(payload) || !directory(runtime) ||
-      !['SKILL.md', 'runtime/workrelay.cjs', 'runtime/flock.node'].every(file => stat(path.join(payload, file))?.isFile())) {
+      (multiPlatform && (!directory(prebuilds) || stat(path.join(runtime, 'flock.node')))) ||
+      !stat(binding)?.isFile() || !stat(path.join(payload, 'SKILL.md'))?.isFile() ||
+      !stat(path.join(runtime, 'workrelay.cjs'))?.isFile()) {
     throw new Error('스킬 본문 또는 실행기가 없는 패키지입니다. 검증된 npm 배포물을 사용하세요.');
   }
   try {
-    const lock = require(path.join(runtime, 'flock.node'));
+    const lock = require(binding);
     if (typeof lock.tryExclusiveLock !== 'function' || typeof lock.processGroupCallsDenied !== 'function') {
       throw new Error('Invalid lock binding');
     }
@@ -80,12 +86,20 @@ function parentPaths(root) {
   return [...parents, path.join(root, 'skills')];
 }
 
+// Compare and install the same tree. Only the selected binding belongs in a skill.
+function entries(source) {
+  const files = new Map(fs.readdirSync(source).map(name => [name, path.join(source, name)]));
+  if (multiPlatform && source === runtime) files.set('flock.node', binding);
+  return files;
+}
+
 function inspectTree(source, target) {
-  const expected = fs.readdirSync(source).sort();
+  const files = entries(source);
+  const expected = [...files.keys()].sort();
   const actual = fs.readdirSync(target).sort();
   if (expected.length !== actual.length || expected.some((name, i) => name !== actual[i])) return false;
   return expected.every(name => {
-    const src = path.join(source, name);
+    const src = files.get(name);
     const dest = path.join(target, name);
     const a = fs.lstatSync(src);
     const b = fs.lstatSync(dest);
@@ -109,10 +123,11 @@ function preflight(host) {
 }
 
 function copyEntries(src, dest, top = false) {
-  const names = fs.readdirSync(src).filter(name => !top || name !== 'SKILL.md');
+  const files = entries(src);
+  const names = [...files.keys()].filter(name => !top || name !== 'SKILL.md');
   if (top) names.push('SKILL.md'); // Only expose the host entry point after all helpers exist.
   for (const name of names) {
-    const from = path.join(src, name);
+    const from = files.get(name);
     const to = path.join(dest, name);
     const entry = fs.lstatSync(from);
     if (entry.isDirectory()) {

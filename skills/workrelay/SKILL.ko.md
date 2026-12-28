@@ -4,7 +4,7 @@
 
 요청을 어디서 받았는지, 어디서 작업할지, 결과를 어디에 올릴지 각각 확인하세요. 현재 폴더의 Git 원격 주소나 요청 파일에 적힌 URL, 프로필의 기본값만 보고 PR을 보낼 저장소를 정하지 마세요.
 
-기본적으로 지금 대화 중인 에이전트가 작업합니다. tmux나 OMX는 필요 없습니다. 이미 독립 실행기를 사용하는 프로젝트라면 [기존 실행기 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/standalone-runner/archive.ko.md)를 참고하세요.
+기본적으로 지금 대화 중인 에이전트가 작업합니다. tmux나 OMX는 필요 없습니다. 이미 독립 실행기를 사용하는 프로젝트라면 [기존 실행기 안내](https://github.com/ohamin26/workrelay/blob/v2.0.0/docs/standalone-runner/archive.ko.md)를 참고하세요.
 
 ## 자동 복구와 독립 검증을 쓰는 경우
 

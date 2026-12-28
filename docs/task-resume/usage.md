@@ -10,7 +10,7 @@ Start with **how you launched the task**. Sending the same request under a new t
 | The terminal closed after `supervise run` | [Check the last saved status](#status) |
 | You lost the response while opening a PR | [Look for the existing PR](../pr-handoff/usage.md#resume-safely) |
 
-These commands use the [local Node build](../installation/quickstart.md). Set `SKILL_DIR` to the installed skill directory and `INTAKE` to the original `<task ID>.intake.json` path. For npm 1.2.0, use the [versioned checkpoint guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.md#task-checkpoints).
+These commands use [WorkRelay 2.0.0](../installation/quickstart.md). Set `SKILL_DIR` to the installed skill directory and `INTAKE` to the original `<task ID>.intake.json` path. For npm 1.2.0, use the [versioned checkpoint guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.md#task-checkpoints).
 
 <a id="chat"></a>
 

@@ -6,25 +6,29 @@ WorkRelay는 **Codex와 Claude Code**에서 쓰는 스킬입니다. 채팅이나
 
 ## 설치
 
-이 문서는 소스에서 빌드한 **Node 버전**을 기준으로 합니다. npm에서 `workrelay@1.2.0`을 설치했다면 [1.2.0 사용법](https://github.com/ohamin26/workrelay/tree/v1.2.0)을 참고하세요.
-
-npm이 포함된 Node.js 22 이상이 필요합니다. macOS와 Linux를 지원하며, 빌드한 운영체제와 CPU 아키텍처가 설치 환경과 일치해야 합니다. `WORKRELAY_TARBALL`에 빌드한 `.tgz` 파일의 절대 경로를 지정하세요. 먼저 Codex나 Claude Code를 설치하세요. [소스 빌드와 패키징](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md#소스에서-빌드하고-설치)
+WorkRelay 2.0.0은 Node.js 22 이상과 npm이 필요합니다. macOS와 Linux에서 arm64와 x64를 지원합니다. Linux에서는 glibc가 필요합니다. 터미널에서 다음 명령을 실행하세요.
 
 ```sh
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
+npx workrelay@2.0.0 init
 ```
 
-**1. Codex**, **2. Claude Code**, **3. 둘 다** 중 선택하세요. 사용자 계정에 설치하므로 프로젝트마다 반복할 필요가 없습니다. npm 로그인, GitHub CLI, GitHub 인증은 설치에 필요하지 않습니다.
+**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 고르세요. 사용자 계정에 한 번만 설치하면 됩니다. 설치에 npm 로그인이나 GitHub CLI는 필요 없습니다.
 
 메뉴를 건너뛰려면 아래에서 원하는 명령 하나만 실행하세요.
 
 ```sh
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent codex
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent claude-code
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent both
+npx workrelay@2.0.0 init --agent codex
+npx workrelay@2.0.0 init --agent claude-code
+npx workrelay@2.0.0 init --agent both
 ```
 
-이미 동일한 스킬이 설치돼 있으면 그대로 둡니다. 내용이 다르거나 설치가 불완전하면 덮어쓰지 않고 중단합니다. 교체하기 전에 기존 스킬을 백업하세요. [업그레이드와 복원](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md#이전-npm-설치본-업그레이드)
+설치된 파일이 모두 같으면 그대로 둡니다. 기존 스킬과 내용이 다르면 파일을 덮어쓰기 전에 멈춥니다. 이전 버전을 쓰고 있다면 교체 전에 백업하세요. [업데이트와 복원](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md#이전-npm-설치본-업그레이드)
+
+소스에서 빌드했다면 `WORKRELAY_TARBALL`에 빌드한 `.tgz` 파일의 절대 경로를 지정하고 아래 명령을 실행하세요. [소스 빌드](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.ko.md#소스에서-빌드하고-설치)
+
+```sh
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
+```
 
 ## 작업 요청하기
 
@@ -52,7 +56,7 @@ $workrelay 이 README의 설치 안내를 읽고 헷갈릴 만한 부분을 찾�
 
 새 대화에서 같은 작업 ID와 기록 위치를 알려 주고 이어서 작업해 달라고 하세요. 기본 설정에서는 요청 원문의 해시만 저장하므로 원문도 따로 보관하세요.
 
-**Node 버전**의 `supervise run`으로 작업을 시작했다면 먼저 `supervise status`로 상태를 확인하세요. WorkRelay까지 종료됐다면 [중단된 작업 복구 방법](https://github.com/ohamin26/workrelay/blob/main/docs/task-resume/usage.ko.md)에 따라 `supervise resume`을 쓰세요. 이미 저장된 결과를 확인할 수 있으면 같은 요청을 다시 보내지 않고 남은 검증을 진행합니다.
+`supervise run`으로 작업을 시작했다면 먼저 `supervise status`로 상태를 확인하세요. WorkRelay까지 종료됐다면 [중단된 작업 복구 방법](https://github.com/ohamin26/workrelay/blob/main/docs/task-resume/usage.ko.md)에 따라 `supervise resume`을 쓰세요. 이미 저장된 결과를 확인할 수 있으면 같은 요청을 다시 보내지 않고 남은 검증을 진행합니다.
 
 ## PR 열기
 

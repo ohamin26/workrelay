@@ -8,16 +8,15 @@ WorkRelay는 **Codex와 Claude Code**에서 쓰는 스킬입니다. 채팅이나
 
 ## 1. 설치
 
-먼저 사용할 버전을 고르세요. 두 버전 모두 npm이 포함된 Node.js 22 이상이 필요합니다.
+WorkRelay 2.0.0은 Node.js 22 이상과 npm이 필요합니다. macOS와 Linux에서 arm64와 x64를 지원합니다. Linux에서는 glibc가 필요합니다. 터미널에서 다음 명령을 실행하세요.
 
-| 사용하고 싶은 기능 | 설치 방법 |
-|---|---|
-| 채팅이나 파일로 작업을 요청하고 검증 결과를 PR로 공유하기 | Ruby를 준비한 뒤 터미널에서 `npx workrelay@1.2.0 init`을 실행하세요. [1.2.0 사용법](https://github.com/ohamin26/workrelay/tree/v1.2.0) |
-| 작업 중단 시 자동 재시작, 독립 검증과 자동 수정, 저장된 결과로 작업 이어가기 | macOS나 Linux에서 [소스에서 Node 버전을 빌드해 설치](docs/installation/npm.ko.md#소스에서-빌드하고-설치)하세요. 아래 `supervise` 명령은 이 버전에서 쓸 수 있습니다. |
+```sh
+npx workrelay@2.0.0 init
+```
 
-설치할 때 **1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 고르세요. 사용자 계정에 한 번만 설치하면 됩니다. 메뉴를 건너뛰려면 `init` 뒤에 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 붙이세요. npm 로그인이나 GitHub CLI는 설치에 필요 없습니다.
+**1. Codex / 2. Claude Code / 3. 둘 다** 중 하나를 고르세요. 사용자 계정에 한 번만 설치하면 됩니다. 메뉴를 건너뛰려면 `init` 뒤에 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 붙이세요. 설치에 npm 로그인이나 GitHub CLI는 필요 없습니다.
 
-[설치 확인과 문제 해결](docs/installation/quickstart.ko.md) · [기존 설치본 교체와 복원](docs/installation/npm.ko.md#이전-npm-설치본-업그레이드) · [npm 패키지](https://www.npmjs.com/package/workrelay) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/latest)
+[설치 확인과 문제 해결](docs/installation/quickstart.ko.md) · [기존 설치본 교체와 복원](docs/installation/npm.ko.md#이전-npm-설치본-업그레이드) · [소스에서 설치](docs/installation/npm.ko.md#소스에서-빌드하고-설치) · [npm 패키지](https://www.npmjs.com/package/workrelay) · [GitHub 릴리스](https://github.com/ohamin26/workrelay/releases/latest)
 
 <a id="2-첫-작업-요청"></a>
 
@@ -47,7 +46,7 @@ $workrelay 이 README의 설치 안내를 읽고 헷갈릴 만한 부분을 찾�
 
 새 대화에서 같은 작업 ID와 기록 위치를 알려 주고 이어서 작업해 달라고 하세요. 기본 설정에서는 요청 원문의 해시만 저장하므로 원문도 따로 보관하세요.
 
-**Node 버전**의 `supervise run`으로 작업을 시작했다면 먼저 `supervise status`로 상태를 확인하세요. WorkRelay까지 종료됐다면 [중단된 작업 복구 방법](docs/task-resume/usage.ko.md)에 따라 `supervise resume`을 쓰세요. 이미 저장된 결과를 확인할 수 있으면 같은 요청을 다시 보내지 않고 남은 검증을 진행합니다.
+`supervise run`으로 작업을 시작했다면 먼저 `supervise status`로 상태를 확인하세요. WorkRelay까지 종료됐다면 [중단된 작업 복구 방법](docs/task-resume/usage.ko.md)에 따라 `supervise resume`을 쓰세요. 이미 저장된 결과를 확인할 수 있으면 같은 요청을 다시 보내지 않고 남은 검증을 진행합니다.
 
 ## 3. PR 열기
 

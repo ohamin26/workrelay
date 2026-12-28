@@ -6,15 +6,16 @@
 
 Codex나 Claude Code를 먼저 설치하고 로그인하세요. WorkRelay는 선택한 도구에 스킬을 추가합니다. 두 도구에 모두 설치해도 요청을 보낸 쪽에서만 작업합니다.
 
-- **npm 1.2.0**을 쓰려면 Node.js 22 이상과 npm, Ruby가 필요합니다. [1.2.0 사용법](https://github.com/ohamin26/workrelay/tree/v1.2.0)
-- **자동 복구와 독립 검증**을 쓰려면 [소스에서 Node 버전을 빌드](#소스에서-빌드하고-설치)하세요. npm 1.2.0에는 `manage`, `supervise`, `finish`가 없습니다.
+WorkRelay 2.0.0은 Node.js 22 이상과 npm이 필요합니다. macOS와 Linux에서 arm64와 x64를 지원합니다. Linux에서는 glibc가 필요합니다. 설치기는 패키지에 들어 있는 잠금 모듈 중 운영체제와 CPU에 맞는 것을 선택합니다.
+
+2.0.0부터는 Node.js 실행기가 Ruby 스크립트를 대신합니다. `supervise`로 자동 복구와 독립 검증을 실행할 수 있습니다. 별도 검증기가 Ruby로 작성됐다면 Ruby도 설치하세요. [1.2.0 사용법](https://github.com/ohamin26/workrelay/tree/v1.2.0)
 
 ## 터미널에서 설치
 
-아래 명령은 npm 1.2.0을 설치합니다. 두 버전 중 하나만 골라 설치하세요.
+아래 명령으로 npm에서 설치하세요. 기존 설치를 교체하려면 먼저 [업데이트 절차](#이전-npm-설치본-업그레이드)를 따르세요.
 
 ```sh
-npx workrelay@1.2.0 init
+npx workrelay@2.0.0 init
 ```
 
 메뉴에서 **1. Codex / 2. Claude Code / 3. 둘 다**를 선택하세요. 메뉴를 건너뛸 때는 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 사용합니다.
@@ -50,7 +51,7 @@ WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-$WORKRELAY_VERSION.tgz" &&
 printf '%s\n' "$WORKRELAY_TARBALL"
 ```
 
-빌드한 파일의 경로와 `git rev-parse HEAD`로 확인한 커밋을 같이 보관하세요. npm의 Ruby 버전과 로컬 Node 버전에 같은 버전 번호가 표시될 수 있습니다. Node 패키지에는 `runtime/workrelay.cjs`, `runtime/flock.node`, `runtime/NOTICE.txt`가 들어 있습니다.
+빌드한 파일의 경로와 `git rev-parse HEAD`로 확인한 커밋을 같이 보관하세요. 이 파일은 빌드한 운영체제와 CPU에 맞춰 만들어집니다. 설치된 스킬에는 `runtime/workrelay.cjs`, `runtime/flock.node`, `runtime/NOTICE.txt`가 들어 있습니다.
 
 이미 설치한 버전을 바꾸려면 여기서 [백업과 교체](#이전-npm-설치본-업그레이드)로 넘어가세요. 처음 설치한다면 같은 터미널에서 아래 명령을 실행하고 도구를 선택하세요. 메뉴를 건너뛰려면 `init` 뒤에 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 붙이세요.
 
@@ -68,7 +69,15 @@ npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- work
 
 기존 스킬과 내용이 다르면 설치가 중단됩니다. 파일을 지우거나 강제로 덮어쓰지 마세요. 먼저 진행 중인 WorkRelay 작업을 멈추고 Codex나 Claude Code가 해당 작업을 끝냈는지 확인하세요. 프로필, 저장소, 작업 기록, 로그는 그대로 둡니다.
 
-아래 Bash 예시는 기존 스킬을 검색 경로 밖에 백업한 뒤 로컬 Node 버전을 설치합니다. `WORKRELAY_TARBALL`은 위에서 빌드한 파일의 절대 경로입니다. **첫 줄의 `AGENT`를 Codex는 `codex`, Claude Code는 `claude-code`로 지정하세요.** 두 도구를 모두 업데이트하려면 하나씩 실행하고 각각 설치를 확인하세요.
+npm의 2.0.0 패키지로 업데이트하려면 먼저 패키지를 임시 폴더에 받으세요. 소스에서 빌드한 파일을 쓰려면 `WORKRELAY_TARBALL`에 그 파일의 절대 경로를 지정하고 다음 단계로 넘어가세요.
+
+```sh
+WORKRELAY_BUILD_DIR=$(mktemp -d) &&
+npm pack --ignore-scripts --pack-destination "$WORKRELAY_BUILD_DIR" workrelay@2.0.0 &&
+WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-2.0.0.tgz"
+```
+
+아래 Bash 예시는 기존 스킬을 검색 경로 밖에 백업한 뒤 준비한 패키지를 설치합니다. **첫 줄의 `AGENT`를 Codex는 `codex`, Claude Code는 `claude-code`로 지정하세요.** 두 도구를 모두 업데이트하려면 하나씩 실행하고 각각 설치를 확인하세요.
 
 ```bash
 AGENT=codex
@@ -86,7 +95,7 @@ BACKUP="$BACKUP_ROOT/workrelay-$AGENT-$STAMP"
 # 링크, 설치본 누락, 이미 사용 중인 백업 위치라면 중단합니다.
 case "${WORKRELAY_TARBALL:-}" in
   /*) test -f "$WORKRELAY_TARBALL" ;;
-  *) echo 'WORKRELAY_TARBALL에 로컬 tarball의 절대 경로를 지정하세요.' >&2; exit 1 ;;
+  *) echo 'WORKRELAY_TARBALL에 준비한 .tgz 파일의 절대 경로를 지정하세요.' >&2; exit 1 ;;
 esac
 case "$TARGET" in
   /*) ;;
@@ -136,7 +145,7 @@ printf '새 스킬: %s\n백업: %s\n' "$TARGET" "$BACKUP"
 )
 ```
 
-npm 1.2.0으로 바꾸려면 [해당 버전의 설치 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.ko.md)
+Ruby 버전을 다시 설치하려면 [1.2.0 설치 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.ko.md)를 따르세요.
 
 ### 이전 설치본으로 복귀하거나 작업 재개
 
@@ -188,4 +197,4 @@ node --test tests/qualification/install.test.cjs
 
 ## 호환성
 
-macOS와 Linux의 설치·회귀 검사를 CI에서 실행합니다. Node 패키지에는 네이티브 모듈이 포함되므로 설치할 운영체제와 CPU 아키텍처에 맞춰 빌드한 `.tgz` 파일을 사용하세요.
+npm 패키지 하나로 macOS arm64·x64와 glibc Linux arm64·x64에 설치할 수 있습니다. 소스에서 직접 빌드한 `.tgz`는 같은 운영체제와 CPU에서 사용하세요.

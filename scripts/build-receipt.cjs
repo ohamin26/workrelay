@@ -67,6 +67,21 @@ function readLock(directory, source) {
   return lock;
 }
 
+function verifyPrebuild(directory, source, binding) {
+  verify(directory, 'native', source, { 'flock.node': read(binding) });
+}
+
+function checkBinding(file) {
+  try {
+    const lock = require(file);
+    if (typeof lock.tryExclusiveLock !== 'function' || typeof lock.processGroupCallsDenied !== 'function') {
+      throw new Error('Missing lock or isolation probe');
+    }
+  } catch {
+    throw new Error('Invalid native lock module for this platform and architecture. Rebuild the runtime.');
+  }
+}
+
 function verifyStaged(directory, engine, stage, manifest) {
   const runtime = path.join(stage, 'skills/workrelay/runtime');
   const source = inputs();
@@ -78,14 +93,8 @@ function verifyStaged(directory, engine, stage, manifest) {
   const names = ['workrelay.cjs', 'flock.node', 'NOTICE.txt'];
   if (engine === 'direct') names.push('lock.cjs');
   verify(directory, engine, source, Object.fromEntries(names.map(name => [name, read(path.join(runtime, name))])));
-  try {
-    const lock = require(path.join(runtime, 'flock.node'));
-    if (typeof lock.tryExclusiveLock !== 'function' || typeof lock.processGroupCallsDenied !== 'function') {
-      throw new Error('Missing lock or isolation probe');
-    }
-  } catch {
-    throw new Error('Invalid native lock module for this platform and architecture. Rebuild the runtime.');
-  }
+  checkBinding(path.join(runtime, 'flock.node'));
+  return source;
 }
 
-module.exports = { inputs, record, readLock, verifyStaged };
+module.exports = { inputs, record, readLock, verifyStaged, verifyPrebuild, checkBinding };

@@ -6,17 +6,18 @@
 
 Install and sign in to Codex or Claude Code separately. WorkRelay adds a skill to the selected apps. Even if you install both, only the app you message runs the task.
 
-- **npm 1.2.0** requires Node.js 22 or later with npm and Ruby. [1.2.0 guide](https://github.com/ohamin26/workrelay/tree/v1.2.0)
-- For **automatic recovery and independent validation**, [build the Node package](#build-and-install-from-source). The npm 1.2.0 release does not include `manage`, `supervise`, or `finish`.
+WorkRelay 2.0.0 requires Node.js 22 or later and npm. It supports macOS and glibc-based Linux on arm64 and x64. The installer selects the bundled native lock module for your OS and CPU.
+
+Starting with 2.0.0, the Node runtime replaces the Ruby scripts and supports automatic recovery and independent verification through `supervise`. Install Ruby separately if your own validator uses it. [1.2.0 guide](https://github.com/ohamin26/workrelay/tree/v1.2.0)
 
 ## Install from a terminal
 
 <a id="터미널에서-설치"></a>
 
-This command installs npm 1.2.0. Choose one edition per installation directory.
+Install from npm with this command. To replace an existing installation, first follow the [upgrade steps](#upgrade-a-prior-npm-installation).
 
 ```sh
-npx workrelay@1.2.0 init
+npx workrelay@2.0.0 init
 ```
 
 Choose **1. Codex / 2. Claude Code / 3. Both** (shown as `둘 다` in the terminal). Skip the menu with `--agent codex`, `--agent claude-code`, or `--agent both`.
@@ -52,7 +53,7 @@ WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-$WORKRELAY_VERSION.tgz" &&
 printf '%s\n' "$WORKRELAY_TARBALL"
 ```
 
-Keep the archive path and the source commit from `git rev-parse HEAD`. The local Node build and the published Ruby package can share a version number. The Node archive includes `runtime/workrelay.cjs`, `runtime/flock.node`, and `runtime/NOTICE.txt`.
+Keep the archive path and the source commit from `git rev-parse HEAD`. This archive targets the OS and CPU you built it on. The installed skill includes `runtime/workrelay.cjs`, `runtime/flock.node`, and `runtime/NOTICE.txt`.
 
 For an existing installation, go to [backup and replacement](#upgrade-a-prior-npm-installation) now. For a fresh installation, run this command in the same terminal. To skip the menu, append `--agent codex`, `--agent claude-code`, or `--agent both` to `init`.
 
@@ -72,7 +73,15 @@ Reinstalling the same version leaves identical files unchanged. If the target co
 
 The installer stops when the files differ. Keep the old directory intact. Stop WorkRelay jobs and check that the provider processes have exited. Leave profiles, checkouts, records and logs in place.
 
-This Bash example moves the previous skill outside the search path before installing the local Node build. Use the absolute archive path in `WORKRELAY_TARBALL`. **Set `AGENT` on the first line to `codex` or `claude-code`.** To upgrade both, run the example once for each and check each installation.
+To upgrade with the npm 2.0.0 package, download it to a temporary directory first. If you built from source, set `WORKRELAY_TARBALL` to the absolute path of that archive and skip this step.
+
+```sh
+WORKRELAY_BUILD_DIR=$(mktemp -d) &&
+npm pack --ignore-scripts --pack-destination "$WORKRELAY_BUILD_DIR" workrelay@2.0.0 &&
+WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-2.0.0.tgz"
+```
+
+This Bash example backs up the existing skill outside the search path before installing the archive. **Set `AGENT` on the first line to `codex` or `claude-code`.** To upgrade both, run it once per host and check each installation.
 
 ```bash
 AGENT=codex
@@ -90,7 +99,7 @@ BACKUP="$BACKUP_ROOT/workrelay-$AGENT-$STAMP"
 # Refuse links, missing installs, or a reused backup location.
 case "${WORKRELAY_TARBALL:-}" in
   /*) test -f "$WORKRELAY_TARBALL" ;;
-  *) echo 'Set WORKRELAY_TARBALL to the absolute path of the local archive.' >&2; exit 1 ;;
+  *) echo 'Set WORKRELAY_TARBALL to the absolute path of the archive.' >&2; exit 1 ;;
 esac
 case "$TARGET" in
   /*) ;;
@@ -140,7 +149,7 @@ printf 'New skill: %s\nBackup: %s\n' "$TARGET" "$BACKUP"
 )
 ```
 
-For the published 1.2.0 package, follow its versioned upgrade procedure. [Release installation guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.md)
+To reinstall the Ruby edition, follow the [1.2.0 installation guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.md).
 
 ### Roll back or resume a task
 
@@ -190,4 +199,4 @@ Keep test homes and records separate from your active installation. The local bu
 
 ## Compatibility
 
-macOS and Linux have installation and regression checks in CI. The Node archive includes a platform-specific native module, so use an archive built for the destination OS and CPU architecture.
+The npm archive supports macOS arm64 and x64, and glibc Linux arm64 and x64. A source-built archive works on the OS and CPU it was built for.

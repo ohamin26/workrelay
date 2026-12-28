@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { verifyStaged } = require('./build-receipt.cjs');
+const { verifyStaged, verifyPrebuild, checkBinding } = require('./build-receipt.cjs');
 const root = path.resolve(__dirname, '..');
 const sourcePackage = path.join(root, 'packages', 'workrelay');
 const payload = path.join(root, 'skills', 'workrelay');
@@ -14,6 +14,8 @@ const runtime = path.join(root, '.candidate', 'qualification');
 const license = path.join(root, 'LICENSE');
 const packageFiles = ['package.json', 'README.md', 'bin/workrelay.cjs'];
 const runtimeFiles = ['workrelay.cjs', 'flock.node', 'NOTICE.txt'];
+const platforms = ['darwin', 'linux'];
+const architectures = ['arm64', 'x64'];
 const payloadFiles = [
   'LICENSE', 'SKILL.md', 'SKILL.ko.md', 'VERSION',
   'assets/development.example.json', 'assets/document-review.example.json', 'assets/verification-criteria.example.json',
@@ -24,10 +26,11 @@ const payloadFiles = [
 
 function parseArgs(args) {
   if (args.length === 1 && ['--help', '-h'].includes(args[0])) return { help: true };
-  if (args.length !== 2 || args[0] !== '--out-dir' || !args[1]) {
-    throw new Error('Expected --out-dir followed by an output directory.');
+  if (args[0] !== '--out-dir' || !args[1] ||
+      !(args.length === 2 || (args.length === 4 && args[2] === '--prebuilds' && args[3]))) {
+    throw new Error('Expected --out-dir DIR [--prebuilds DIR].');
   }
-  return { outDir: path.resolve(args[1]) };
+  return { outDir: path.resolve(args[1]), prebuilds: args[3] && path.resolve(args[3]) };
 }
 
 function copyRegularFile(source, destination) {
@@ -48,10 +51,27 @@ function assertRealDirectories(paths) {
   }
 }
 
+function stagePrebuilds(directory, stage, source) {
+  assertRealDirectories([directory]);
+  for (const platform of platforms) {
+    for (const arch of architectures) {
+      const target = platform + '-' + arch;
+      const input = path.join(directory, target);
+      const binding = path.join(stage, 'prebuilds', target + '.node');
+      assertRealDirectories([input]);
+      copyRegularFile(path.join(input, 'flock.node'), binding);
+      fs.chmodSync(binding, 0o644);
+      verifyPrebuild(input, { ...source, platform, arch }, binding);
+      if (platform === process.platform && arch === process.arch) checkBinding(binding);
+    }
+  }
+  fs.unlinkSync(path.join(stage, 'skills/workrelay/runtime/flock.node'));
+}
+
 function run() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) {
-    console.log('Usage: node scripts/pack-workrelay.cjs --out-dir DIR');
+    console.log('Usage: node scripts/pack-workrelay.cjs --out-dir DIR [--prebuilds DIR]');
     return;
   }
 
@@ -111,8 +131,9 @@ function run() {
     if (!fs.readFileSync(stageManifestPath).equals(manifestBytes)) throw new Error('Package metadata changed while staging.');
     const stageManifest = { ...manifest };
     delete stageManifest.private;
-    stageManifest.os = [process.platform];
-    stageManifest.cpu = [process.arch];
+    stageManifest.os = options.prebuilds ? platforms : [process.platform];
+    stageManifest.cpu = options.prebuilds ? architectures : [process.arch];
+    if (options.prebuilds) stageManifest.files = [...manifest.files, 'prebuilds'];
     fs.writeFileSync(stageManifestPath, `${JSON.stringify(stageManifest, null, 2)}\n`, { mode: 0o600 });
     const actualFiles = [];
     function collect(directory, prefix = '') {
@@ -151,7 +172,8 @@ function run() {
     if (notice !== 'No bundled third-party modules.\n') {
       throw new Error('The WorkRelay runtime bundle must have no third-party dependencies.');
     }
-    verifyStaged(runtime, 'qualification', stage, manifestBytes);
+    const source = verifyStaged(runtime, 'qualification', stage, manifestBytes);
+    if (options.prebuilds) stagePrebuilds(options.prebuilds, stage, source);
     const result = spawnSync('npm', ['pack', '--offline', '--ignore-scripts', '--pack-destination', packOutput], {
         cwd: stage,
         encoding: 'utf8',

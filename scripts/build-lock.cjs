@@ -3,16 +3,19 @@
 const { spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } = require('node:fs');
 const { dirname, join, resolve } = require('node:path');
-const { buildSync } = require('esbuild');
-
-const { inputs, record } = require('./build-receipt.cjs');
+const { inputs, record, checkBinding } = require('./build-receipt.cjs');
 const platform = process.platform;
 if (platform !== 'darwin' && platform !== 'linux') {
   throw new Error('The WorkRelay lock binding requires macOS or Linux.');
 }
 
 const root = resolve(__dirname, '..');
-const output = join(root, '.candidate', 'common');
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 2 || args[0] !== '--prebuild' || !args[1])) {
+  throw new Error('Usage: node scripts/build-lock.cjs [--prebuild DIR]');
+}
+const prebuild = args.length > 0;
+const output = prebuild ? resolve(args[1]) : join(root, '.candidate', 'common');
 const headerCandidates = process.env.WORKRELAY_NODE_INCLUDE
   ? [process.env.WORKRELAY_NODE_INCLUDE]
   : [
@@ -30,7 +33,8 @@ mkdirSync(output, { recursive: true });
 const staging = mkdtempSync(join(output, '.lock-build-'));
 try {
   const platformFlags = platform === 'darwin'
-    ? ['-bundle', '-undefined', 'dynamic_lookup', '-arch', process.arch === 'x64' ? 'x86_64' : process.arch]
+    ? ['-bundle', '-undefined', 'dynamic_lookup', '-arch', process.arch === 'x64' ? 'x86_64' : process.arch,
+        ...(prebuild ? ['-mmacosx-version-min=11.0'] : [])]
     : ['-shared'];
   const result = spawnSync(process.env.CC || 'cc', [
     '-O2', '-Wall', '-Wextra', '-Werror', '-fPIC', ...platformFlags,
@@ -41,7 +45,17 @@ try {
     throw new Error(`Cannot build the WorkRelay lock binding (compiler exit ${result.status ?? result.signal}).`);
   }
 
-  buildSync({
+  if (prebuild) {
+    // Load the binding with the target's Node binary before recording its platform.
+    const binding = join(staging, 'flock.node');
+    checkBinding(binding);
+    record(staging, 'native', source, { 'flock.node': readFileSync(binding) });
+    const destination = join(output, platform + '-' + process.arch);
+    if (existsSync(destination)) throw new Error('Prebuild already exists: ' + destination);
+    renameSync(staging, destination);
+    return;
+  }
+  require('esbuild').buildSync({
     entryPoints: [join(root, 'packages/workrelay/src/storage/lock.ts')],
     target: 'node22',
     platform: 'node',

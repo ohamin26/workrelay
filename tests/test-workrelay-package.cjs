@@ -500,6 +500,61 @@ test('an unloadable native module fails before initializing either host', () => 
   assert.deepEqual(fs.readdirSync(f.home), []);
 });
 
+test('release packaging checks the target and the exact native binary against its own build receipt', () => {
+  const { cwd, env } = fixture();
+  const prebuilds = directory(cwd, 'native-');
+  const build = () => run(process.execPath, [path.join(root, 'scripts/build-lock.cjs'), '--prebuild', prebuilds],
+    { cwd, env: { ...env, CC: process.env.CC, WORKRELAY_NODE_INCLUDE: process.env.WORKRELAY_NODE_INCLUDE } });
+  success(build());
+  const target = path.join(prebuilds, process.platform + '-' + process.arch);
+  const binding = path.join(target, 'flock.node');
+  const { inputs, verifyPrebuild } = require('../scripts/build-receipt.cjs');
+  const source = inputs();
+  verifyPrebuild(target, source, binding);
+  assert.throws(() => verifyPrebuild(target, { ...source, arch: 'other' }, binding), /receipt/);
+  rejected(build());
+  fs.appendFileSync(binding, 'changed');
+  assert.throws(() => verifyPrebuild(target, source, binding), /receipt/);
+  const output = directory(cwd, 'packed-');
+  rejected(run(process.execPath, [path.join(root, 'scripts/pack-workrelay.cjs'),
+    '--out-dir', output, '--prebuilds', prebuilds], { cwd, env }));
+  assert.deepEqual(fs.readdirSync(output), []);
+});
+
+test('multi-platform init selects one binding for both hosts and never falls back to another target', () => {
+  const f = fixture();
+  const pkg = path.join(f.cwd, 'multi');
+  fs.cpSync(packageRoot, pkg, { recursive: true });
+  const entry = path.join(pkg, 'bin/workrelay.cjs');
+  const init = () => run(process.execPath, [entry, 'init', '--agent', 'both'], f);
+  const manifest = path.join(pkg, 'package.json');
+  fs.writeFileSync(manifest, JSON.stringify({ ...JSON.parse(fs.readFileSync(manifest)),
+    os: ['darwin', 'linux'], cpu: ['arm64', 'x64'] }));
+  const folder = path.join(pkg, 'prebuilds');
+  fs.mkdirSync(folder);
+  const local = path.join(pkg, 'skills/workrelay/runtime/flock.node');
+  const selected = path.join(folder, process.platform + '-' + process.arch + '.node');
+  const other = path.join(folder, 'other.node');
+  fs.renameSync(local, other);
+  rejected(init());
+  fs.symlinkSync(other, selected);
+  rejected(init());
+  fs.unlinkSync(selected);
+  fs.writeFileSync(selected, 'bad binding');
+  rejected(init());
+  assert.deepEqual(fs.readdirSync(f.home), []);
+  fs.copyFileSync(other, selected);
+  success(init());
+  for (const host of hosts) checkCanonicalSkill(f.destination(host));
+  const installed = snapshot(f.home);
+  success(init());
+  assert.deepEqual(snapshot(f.home), installed);
+  fs.appendFileSync(path.join(f.destination('claude-code'), 'runtime/flock.node'), 'changed');
+  const edited = snapshot(f.home);
+  rejected(init());
+  assert.deepEqual(snapshot(f.home), edited);
+});
+
 for (const host of hosts) {
   test(`the ${host} installation records a private first request without granting publication`, () => {
     const f = fixture();
