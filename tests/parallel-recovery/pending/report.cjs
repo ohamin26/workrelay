@@ -133,7 +133,7 @@ function analyze(rows) {
 }
 
 const os = { darwin: 'macOS', linux: 'Linux' }
-const names = { ts: '기존 TypeScript', pending: '미완료 분기 선별', tg: 'LangGraph' }
+const names = { ts: '기존 TypeScript', pending: '개선한 TypeScript', tg: 'LangGraph' }
 const time = value => value.toFixed(2)
 const signed = value => (value > 0 ? '+' : '') + time(value)
 const row = (...values) => '| ' + values.join(' | ') + ' |'
@@ -157,7 +157,7 @@ function markdown(result) {
   }
   lines.push(
     '',
-    '쌍별 차이는 같은 쌍의 후보 시간에서 기존 TypeScript 시간을 뺀 값이다. 차이의 중앙값과 후보가 더 빠른 쌍, 동률을 표시했다.',
+    '같은 입력으로 실행한 결과끼리 비교했다. 각 실행 시간에서 기존 TypeScript의 실행 시간을 뺀 다음 중앙값을 구했다. 음수면 기존보다 빨랐다는 뜻이다. 괄호 안에는 더 빨랐던 횟수와 동률 횟수를 표시했다.',
     '',
     '| 운영체제 | 후보 | 시작 차이 (승/전체, 동률) | 복구 차이 (승/전체, 동률) | 전체 차이 (승/전체, 동률) |',
     '| --- | --- | ---: | ---: | ---: |',
@@ -167,9 +167,9 @@ function markdown(result) {
   }
   lines.push(
     '',
-    '참고로 기존 수집 함수가 완료 분기에 다시 들어간 5개 시나리오만 묶었다. 이 60건은 위 복구 96건의 일부이며 별도 채택 기준에 사용하지 않는다.',
+    '기존 방식에서 이미 끝난 분기의 수집 함수를 다시 호출한 5개 시나리오를 따로 살펴봤다. 아래 60건은 위의 96건에 포함되며, 참고용으로만 집계했다.',
     '',
-    '| 운영체제 | 복구 중앙값 (기존 / 선별 / LangGraph) | 선별 복구 차이 (승/전체, 동률) | LangGraph 복구 차이 (승/전체, 동률) |',
+    '| 운영체제 | 복구 중앙값 (기존 / 개선안 / LangGraph) | 개선안 복구 차이 (승/전체, 동률) | LangGraph 복구 차이 (승/전체, 동률) |',
     '| --- | ---: | ---: | ---: |',
   )
   for (const { platform, reentry } of result.platforms) {
@@ -178,9 +178,9 @@ function markdown(result) {
   }
   lines.push(
     '',
-    '시간 판정에는 시나리오별 전체 시간의 두 중앙값 차이를 사용한다. 허용 증가는 기존 TypeScript 중앙값의 10%와 100ms 중 큰 값이다.',
+    '아래 표는 시나리오별로 각 방식의 전체 시간 중앙값을 먼저 구한 뒤 차이를 계산한 결과다. 기존 TypeScript 중앙값의 10%와 100ms 중 큰 값까지 증가를 허용했다.',
     '',
-    '| 운영체제 | 시나리오 | 전체 중앙값 (기존 / 선별 / LangGraph) | 선별 차이 / 쌍별 중앙값 (승/전체, 동률) | LangGraph 차이 / 쌍별 중앙값 (승/전체, 동률) | 허용 증가 | 판정 (선별 / LangGraph) |',
+    '| 운영체제 | 시나리오 | 전체 중앙값 (기존 / 개선안 / LangGraph) | 개선안 차이 / 쌍별 중앙값 (승/전체, 동률) | LangGraph 차이 / 쌍별 중앙값 (승/전체, 동률) | 허용 증가 | 판정 (개선안 / LangGraph) |',
     '| --- | --- | ---: | ---: | ---: | ---: | --- |',
   )
   for (const { platform, cells } of result.platforms) {
@@ -192,7 +192,7 @@ function markdown(result) {
   }
   lines.push(
     '',
-    '시간 기준 충족은 미완료 분기 선별 ' + result.passedTimingCells.pending + '/24개와 LangGraph ' + result.passedTimingCells.tg + '/24개다.',
+    '24개 조합 중 개선안은 ' + result.passedTimingCells.pending + '개, LangGraph는 ' + result.passedTimingCells.tg + '개에서 시간 기준을 통과했다.',
     '',
     '최대 RSS와 저장량은 중앙값과 p95다. 설치 크기와 의존성은 관측 범위다.',
     '',
@@ -208,9 +208,9 @@ function markdown(result) {
   }
   lines.push(
     '',
-    '횟수는 엔진별 실행 144건의 합이다. 완료 분기의 파일을 다시 읽는 동작과 수집 함수가 기존 영수증을 조회하는 동작을 따로 셌다.',
+    '방식별로 144건을 집계했다. 원본 파일을 다시 읽은 횟수와 이미 끝난 분기의 수집 함수를 다시 호출한 횟수는 구분했다.',
     '',
-    '| 운영체제 | 엔진 | 자료 읽기 | 완료 분기 재읽기 | 완료 분기 수집 함수 재진입 | 추가 개입 | 승인 | 독립 검사 | 모의 게시 | 조회로 복구 |',
+    '| 운영체제 | 엔진 | 파일 읽기 | 완료된 파일 다시 읽기 | 완료된 분기 재호출 | 추가 개입 | 승인 | 독립 검사 | 모의 게시 | 게시 여부 조회 |',
     '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   )
   for (const { platform, summaries } of result.platforms) {
