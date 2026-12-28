@@ -4,37 +4,56 @@
 
 <a id="설치-확인과-문제-해결"></a>
 
-Choose the published release or the local Node package before installing. Both work with Codex and Claude Code. OMX and pstack are optional. [Install WorkRelay](../../README.md#1-install) · [Build and install from source](npm.md#build-and-install-from-source)
+Start with [choosing an edition and installing](../../README.md#1-install). The npm 1.2.0 release and the local Node build share installation paths and chat commands. Their terminal commands differ.
 
 ## Confirm installation
 
-Open a **new conversation** in the selected host and try the [README first-request example](../../README.md#2-send-your-first-request).
+Run **one** of these snippets in a terminal. If you installed both, check each path separately.
 
-| Host | Check the entry point in a terminal | Invoke in a new conversation |
-|---|---|---|
-| Codex | `ls ~/.codex/skills/workrelay/SKILL.md` | `$workrelay` followed by your request |
-| Claude Code | `ls ~/.claude/skills/workrelay/SKILL.md` | `/workrelay` followed by your request |
+```sh
+# Codex
+SKILL_DIR="${CODEX_HOME:-$HOME/.codex}/skills/workrelay"
+```
 
-These paths are defaults; a custom host configuration can use a different directory. File presence confirms installation. A new conversation confirms the host can use the skill. Keep private profiles and records outside the skill directory.
+```sh
+# Claude Code
+SKILL_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workrelay"
+```
 
-## Common problems
+Then check for the skill file.
 
-| Symptom | What to do |
-|---|---|
-| `npx: command not found` | Install Node.js 22 or later (with npm/npx), open a new terminal, and check `node --version` and `npx --version`. |
-| A different installation already exists | Back up the existing skill outside the host's skill search path before replacing it. [Upgrade steps](npm.md#upgrade-a-prior-npm-installation) · [Beta replacement](npm.md#reinstall-or-replace-a-github-beta) |
-| Installed, but not visible | Check that you opened the host you installed to, check any custom host directory, and start a new conversation. |
-| `ruby: command not found` during intake on published 1.2.0 | Install Ruby and check `ruby --version` in the environment used by the host. Local intake does not require GitHub login. |
-| Node runtime fails to load its native module | Check the Node version and the archive's OS and CPU architecture against the host. Use a package built for that host. |
+```sh
+ls "$SKILL_DIR/SKILL.md"
+```
+
+If the file exists, start a **new conversation** and try the [first request](../../README.md#2-send-your-first-request). Begin with `$workrelay` in Codex or `/workrelay` in Claude Code. Check that the response captures the request and the requirement to leave the original intact.
 
 ## Check the local Node installation
 
-Set `SKILL_DIR` to the installed skill directory, then run `node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help`. The installed Node package includes both this command and its native lock module. Before resuming a task across hosts, check that their builds and record formats are compatible. If a runtime rejects the records, preserve them and recover the compatible installation. [Rollback and task recovery](npm.md#roll-back-or-resume-a-task)
+In the same terminal, run the commands below. If you installed `workrelay@1.2.0` from npm, use the [versioned guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/quickstart.md).
 
-## Shared behavior and boundaries
+```sh
+node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help &&
+DEMO_DIR="$(mktemp -d)" &&
+mkdir -m 700 "$DEMO_DIR/records" &&
+cp "$SKILL_DIR/assets/document-review.example.json" "$DEMO_DIR/profile.json" &&
+printf '%s\n' 'Review the README without changing it.' | \
+  node "$SKILL_DIR/runtime/workrelay.cjs" intake \
+    --profile "$DEMO_DIR/profile.json" --task readme-check --chat
+```
 
-- The same skill supports intake, verification records, and PR handoff. A real handoff needs Git, authenticated `gh`, and access to the destination repository. Installing WorkRelay does not authorize publishing work.
-- [Connecting a worktree runner and pstack](../execution-routing/usage.md) is optional. The pstack route targets Codex; it does not promise compatibility with a Claude Code pstack plugin.
-- Pause in-flight work and preserve records before changing versions. For a user install, follow the [backup-first upgrade and rollback steps](npm.md#upgrade-a-prior-npm-installation). Maintainers: see the paired [release guide](../self-hosting/rollout.md).
+Look for `run`, `resume`, and `status` in the help text, then `"task": "readme-check"` and `"type": "chat"` in the JSON. This previews intake in a temporary directory. Without `--record`, it saves no task record. It makes no model calls or GitHub requests.
 
-Official reference: [Claude Code skill locations and invocation](https://code.claude.com/docs/en/skills#choose-where-skills-load)
+## Common problems
+
+| Symptom | What to check |
+|---|---|
+| `npx: command not found` | Install Node.js 22 or later with npm. In a new terminal, check `node --version` and `npx --version`. |
+| Existing files differ and installation stops | [Back up the previous installation](npm.md#upgrade-a-prior-npm-installation) before replacing it, including a [GitHub beta](npm.md#reinstall-or-replace-a-github-beta). |
+| Skill missing in chat | Check that the app and terminal agree on `CODEX_HOME` or `CLAUDE_CONFIG_DIR`, then start a new conversation. |
+| `ruby: command not found` | The npm 1.2.0 release uses Ruby. Check `ruby --version` in the app's environment. |
+| Missing `runtime/workrelay.cjs` | If you see `scripts/intake.rb`, you have the Ruby edition. [Build and install from source](npm.md#build-and-install-from-source) for Node commands. |
+| Cannot load `flock.node` | Check `node -p "process.platform + '/' + process.arch"` and use an archive built on the matching platform. |
+| An old task fails to open after an upgrade | Preserve its records and [restore the previous installation](npm.md#roll-back-or-resume-a-task). |
+
+[Record a request](../portable-intake/usage.md) · [Resume a task](../task-resume/usage.md) · [Existing runner and pstack](../execution-routing/usage.md) · [Claude Code skills reference](https://code.claude.com/docs/en/skills#choose-where-skills-load)

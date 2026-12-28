@@ -2,71 +2,68 @@
 
 [English](README.md) | [한국어](README.ko.md)
 
-WorkRelay is a reusable skill for **Codex and Claude Code**. It turns a chat or file request into explicit acceptance criteria, records verification evidence, and hands a verified commit off as a pull request (PR). You can start with a project folder and a chat request; a GitHub Issue or Project board is not required.
-
-## A real PR: do the install instructions work?
-
-- **Request:** Update the English and Korean install guides for WorkRelay 1.0.2. The change should touch documentation only.
-- **Check:** The installer was tested with an empty home directory for each choice: Codex, Claude Code, and both. Each installed the skill only where requested. Running the installer again left the files unchanged.
-- **Result:** [PR #38](https://github.com/ohamin26/workrelay/pull/38) changed four documentation files and no code. Open [the verified commit, `f17e087`](https://github.com/ohamin26/workrelay/commit/f17e087d97ecf3e36de9ada129b4f28a9f340ad0), to see exactly what was submitted for review.
-
-For a feature rather than a docs change, see the [mobile browser case (in Korean)](https://github.com/ohamin26/workrelay/issues/10#issuecomment-7298022587): the checks covered touch and keyboard focus, and the feature PR pointed to the commit that passed.
+WorkRelay is a skill for **Codex and Claude Code**. It turns a chat message or file into a task with concrete checks, keeps a record you can return to, and helps you open a pull request for the exact commit that passed. You can start without a GitHub issue or project board.
 
 <a id="1-내-환경에-설치"></a>
 
 ## 1. Install
 
-The published WorkRelay 1.2.0 package uses Ruby and requires Node.js 22 or later with npm. Run the versioned command in a terminal.
+Choose an edition first. Both require Node.js 22 or later with npm.
 
-```sh
-npx workrelay@1.2.0 init
-```
+| What you want to do | How to install |
+|---|---|
+| Start a task from chat or a file and share verified work in a PR | Install Ruby and run `npx workrelay@1.2.0 init` in a terminal. [1.2.0 guide](https://github.com/ohamin26/workrelay/tree/v1.2.0) |
+| Restart interrupted work, run an independent validator, automate repairs and resume from saved results | [Build and install the Node package](docs/installation/npm.md#build-and-install-from-source) on macOS or Linux. The `supervise` commands below use this edition. |
 
-Choose **1. Codex**, **2. Claude Code**, or **3. Both** (shown as `둘 다` in the terminal). The installer adds the skill to your user environment, so you do not repeat this for each project. You do not need to log in to npm or install GitHub CLI just to install WorkRelay.
+Choose **1. Codex / 2. Claude Code / 3. Both** (`둘 다`). Install once per user. To skip the menu, append `--agent codex`, `--agent claude-code`, or `--agent both` to `init`. Installation requires neither npm login nor GitHub CLI.
 
-For unattended installation, add `--agent codex`, `--agent claude-code`, or `--agent both`.
-
-The current source builds a Node-only WorkRelay runtime for macOS and Linux. Build and install the local package for your OS and CPU architecture to use the Node commands in this repository. Existing registry installs can use the matching release documentation. [Build and install from source](docs/installation/npm.md#build-and-install-from-source) · [WorkRelay 1.2.0](https://github.com/ohamin26/workrelay/tree/v1.2.0)
-
-[Installation and troubleshooting](docs/installation/quickstart.md) · [Choose a host and replace an existing beta](docs/installation/npm.md) · [npm package](https://www.npmjs.com/package/workrelay) · [Latest GitHub release](https://github.com/ohamin26/workrelay/releases/latest)
+[Check installation and troubleshoot](docs/installation/quickstart.md) · [Upgrade and roll back](docs/installation/npm.md#upgrade-a-prior-npm-installation) · [npm package](https://www.npmjs.com/package/workrelay) · [GitHub releases](https://github.com/ohamin26/workrelay/releases/latest)
 
 <a id="2-첫-작업-요청"></a>
 
 ## 2. Send your first request
 
-Open the project you want to work in, start a **new conversation**, and paste the matching example into the chat—not the terminal. It asks the agent to record the request without changing files or opening a PR.
+Open your project, start a **new conversation** and paste the matching example into the chat.
 
 **Codex**
 
 ```text
-$workrelay Review the installation instructions in this README. Do not change the original. Make each finding cite the paragraph it refers to. For now, only record the request; do not open a PR.
+$workrelay Review this README's installation instructions. Keep the original intact and cite the paragraph behind each finding. For now, just record the request. Do not open a PR.
 ```
 
 **Claude Code**
 
 ```text
-/workrelay Review the installation instructions in this README. Do not change the original. Make each finding cite the paragraph it refers to. For now, only record the request; do not open a PR.
+/workrelay Review this README's installation instructions. Keep the original intact and cite the paragraph behind each finding. For now, just record the request. Do not open a PR.
 ```
 
-Tell WorkRelay which project folder to use, where to keep private task records, and what observable result counts as complete. The current skill works without tmux, OMX, or the archived standalone runner. A review plan or a successful local check is not a PR or release.
+This example stops after intake. Specify the project folder and a private location for task records, then check that keeping the original intact is one of the requirements. No tmux or OMX setup is needed.
 
 ### Resume an interrupted task
 
-Try: “Save the decisions, failed approaches, last check and next action in a private checkpoint.” In the next conversation, give the same task ID and records location and ask to [recover the checkpoint](skills/workrelay/references/execution.md#task-checkpoints).
+Before closing a conversation, ask WorkRelay to save a checkpoint.
 
-For a checkpointed local task, [optional supervision](skills/workrelay/references/supervision.md) can restart an interrupted Codex or Claude Code child, run an approved validator in the background and ask for a decision when automatic repair stops. This requires a separate trusted validator and an explicit launch.
+> Save the decisions, failed attempts, last check and next step. Tell me the task ID and where you saved the records.
 
-Intake stores a fingerprint by default. To recover a non-sensitive request later, explicitly permit retention while the original is available. You can confirm the repository and base branch later without granting permission to publish or merge.
+In a new conversation, give the same task ID and records location and ask to continue. Keep the original request, too. By default, intake saves only its hash.
+
+If you started the task with `supervise run` in the **local Node build**, check `supervise status` first. If the supervisor also exited, follow the [recovery guide](docs/task-resume/usage.md) and use `supervise resume`. WorkRelay checks saved results before sending work and proceeds to any outstanding validation when it can confirm a completed turn.
 
 ## 3. Request a PR handoff
 
-When you are ready for implementation, specify the desired artifact, what must remain unchanged, and the destination repository and base branch. For example:
+Specify the repository and base branch. Replace `OWNER/REPO` with the repository you chose.
 
 ```text
-Keep the original README unchanged and create a separate review report. Verify that every finding cites the source paragraph, then open a PR to OWNER/REPO's main branch. Do not merge it.
+Do the review and put the findings in REVIEW.md. Check that the README is unchanged and every finding cites the relevant paragraph. Then open a PR against main in OWNER/REPO. Do not merge it.
 ```
 
-Replace `OWNER/REPO` with your chosen repository. Opening a PR requires Git, an authenticated GitHub CLI (`gh`), and access to that repository. A PR handoff is not permission to merge or release.
+Opening a PR requires Git, an authenticated GitHub CLI (`gh`), and repository access. See [PR handoff](docs/pr-handoff/usage.md) to check that the PR points to the verified commit. Merging and publishing a release require separate approval.
+
+## Examples from the project
+
+For [PR #38](https://github.com/ohamin26/workrelay/pull/38), we checked the WorkRelay 1.0.2 installation instructions in fresh home directories for Codex, Claude Code, and both together. Reinstalling left the files unchanged. The [verified commit](https://github.com/ohamin26/workrelay/commit/f17e087d97ecf3e36de9ada129b4f28a9f340ad0) changed only the four guides.
+
+The [mobile browser test (in Korean)](https://github.com/ohamin26/workrelay/issues/10#issuecomment-7298022587) covered touch and keyboard focus and checked that the PR pointed to the tested commit.
 
 [Installation troubleshooting](docs/installation/quickstart.md) · [Set up a task profile](docs/portable-intake/usage.md) · [Optional existing-runner compatibility and upgrade](docs/standalone-runner/archive.md) · [All documentation](docs/README.md)
 

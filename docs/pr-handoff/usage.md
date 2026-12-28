@@ -16,6 +16,17 @@
 
 The intake's source workspace and submission checkout are separate; do not assume they are the same. For a registered-session route, the checkout must be the original registered linked worktree for the configured repository and branch. Before GitHub handoff, the helper rechecks the pinned execution SHA and route binding. For legacy recovery, see the [execution reference](../../skills/workrelay/references/execution.md).
 
+## After supervised verification
+
+Check for `state: verified` in [`supervise status`](../task-resume/usage.md#status). Set `RUN` to the returned `run` ID and `PROVIDER` to the original `codex` or `claude`. You need Git and authenticated GitHub CLI (`gh`).
+
+```sh
+node "$SKILL_DIR/runtime/workrelay.cjs" finish --intake "$INTAKE" --provider "$PROVIDER" \
+  --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
+```
+
+`finish` checks the final independent verification record against the commit you intend to submit. An intermediate pass or saved status alone cannot qualify a PR. For this workflow, keep using `finish --provider "$PROVIDER"` in place of `handoff` in the examples below. Both commands look up existing PRs by default.
+
 <a id="조회--필요할-때만-생성"></a>
 
 ## Query first; create only if needed
@@ -34,13 +45,13 @@ If the remote branch exists but has no PR, create one with a reviewed public tit
 node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH" --publish --title "$REVIEWED_TITLE" --body-file "$REVIEWED_PR_BODY"
 ```
 
-Prepare the body in a separate plain-text file outside the private records directory. Do not copy intake/verification files or raw logs. The command does not automatically edit, anonymize, or attach verification evidence to the PR body. It does not overwrite the body of an existing PR. Only for WorkRelay's own development, include `Closes #ISSUE_NUMBER` and separately follow the [project board and verified-merge policy](../github-project/workflow.md). General users finish handoff without a board, issue, or merge.
+Prepare the body in a separate plain-text file outside the private records directory. Do not copy intake/verification files or raw logs. The command does not automatically edit, anonymize, or attach verification evidence to the PR body. It does not overwrite the body of an existing PR. For WorkRelay’s own development, use `Closes #ISSUE_NUMBER` when the PR completes the issue and `Refs #ISSUE_NUMBER` when publication or follow-up work remains. Follow the [project board and verified-merge policy](../github-project/workflow.md). General users finish handoff without a board, issue, or merge.
 
 <a id="다시-실행할-때"></a>
 
 ## Resume safely
 
-- Query again with the same task and branch. If a create response was lost, use the command without `--publish` to reconcile the existing attempt with the remote PR. Keep the attempt record if the result is still unconfirmed.
+- Query again with the same task and branch. If a create response was lost, use the command without `--publish` to reconcile the existing attempt with the remote PR. If the command returns `unconfirmed`, preserve the attempt record and inspect the PR on GitHub before taking further action.
 - A SHA mismatch, wrong destination, ambiguous candidate, draft or closed PR, or query failure is not a completed handoff. If access cannot be confirmed, do not create another PR. Do not switch branches to create a duplicate.
 - Reuse the same PR URL on later verification runs for the same task. You may update an existing work branch with a newly verified commit, but do not open a replacement PR if the previously handed-off PR cannot be found.
 - GitHub's create request accepts a branch, not a SHA. PR creation and a change to the remote HEAD cannot be locked into one operation. The helper therefore rechecks the remote ref and PR details rather than treating the create response as success. If the state changes during this check or cannot be queried, do not hand off.

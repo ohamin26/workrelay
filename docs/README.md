@@ -11,6 +11,7 @@ New to WorkRelay? Start with the [installation command and first request](../REA
 | Install for Codex, Claude Code, or both | [npm installer](installation/npm.md) · [Check an installation or troubleshoot](installation/quickstart.md) |
 | Start a task from chat or a file and decide where its PR goes | [Profiles and task intake](portable-intake/usage.md) |
 | Choose the current agent, pstack, or bind an existing session | [Execution routing](execution-routing/usage.md) |
+| Continue after a conversation or supervisor stops | [Resume a task](task-resume/usage.md) · [Run Codex or Claude Code with an independent validator](../skills/workrelay/references/supervision.md) |
 | Define success and preserve the evidence | [Verification plans and results](verification-evidence/usage.md) |
 | Hand off the exact commit that passed verification | [GitHub PR handoff](pr-handoff/usage.md) |
 | Merge a specific PR when separately authorized | [Verified merge](verified-merge/usage.md) |

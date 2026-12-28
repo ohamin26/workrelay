@@ -4,9 +4,16 @@
 
 <a id="완료-조건과-검증-근거-기록"></a>
 
-`verify` links a verification plan and the operator's observations to an intake receipt. `plan` freezes the criteria; `record` adds a run state and observations. The tool **does not run checks or independently judge whether a claim is true**. A recorded `completed` state describes the report; it does not mean that a PR was created, approved, or merged. The workflow also works without Git.
+Choose the status command for the way you started the task in the [Node build](../installation/quickstart.md).
 
-Before accepting completion, confirm the bound route; see the [execution reference](../../skills/workrelay/references/execution.md) for legacy recovery. To inspect local status for a specific run:
+| Workflow | Check results |
+|---|---|
+| Direct checks | Freeze criteria with `verify plan`, run your checks, then save observations with `verify record`. Use `status` below to inspect a specific run. Git is optional. |
+| Started with `supervise run` | An [independent validator](../../skills/workrelay/references/supervision.md) checks the entire plan. Use [`supervise status`](../task-resume/usage.md#status) for progress and the run ID. |
+
+**After a failure**, check whether the validator actually ran. Validator errors and unverified required criteria prevent a pass. At most two authorized automatic repairs are allowed, each followed by the full set of checks. A repeated failure can stop work sooner. An intermediate pass still requires independent validation after the provider exits.
+
+The rest of this guide covers direct checks. `verify record` stores the observations you supply. You are responsible for running the checks and confirming their results. To inspect a specific local run, use the following command.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" status --intake "$INTAKE" --run "$RUN"
@@ -23,7 +30,7 @@ Status takes no lock, runs no commands, and does not check the submission checko
 - Prepare separate behavior and scope criteria using the [example criteria file](../../skills/workrelay/assets/verification-criteria.example.json). A saved plan cannot be edited.
 - Choose the actual revision to verify. For Git work, use `git rev-parse HEAD`. For a non-Git artifact, use its content SHA-256; for multiple files, define a fixed manifest that represents the whole artifact. If the content changes, verify the new revision rather than reusing old evidence.
 
-With task ID `TASK` and skill directory `SKILL_DIR`:
+Set `RECORDS_DIR` to the intake records directory and `PRIVATE_DIR` to a private directory for criteria and results. Replace the sample task ID and skill path.
 
 ```sh
 TASK='document-review'
@@ -35,7 +42,7 @@ node "$SKILL_DIR/runtime/workrelay.cjs" verify plan --intake "$RECORDS_DIR/$TASK
 
 ## Revise a requirement without rewriting history
 
-**Source skill 0.7.0 or later.** The published npm package 1.1.0 predates this command. Do not mix older helpers into a revised task. A failed check by itself is not a requirement change: fix the work and record another run. When the user changes the outcome, use the [approval steps](../../skills/workrelay/references/verification.md) instead.
+Preserve the original records and use the same version of WorkRelay. A failed check by itself is not a requirement change: fix the work and record another run. When the user changes the outcome, use the [approval steps](../../skills/workrelay/references/verification.md) instead.
 
 For example, the original request required preserving a document. The user now requires a paragraph citation for each finding too. Read the current plan with `node "$SKILL_DIR/runtime/workrelay.cjs" verify current --intake "$INTAKE"` and prepare a private change file like this:
 
@@ -124,7 +131,7 @@ The command creates `$TASK.review-1.verification.json`; it does not overwrite it
 
 ## Return a failure to its owner
 
-**Source skill 0.8.0 or later; not in npm 1.1.0.** For the example above, check the submission checkout and the authority to fix the extra file. Set `REVISION` to the actual commit or artifact digest. Use `ACCESS=allowed` only if the fix is authorized; otherwise use `denied` or `needs_input`.
+For the example above, check the submission checkout and the authority to fix the extra file. Set `REVISION` to the actual commit or artifact digest. Use `ACCESS=allowed` only if the fix is authorized; otherwise use `denied` or `needs_input`.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" feedback --intake "$RECORDS_DIR/$TASK.intake.json" \

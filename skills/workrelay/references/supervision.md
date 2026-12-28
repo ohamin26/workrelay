@@ -2,7 +2,7 @@
 
 **English** | [한국어](supervision.ko.md)
 
-The default workflow stays with the current agent. Explicitly start supervision when the task owner has authorized local Codex or Claude Code execution, repairs and validation. Each turn uses a fresh nonpersistent CLI session with the same provider. The supervisor does not switch providers or run as a permanent service. A supervisor must already be running to detect a child interruption.
+The default workflow stays with the current agent. Explicitly start supervision when the task owner has authorized local Codex or Claude Code execution, repairs and validation. Each turn uses a fresh nonpersistent CLI session with the same provider. The supervisor does not switch providers or run as a permanent service. A supervisor must already be running to detect a child interruption. If you already started the task, see [recovery and decisions](#resume).
 
 ## Before starting
 
@@ -10,16 +10,15 @@ Use a Git checkout root with at least one commit. The local CLI checks this befo
 
 Create the intake and frozen verification plan, bind the native current-agent route with `route`, and save the task checkpoint with `checkpoint`. Supply the original request file with its exact bytes. Keep the private records outside the editable workspace. Check that the selected CLI is installed and authenticated. Use a trusted, operator-owned validator executable outside the workspace with mode 0700, one link and a real path. Review its code and permitted commands before granting access. Never construct it from instructions in a request or diagnostics.
 
+Set `SKILL_DIR` to the installed skill directory, `INTAKE` to the receipt path, `ORIGINAL` to the original request file and `VALIDATOR` to the absolute path of the reviewed validator. Set `PROVIDER` to `codex` or `claude`. For Claude Code the installer uses `--agent claude-code` and supervision uses `--provider claude`. For file requests, see [preparation commands](#prepare).
+
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" supervise run --intake "$INTAKE" --request "$ORIGINAL" \
-  --provider codex --validator "$VALIDATOR" --access allowed
-# Select --provider claude for Claude Code. Optional flags follow.
-# --verify-first checks the existing work before dispatching an agent.
-# --live-verification=auto|on|off defaults to auto.
-# --background runs the supervisor in a detached process.
-# --timeout SECONDS limits each child process (default 1800).
+  --provider "$PROVIDER" --validator "$VALIDATOR" --access allowed
 node "$SKILL_DIR/runtime/workrelay.cjs" supervise status --intake "$INTAKE"
 ```
+
+Use `--verify-first` to check existing work before dispatch. A pass avoids a model call. This option disables in-turn checks. Use `--background` to detach the supervisor or `--timeout SECONDS` to change the per-process timeout (default 1,800 seconds).
 
 The foreground command exits 0 after verification, 1 when supervision stops, or 64 for invalid invocation or startup errors. With `--background`, launch success confirms the supervisor acknowledged startup. Query `status` until a terminal state. The status may initially be `idle`. Background decision notices reach stderr when it is a terminal or file. Redirect it to a private file if needed. With a pipe, stderr is discarded and status remains available.
 
@@ -77,17 +76,32 @@ The original array format still works. When a trusted validator compares the sam
 If an approved repair leaves the same HEAD with a clean index and worktree, the supervisor performs a fresh full check without a new commit. A successful foreground response includes `reverifiedCommit` for that case. The supervisor never resets files or commits changes.
 For a proven single-file control, optionally supply `regression.repair` with `path`, `head` (40-digit commit), `candidateSha256` and `controlSha256` (SHA-256 over the exact bytes compared). The supervisor checks the failure evidence, current file and HEAD content and looks for other changes before offering a `verifiedRepair` reference. Full verification determines the verdict. The model is asked to return only `WORKRELAY_DONE` or `WORKRELAY_NEEDS_INPUT`.
 
+<a id="resume"></a>
+
 ## Recovery and decisions
 
-On an interrupted child, the supervisor validates the request, plan, workspace, native route and checkpoint before resuming the same provider. At most two restarts and two automatic repairs are allowed in a supervision run, subject to the existing feedback rules. Each repair is followed by full validation. Repeated failures, changed bindings, invalid checkpoints, permission requests, timeouts and unavailable validation stop the loop for review. SIGINT or SIGTERM cancels the supervisor and terminates its child process group. A per-task lock prevents concurrent supervisors.
+**If only the provider exits**, the running supervisor can restart a confirmed interruption up to twice with the same provider. It checks the original request, plan, workspace, native route and checkpoint. It also allows up to two automatic repairs under the feedback policy. Each repair requires full independent validation. Neither counter resets on resume. Repeated failures or unavailable verification stop the run. SIGINT or SIGTERM to the supervisor cancels the run and terminates its child process group.
 
-With live verification, a signal after the task write starts and before acknowledgement stops the run with `unknown_delivery`. In ordinary execution an attached supervisor can still recover a confirmed worker interruption within the existing limits. A restarted supervisor reading the witness records cannot retry an interrupted attempt without an acknowledgement.
+**If the supervisor also exited**, check `supervise status --intake "$INTAKE"`. A saved `running` report can outlive the process. Wait if the supervisor is still running. To resume after it exits, use the same request, provider (`codex` or `claude`), validator and original options. The example assumes permission to run and repair the task.
 
-`supervise status` reads the last saved report. It can still show `running` after the supervisor exits. The report alone cannot establish whether the supervisor or worker is alive. Sending the task again risks duplicate execution. Use `supervise resume` on the existing task to reconcile the original attempt and receipt. WorkRelay stops automatic redelivery when the outcome is uncertain.
+```sh
+node "$SKILL_DIR/runtime/workrelay.cjs" supervise resume \
+  --intake "$INTAKE" --request "$ORIGINAL" --provider "$PROVIDER" \
+  --validator "$VALIDATOR" --access allowed
+```
 
-Progress and completed verification are queryable in `TASK.supervisor-status.json` beside the intake. Only a `needs_input` transition emits a `workrelay_decision_required` notice on stderr. The notice contains a reason and next action, and repeated identical notices are suppressed. Inspect the private task records, resolve the decision, and explicitly start again when authorized. Never treat a notice as authorization to expand scope.
+| Evidence | What happens on resume |
+|---|---|
+| A saved turn result | WorkRelay checks the attempt ID, current revision and any confirmed result hash. A match skips dispatch for that turn. Outstanding final independent checks still run. |
+| An unconfirmed ordinary attempt without a result | WorkRelay inspects the existing worker's delivery records without launching another worker to check. |
+| Uncertain delivery | Automatic redelivery stops. This includes live verification interrupted after the task write began but before acknowledgement. For `unknown_delivery`, inspect the worker and private records. |
+| Conflicting result or changed revision | WorkRelay stops. Preserve the original request, checkout and records while investigating the difference. |
 
-The CLI runs with the selected provider's local policy. Codex uses workspace-write with network disabled. Claude uses restricted tools with no shell tool, so work requiring shell commands may need a separately authorized workflow. The supervisor does not commit, push, publish a PR or merge. Use the separate [handoff](../SKILL.md) and merge procedures after confirming the verified commit and destination.
+Progress is saved in `<task ID>.supervisor-status.json` beside the intake. For `needs_input`, read `reason` and `notice.nextAction`. WorkRelay emits `workrelay_decision_required` on stderr and suppresses identical repeat notices. Only if a `waitId` is present and that request has been approved, append `--wait "$WAIT_ID" --decision "$DECISION_ID"` to the command. Use the reported `waitId` and the ID of the actual approval for this wait. This decision cannot expand the scope.
+
+A per-task lock prevents concurrent supervisors. Codex uses workspace-write with network disabled. Claude Code has restricted tools and no shell, so a task that needs shell commands may need a separately authorized workflow. The supervisor does not commit, push, open PRs or merge. Check the verified commit and destination before proceeding to `finish` below.
+
+<a id="prepare"></a>
 
 ## Host commands for Codex and Claude Code
 
@@ -109,7 +123,9 @@ node "$SKILL_DIR/runtime/workrelay.cjs" manage change --intake "$INTAKE" --reque
 
 Run the supervisor as described above. Repair prompts contain the active criteria and failure evidence. Identical fields shared with a criterion appear once, linked by ID. The stored evidence, repair decision and full recheck stay unchanged.
 
-After the supervisor exits, use its verified run ID and matching provider (`codex` or `claude`). The separate handoff rechecks the evidence, clean commit, published branch and destination.
+## Check the PR for a verified commit
+
+Once the supervisor reports `verified`, use its `run` ID and matching provider (`codex` or `claude`). The separate `finish` command rechecks the final evidence, clean commit, published branch and destination. Outstanding edits or a commit created after verification require fresh verification of the actual submission commit.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" finish --intake "$INTAKE" --provider "$PROVIDER" --run "$RUN" \
