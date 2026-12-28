@@ -6,7 +6,7 @@ import { Cancelled, CleanupUnconfirmed, ManagedProcess, TimedOut } from '../prov
 import { InvalidWorkspace, Validator } from '../providers/validator.js';
 import { workerTurn } from '../providers/witness.js';
 import { InvalidInput, json, line, object, present, readPrivate, savePrivate, sha256, type Fields } from '../storage/files.js';
-import { acceptDecision, beginWait, confirmAttempt, recordAttempt, reserveAction, type ActionSeed } from '../storage/journal.js';
+import { acceptDecision, beginWait, confirmAttempt, recordAttempt, reserveAction, type ActionSeed, type Attempt } from '../storage/journal.js';
 import { withSupervisorLock, withTaskLock } from '../storage/lock.js';
 import type { SuperviseOptions } from './cli.js';
 import { liveResult, prompt } from './context.js';
@@ -68,51 +68,66 @@ async function converse(ctx: Control, id: string, text: string) {
   return { result, passingRevision };
 }
 
+function turnFile(input: Task['input'], attempt: Attempt) {
+  return input.task + '.turn-' + attempt.id + '.json';
+}
+
+// Only a new request can prepare a prompt or reserve an attempt.
 async function deliver(ctx: Control, worker: Worker, repair?: Repair): Promise<TurnOutcome> {
-  const { task, opts, validator, signal, boundary } = ctx;
+  ctx.boundary('dispatch');
+  const { task, opts, validator, signal } = ctx;
   const { input, run } = task;
-  const { task:name, records } = input;
-  const {action, kind, live} = worker;
-  const fresh = !action.attempt;
-  let text: string | null = null;
-  if (fresh) {
-    if (signal.aborted) throw new Cancelled();
-    if (kind === 'repair' && !repair) throw new InvalidInput('Missing repair context.');
-    const packet = await withTaskLock(records, name, () => {
-      task.checked();
-      return {request:originalRequest(input, opts.request), notes:checkpoint(input), criteria:task.plan.criteria,
-        failures:[], ...repair?.data};
-    });
-    text = prompt(kind, packet, task.workspace, opts.guidance, live ? liveTool(opts.provider) : undefined);
-    validator.checkIdentity();
-    if (await validator.revision() !== action.target.revision) throw new InvalidInput('Dispatch target changed.');
-  }
-  const attempt = action.attempt ?? await recordAttempt(run, action.id, target =>
-    task.checked().run.runId === run.runId && isDeepStrictEqual(target, action.target) && opts.access === 'allowed');
-  const file = name + '.turn-' + attempt.id + '.json';
-  const path = join(records, file);
-  const delivery = deliveryDecision(worker, present(path));
-  if (delivery === 'unknown_delivery') return {result:delivery};
-  if (delivery !== 'read') {
-    status(ctx, kind === 'repair' ? 'repairing' : kind === 'recover' ? 'restarting' : 'running');
-    const spec = {records, task:name, workspace:task.workspace, attempt:attempt.id, provider:opts.provider, timeout:opts.timeout};
-    const turn = live ? await converse(ctx, attempt.id, text!) :
-      {result:await workerTurn(spec, text, signal), passingRevision:undefined};
-    if (turn.result === 'unknown_delivery') return {result:turn.result};
-    boundary('received');
+  const { action, kind, live } = worker;
+  if (signal.aborted) throw new Cancelled();
+  if (kind === 'repair' && !repair) throw new InvalidInput('Missing repair context.');
+  const packet = await withTaskLock(input.records, input.task, () => {
     task.checked();
-    const revision = await validator.revision();
-    if (turn.passingRevision && turn.passingRevision !== revision) throw new InvalidInput('Provisional checkout changed.');
-    savePrivate(records, file, line({attempt:attempt.id, result:turn.result, revision}));
-  }
+    return {request:originalRequest(input, opts.request), notes:checkpoint(input), criteria:task.plan.criteria,
+      failures:[], ...repair?.data};
+  });
+  const text = prompt(kind, packet, task.workspace, opts.guidance, live ? liveTool(opts.provider) : undefined);
+  validator.checkIdentity();
+  if (await validator.revision() !== action.target.revision) throw new InvalidInput('Dispatch target changed.');
+  const attempt = await recordAttempt(run, action.id, target =>
+    task.checked().run.runId === run.runId && isDeepStrictEqual(target, action.target) && opts.access === 'allowed');
+  // The attempt ID only exists after reservation. Check for an existing result before sending.
+  if (present(join(input.records, turnFile(input, attempt)))) return readTurn(ctx, action.id, attempt);
+  return runAttempt(ctx, worker, attempt, text);
+}
+
+// A null prompt only checks the original worker's delivery records. It cannot launch a worker.
+async function runAttempt(ctx: Control, worker: Worker, attempt: Attempt, text: string | null): Promise<TurnOutcome> {
+  const { task, opts, validator, signal, boundary } = ctx;
+  const { records, task:name } = task.input;
+  const { action, kind, live } = worker;
+  const file = turnFile(task.input, attempt);
+  if (live && text === null) throw new InvalidInput('Cannot probe a live turn.');
+  status(ctx, kind === 'repair' ? 'repairing' : kind === 'recover' ? 'restarting' : 'running');
+  const spec = {records, task:name, workspace:task.workspace, attempt:attempt.id, provider:opts.provider, timeout:opts.timeout};
+  const turn = live && text !== null ? await converse(ctx, attempt.id, text) :
+    {result:await workerTurn(spec, text, signal), passingRevision:undefined};
+  if (turn.result === 'unknown_delivery') return {result:turn.result};
+  boundary('received');
+  task.checked();
+  const revision = await validator.revision();
+  if (turn.passingRevision && turn.passingRevision !== revision) throw new InvalidInput('Provisional checkout changed.');
+  savePrivate(records, file, line({attempt:attempt.id, result:turn.result, revision}));
+  boundary('turn-saved');
+  return readTurn(ctx, action.id, attempt);
+}
+
+async function readTurn(ctx: Control, actionId: string, attempt: Attempt): Promise<TurnOutcome> {
+  const { task: {input, run}, validator } = ctx;
+  const path = join(input.records, turnFile(input, attempt));
   const raw = readPrivate(path, 'Turn evidence');
   const evidence = object(json(raw, 'Turn evidence'), ['attempt','result','revision'], 'Turn evidence');
   const result = workerOutcomes.find(o => o === evidence.result);
   if (!result || evidence.attempt !== attempt.id || typeof evidence.revision !== 'string' ||
       evidence.revision !== await validator.revision()) throw new InvalidInput('Changed turn evidence.');
-  await confirmAttempt(run, action.id, attempt.id, {
+  await confirmAttempt(run, actionId, attempt.id, {
     status:result === 'completed' ? 'success' : 'failure', evidenceSha256:sha256(raw),
   });
+  ctx.boundary('turn-confirmed');
   return {result, revision:evidence.revision};
 }
 
@@ -180,7 +195,15 @@ async function drive(ctx: Control): Promise<Fields> {
       throw new InvalidInput('Missing verification result.');
     }
 
-    const work = await deliver(ctx, worker, repair);
+    const {attempt} = worker.action;
+    const delivery = deliveryDecision(worker, !!attempt && present(join(input.records, turnFile(input, attempt))));
+    let work: TurnOutcome;
+    switch (delivery.type) {
+      case 'read': work = await readTurn(ctx, worker.action.id, delivery.attempt); break;
+      case 'probe': work = await runAttempt(ctx, worker, delivery.attempt, null); break;
+      case 'unknown_delivery': work = {result:delivery.type}; break;
+      case 'deliver': work = await deliver(ctx, worker, repair); break;
+    }
     const followup = afterTurn(journalFacts(ctx), worker.action.id, work);
     switch (followup.type) {
       case 'stop':

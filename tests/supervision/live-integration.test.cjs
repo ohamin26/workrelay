@@ -7,6 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
+const buildRecoveryRuntime = require('./recovery-runtime.cjs');
 const runtime = path.resolve(__dirname, '../../.candidate/common/workrelay.cjs');
 const driver = path.join(__dirname, 'live-integration-provider.cjs');
 const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
@@ -137,15 +138,24 @@ function fixture(t, provider, mode) {
   success('manage', 'save', '--intake', intake, '--request', request, '--notes', notes);
   fs.writeFileSync(validator, validatorSource(secret, work, head, plan.planSha256, mode), { mode: 0o700 });
 
-  const run = () => cli('supervise', 'run', '--intake', intake, '--request', request, '--provider', provider,
-    '--validator', validator, '--access', 'allowed', '--timeout', '20', '--live-verification=on');
+  const options = ['--intake', intake, '--request', request, '--provider', provider,
+    '--validator', validator, '--access', 'allowed', '--timeout', '20', '--live-verification=on'];
+  const run = (operation = 'run') => cli('supervise', operation, ...options);
+  async function crashAt(boundary) {
+    const bundle = await buildRecoveryRuntime(root);
+    const result = spawnSync(process.execPath, [bundle, 'supervise', 'run', ...options], {
+      cwd: work, env: { ...env, WORKRELAY_RECOVERY_FAULT: boundary }, encoding: 'utf8', timeout: 35000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.signal, 'SIGKILL', diagnostics(result));
+  }
   const recordFiles = suffix => fs.readdirSync(records).filter(file => file.endsWith(suffix));
   const record = file => {
     const full = path.join(records, file);
     assert.equal(fs.statSync(full).mode & 0o777, 0o600);
     return JSON.parse(fs.readFileSync(full, 'utf8'));
   };
-  return { run, diagnostics, git, head, plan, recordFiles, record,
+  return { run, crashAt, diagnostics, git, head, plan, recordFiles, record,
     events: () => fs.existsSync(trace) ? fs.readFileSync(trace, 'utf8').trimEnd().split('\n') : [],
     secret: () => fs.readFileSync(secret, 'utf8'),
   };
@@ -167,6 +177,26 @@ test('forced live verification refuses to launch if the macOS sandbox is unavail
 });
 
 for (const provider of ['codex', 'claude']) {
+  for (const boundary of ['received', 'turn-saved', 'turn-confirmed']) {
+    test(provider + ' never repeats a live session interrupted at ' + boundary, async t => {
+      if (!supported) return t.skip('OS sandbox unavailable to this process');
+      const suite = fixture(t, provider, 'pass');
+      await suite.crashAt(boundary);
+      const provisional = ['agent start', 'provisional pass'];
+      assert.deepEqual(suite.events(), provisional);
+      assert.deepEqual(suite.recordFiles('.verification.json'), []);
+      const result = suite.run('resume');
+      const saved = boundary !== 'received';
+      assert.equal(result.status, saved ? 0 : 1, suite.diagnostics(result));
+      const state = JSON.parse(result.stdout);
+      assert.equal(state.liveVerification, true);
+      assert.equal(state.state, saved ? 'verified' : 'needs_input');
+      assert.equal(state.reason, saved ? 'verified' : 'unknown_delivery');
+      assert.deepEqual(suite.events(), saved ? [...provisional, 'final verification'] : provisional);
+      assert.equal(suite.recordFiles('.verification.json').length, Number(saved));
+    });
+  }
+
   test(provider + ' repairs in the same isolated turn and requires a fresh check after the provider exits', t => {
     if (!supported) return t.skip('OS sandbox unavailable to this process');
     const suite = fixture(t, provider, 'repair');
