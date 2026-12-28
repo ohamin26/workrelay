@@ -1,29 +1,42 @@
-# 검증된 커밋을 PR로 인계하기
+# 검증한 커밋으로 PR 열기
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-**완료 기준:** GitHub에서 직접 조회해, 이번에 선택한 저장소·base·작업 브랜치·검증 커밋이 모두 같은 열린 PR의 URL을 확인했다. 출력이 `handed_off`일 때만 인계 완료다. 작업 폴더, 검증 통과, 푸시 성공, 닫힌 PR, 로컬에 남은 URL은 각각 완료 증거가 아니다.
+<a id="검증된-커밋을-pr로-인계하기"></a>
+
+**PR을 열었다면 `status`가 `handed_off`인지, `prUrl`이 실제 PR 주소인지 확인하세요.** WorkRelay는 GitHub에서 열린 PR을 조회해 저장소와 대상 브랜치, 작업 브랜치, 검증한 커밋이 모두 일치하는지 확인합니다. 푸시가 성공해도 확인을 마치기 전에는 PR이 준비됐다고 볼 수 없습니다.
 
 ## 무엇을 준비하나
 
-1. [접수 또는 이후 목적지 확정](../portable-intake/usage.ko.md)에서 `OWNER/REPO`와 대상 브랜치를 명시적으로 선택해야 한다. 초안에 있는 추천값으로 대신하지 않는다. 채팅이나 파일로 시작해도 되고 GitHub 이슈 번호는 필요 없다.
-2. [검증 결과](../verification-evidence/usage.ko.md)에서 실행 ID를 명시적으로 고른다. 도우미가 실행을 대신 선택하지 않는다. 작업별 잠금 아래에서 선택한 기록이 유일한 최신 검증 기록이고 현재 계획·제출 리비전에 부합하며 실행 상태가 `completed`이며 모든 필수 기준이 `pass`인지 확인한다. 더 최근이거나 시각이 같은 정상 기록(실패·미완료 포함)이 있으면 같은 리비전이어도 오래된 통과 실행을 사용할 수 없다. 이 경우 기록 시각이 명확히 더 늦은 통과 실행으로 자격을 회복할 수 있다. 읽을 수 없거나 형식이 잘못됐거나 순서를 정할 수 없는 다른 기록은 새 실행으로 해결되지 않는다. 기록을 보존하고 조사하며 직접 수정·삭제하지 않는다. 이는 로컬 자격일 뿐 권한 부여가 아니다. `RUN`은 명시적으로 선택한 실행 ID다.
-3. 결과를 제출할 **깨끗한 Git 체크아웃의 루트**와 작업 브랜치를 지정한다. 입력 폴더는 Git 저장소가 아니어도 된다. 이번 GitHub 어댑터는 github.com의 동일 저장소 PR과 40자리 Git 커밋 SHA를 지원한다. 파일 해시만 검증한 경우에는 제출용 Git 커밋에 그 파일이 그대로 들어갔는지 확인하고 그 커밋을 대상으로 새 검증 실행을 기록한다. 파일 해시를 커밋 SHA로 바꿔 적는 것만으로는 검증이 아니다.
+1. [요청을 기록할 때나 그 이후에](../portable-intake/usage.ko.md) 사용자가 `OWNER/REPO`와 대상 브랜치를 직접 선택해야 합니다. 프로필의 추천값만으로 결정하지 마세요. GitHub 이슈는 없어도 됩니다.
+2. [검증 결과](../verification-evidence/usage.ko.md)에서 최신 실행 ID를 골라 `RUN`에 넣으세요. 현재 계획과 제출할 커밋에 맞는 최신 기록이 하나로 확정돼야 하고, 상태가 `completed`이며 필수 항목이 모두 `pass`여야 합니다. 이후 실패했거나 같은 시각에 다른 기록이 있다면 더 늦은 시각에 다시 검증하세요. 손상됐거나 순서를 확인할 수 없는 기록은 덮어쓰거나 지우지 말고 원인을 확인하세요.
+3. `SUBMIT_CHECKOUT`에는 커밋하지 않은 변경이 없는 Git 저장소의 최상위 폴더를, `WORK_BRANCH`에는 PR을 올릴 브랜치를 지정하세요. github.com의 같은 저장소 안에서 여는 PR과 40자리 커밋 SHA를 지원합니다. 파일만 검사했다면 실제로 제출할 커밋 전체를 다시 검증하세요.
 
-접수 원본 작업 공간과 제출 체크아웃은 별개이므로 같다고 가정하지 않는다. 등록 세션 경로에서는 구성된 저장소·브랜치에 등록된 원래 linked worktree를 제출 체크아웃으로 사용해야 한다. PR 인계 전에 도우미가 고정된 실행 SHA와 경로 바인딩을 다시 확인한다. 레거시 복구는 [실행 참조](../../skills/workrelay/references/execution.ko.md)를 참고한다.
+처음 요청을 받은 폴더와 PR을 올릴 저장소는 달라도 됩니다. 기존에 등록한 세션을 쓰고 있다면 해당 저장소와 브랜치에 연결한 원래 worktree를 사용하세요. [기존 작업 방식 확인하기](../../skills/workrelay/references/execution.ko.md)
+
+## `supervise`로 작업했다면
+
+[`supervise status`](../task-resume/usage.ko.md#status)에서 `state`가 `verified`인지 확인하세요. `RUN`에는 응답의 `run` 값을, `PROVIDER`에는 처음 사용한 `codex` 또는 `claude`를 넣으세요. Git과 로그인한 GitHub CLI(`gh`)가 필요합니다.
+
+```sh
+node "$SKILL_DIR/runtime/workrelay.cjs" finish --intake "$INTAKE" --provider "$PROVIDER" \
+  --run "$RUN" --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
+```
+
+`finish`는 최종 독립 검증 기록과 제출할 커밋이 일치하는지 확인합니다. 중간 검사를 통과했거나 상태 파일에 `verified`가 남아 있는 것만으로는 부족합니다. 아래 예시에서 `handoff`를 쓰는 부분은 계속 `finish --provider "$PROVIDER"`로 실행하세요. 두 명령 모두 기본적으로 기존 PR을 조회합니다.
 
 ## 조회 → 필요할 때만 생성
 
-Git과 `gh api --paginate --slurp`를 지원하는 인증된 GitHub CLI를 준비한다. `SKILL_DIR`에는 설치한 Node 스킬의 경로를 지정한다. 먼저 읽기 전용으로 조회한다.
+직접 검증한 작업은 아래 명령으로 먼저 조회하세요. `gh api --paginate --slurp`를 지원하는 GitHub CLI에 로그인하고 `SKILL_DIR`에 설치한 Node 스킬 폴더를 지정하세요.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" \
   --checkout "$SUBMIT_CHECKOUT" --branch "$WORK_BRANCH"
 ```
 
-일치하는 열린 PR이 있으면 그대로 인계한다. 원격 작업 브랜치가 없으면 도우미가 대신 푸시하지 않는다. **사용자의 게시 위임, 저장소 공개 범위와 실제 권한, `origin`의 fetch·push 주소, 작업 브랜치와 검증 SHA를 확인한 뒤에만** 해당 커밋을 해당 작업 브랜치에 일반 푸시한다. 기본 브랜치 직접 푸시·강제 푸시·자동 재검증은 하지 않는다.
+조건이 맞는 PR이 열려 있다면 그대로 사용하세요. 두 명령 모두 브랜치를 푸시하지 않습니다. 원격 작업 브랜치가 없다면 푸시 권한과 저장소 공개 범위, `origin`의 fetch·push 주소, 작업 브랜치, 검증한 SHA를 확인한 뒤 해당 커밋을 작업 브랜치에 푸시하세요. 기본 브랜치에 직접 푸시하거나 강제로 푸시하지 마세요.
 
-원격 브랜치는 있지만 PR이 없다면, 검토한 공개용 제목과 본문으로 생성한다. `--publish`는 이번 PR 생성을 요청하는 옵션이지 프로필에 대한 포괄 권한이 아니다.
+원격 브랜치는 있는데 PR이 없다면 PR을 열 권한을 확인하고 제목과 본문을 검토한 뒤 `--publish`를 붙이세요.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" \
@@ -31,14 +44,16 @@ node "$SKILL_DIR/runtime/workrelay.cjs" handoff --intake "$INTAKE" --run "$RUN" 
   --publish --title "$REVIEWED_TITLE" --body-file "$REVIEWED_PR_BODY"
 ```
 
-본문은 비공개 기록 폴더 밖의 별도 일반 텍스트 파일로 준비한다. 접수·검증 파일이나 원본 로그를 복사하지 않는다. 명령은 검증 내용을 알아서 편집·익명화하거나 PR 본문에 붙이지 않는다. 이미 있는 PR의 본문도 덮어쓰지 않는다. **WorkRelay 자체 개발에만** 본문에 `Closes #이슈번호`를 넣고 [보드·검증 후 병합 규칙](../github-project/workflow.md)을 별도로 적용한다. 일반 사용자는 보드·이슈·머지 없이 인계를 끝낸다.
+본문은 비공개 기록 폴더 밖에 별도 텍스트 파일로 준비하세요. WorkRelay는 민감한 정보를 자동으로 가리거나 검증 기록을 본문에 붙이지 않습니다. 원문 로그나 비공개 파일을 그대로 복사하지 마세요. 기존 PR의 본문은 바뀌지 않습니다.
+
+WorkRelay 자체 개발에서는 [저장소의 PR 규칙](../github-project/workflow.ko.md)을 따르세요. PR로 이슈의 모든 작업을 마치면 `Closes #번호`, 배포나 후속 작업이 남았다면 `Refs #번호`를 씁니다.
 
 ## 다시 실행할 때
 
-- 같은 작업·브랜치로 다시 조회한다. 생성 응답을 잃었다면 `--publish` 없이 원격을 조회해 기존 전송 시도와 PR을 대조한다. 여전히 미확인이라면 시도 기록을 보존한다.
-- SHA 불일치, 잘못된 목적지, 모호한 후보, 초안·종료된 PR, 조회 실패는 인계 완료가 아니다. 권한을 확인할 수 없으면 새 PR을 만들지 않는다. 다른 브랜치로 바꿔 중복 PR을 열지 않는다.
-- 한 번 확인한 PR은 같은 작업의 다음 검증 실행에서도 같은 URL을 사용한다. 검증한 새 커밋으로 기존 작업 브랜치를 갱신할 수 있지만, 예전에 인계한 PR이 보이지 않으면 다른 PR을 열어 대체하지 않는다.
-- GitHub의 생성 요청은 SHA가 아닌 브랜치를 받는다. 생성과 원격 HEAD 변경을 한 동작으로 잠글 수 없으므로, 생성 응답만으로 성공 처리하지 않고 원격 ref와 PR 상세를 다시 대조한다. 그 사이 상태가 바뀌었거나 조회하지 못하면 인계하지 않는다.
-- 세부 검증 근거는 비공개로 보관한다. 성공 시 로컬 기록과 출력의 URL을 인계한다. GitHub가 관찰 **이후에도** PR이 열려 있거나 HEAD가 그대로임을 보장하지는 않는다. 후속 작업은 다시 조회한다.
+- PR 생성 도중 응답이 끊겼다면 **같은 작업과 브랜치**로 `--publish`를 빼고 다시 조회하세요. `unconfirmed`가 나오면 기존 시도 기록을 보존하고 GitHub에서 확인하세요. 다른 브랜치로 중복 PR을 열지 마세요.
+- 커밋이나 대상이 다르거나 후보가 여러 개이거나 PR이 초안 또는 닫힌 상태라면 완료로 처리하지 마세요. 조회에 실패했을 때도 마찬가지입니다.
+- 같은 작업을 다시 검증했다면 기존 PR을 사용하세요. 새로 검증한 커밋으로 작업 브랜치를 업데이트할 수 있습니다. 이전 PR이 보이지 않으면 원인을 먼저 확인하세요.
+- GitHub는 브랜치 이름으로 PR을 만듭니다. 그 사이에 브랜치가 바뀔 수 있어 WorkRelay가 PR을 만든 뒤 다시 한 번 커밋을 대조합니다. 이후 머지 등 다른 작업을 하기 전에도 최신 상태를 확인하세요.
+- 검증 기록은 비공개로 보관하고 확인한 PR 주소를 공유하세요.
 
-[WorkRelay 스킬](../../skills/workrelay/SKILL.ko.md) · [보관된 독립 실행기 호환성](../standalone-runner/archive.ko.md)
+[WorkRelay 스킬](../../skills/workrelay/SKILL.ko.md) · [기존 독립 실행기 호환성](../standalone-runner/archive.ko.md)

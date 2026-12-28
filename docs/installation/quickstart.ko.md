@@ -2,37 +2,56 @@
 
 [English](quickstart.md) | [한국어](quickstart.ko.md)
 
-npm에 게시된 릴리스와 소스로 빌드한 Node 패키지 중 설치할 항목을 선택하세요. 둘 다 Codex와 Claude Code에서 사용할 수 있습니다. OMX와 pstack은 선택 사항입니다. [WorkRelay 설치](../../README.ko.md#1-설치) · [소스에서 빌드하고 설치](npm.ko.md#소스에서-빌드하고-설치)
+아직 설치하지 않았다면 [버전 선택과 설치 방법](../../README.ko.md#1-설치)부터 확인하세요. npm의 1.2.0과 소스에서 빌드한 Node 버전은 설치 경로와 채팅 명령이 같습니다. 터미널에서 쓰는 명령은 다릅니다.
 
 ## 설치 확인
 
-선택한 호스트에서 **새 대화**를 열고 [README의 첫 요청 예시](../../README.ko.md#2-첫-요청-보내기)를 실행해 보세요.
+터미널에서 사용하는 도구에 맞는 명령 **하나만** 실행하세요. 두 도구 모두에 설치했다면 각 경로에서 따로 확인하세요.
 
-| 호스트 | 터미널에서 설치 파일 확인 | 새 대화에서 호출 |
-|---|---|---|
-| Codex | `ls ~/.codex/skills/workrelay/SKILL.md` | `$workrelay` 뒤에 요청 |
-| Claude Code | `ls ~/.claude/skills/workrelay/SKILL.md` | `/workrelay` 뒤에 요청 |
+```sh
+# Codex
+SKILL_DIR="${CODEX_HOME:-$HOME/.codex}/skills/workrelay"
+```
 
-표의 경로는 기본값이며 사용자 지정 설정은 다른 경로를 쓸 수 있습니다. 파일은 설치 여부를, 새 대화는 호스트에서 스킬을 사용할 수 있는지 확인합니다. 비공개 프로필과 기록은 스킬 폴더 밖에 두세요.
+```sh
+# Claude Code
+SKILL_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workrelay"
+```
 
-## 자주 발생하는 문제
+이제 아래 명령으로 스킬 파일이 있는지 확인하세요.
 
-| 증상 | 해결 방법 |
-|---|---|
-| `npx: command not found` | npm/npx가 포함된 Node.js 22 이상을 설치하고 새 터미널에서 `node --version`, `npx --version`을 확인하세요. |
-| 다른 설치본이 이미 존재한다는 메시지 | 교체 전에 기존 스킬을 호스트 검색 경로 밖에 백업하세요. [업그레이드 절차](npm.ko.md#이전-npm-설치본-업그레이드) · [베타 교체 절차](npm.ko.md#재설치하거나-github-베타-교체) |
-| 설치했지만 호스트에서 보이지 않음 | 설치한 호스트를 열었는지, 사용자 지정 경로가 올바른지 확인한 뒤 새 대화를 시작하세요. |
-| 게시된 1.2.0으로 접수 중 `ruby: command not found` | Ruby를 설치하고 호스트 환경에서 `ruby --version`을 확인하세요. 로컬 접수에는 GitHub 로그인이 필요하지 않습니다. |
-| Node 실행기가 네이티브 모듈을 읽지 못함 | Node 버전과 패키지의 운영체제·CPU 아키텍처가 설치 환경과 일치하는지 확인하세요. 해당 환경에 맞춰 빌드한 패키지를 사용하세요. |
+```sh
+ls "$SKILL_DIR/SKILL.md"
+```
+
+파일이 보이면 해당 도구에서 **새 대화**를 열고 [첫 요청 예시](../../README.ko.md#2-첫-요청-보내기)를 입력하세요. Codex에서는 `$workrelay`, Claude Code에서는 `/workrelay`로 시작합니다. 요청한 작업과 원본을 수정하지 말라는 조건을 제대로 이해했는지 확인하세요.
 
 ## 로컬 Node 설치 확인
 
-`SKILL_DIR`에 설치한 스킬 경로를 지정하고 `node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help`를 실행하세요. Node 패키지에는 이 실행기와 네이티브 잠금 모듈이 들어 있습니다. 두 호스트에서 같은 작업을 이어가려면 빌드와 기록 형식이 서로 호환되는지 먼저 확인하세요. 실행기가 작업 기록을 거부하면 기록을 보존하고 호환되는 설치본을 복구하세요. [이전 설치본 복귀와 작업 재개](npm.ko.md#이전-설치본으로-복귀하거나-작업-재개)
+같은 터미널에서 아래 명령을 실행하세요. npm에서 `workrelay@1.2.0`을 설치했다면 [해당 버전의 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/quickstart.ko.md)를 따르세요.
 
-## 공통 동작과 권한 경계
+```sh
+node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help &&
+DEMO_DIR="$(mktemp -d)" &&
+mkdir -m 700 "$DEMO_DIR/records" &&
+cp "$SKILL_DIR/assets/document-review.example.json" "$DEMO_DIR/profile.json" &&
+printf '%s\n' 'README 원본을 수정하지 말고 검토해 줘.' | \
+  node "$SKILL_DIR/runtime/workrelay.cjs" intake \
+    --profile "$DEMO_DIR/profile.json" --task readme-check --chat
+```
 
-- 같은 스킬로 접수·검증 기록·PR 인계를 합니다. 실제 인계에는 Git, 인증된 `gh`, 목적지 저장소 접근 권한이 필요합니다. 설치가 작업물 게시 권한을 주지는 않습니다.
-- [worktree 실행기와 pstack 연결](../execution-routing/usage.ko.md)은 선택 사항입니다. pstack 경로는 Codex용이며 Claude Code pstack 플러그인 호환을 보장하지 않습니다.
-- 버전을 바꾸기 전에 진행 중인 작업을 멈추고 기록을 보존하세요. 일반 사용자는 [백업·업그레이드·복구 안내](npm.ko.md#이전-npm-설치본-업그레이드)를 따르세요. 유지보수자는 [릴리스 안내](../self-hosting/rollout.ko.md)([English](../self-hosting/rollout.md))를 참고하세요.
+`supervise` 도움말에 `run`, `resume`, `status`가 표시되고, 이어서 JSON에 `"task": "readme-check"`와 `"type": "chat"`이 나오면 됩니다. 이 예시는 임시 폴더에서 요청을 미리 봅니다. `--record`를 생략했으므로 작업 기록은 남지 않습니다. 모델을 호출하거나 GitHub에 접속하지도 않습니다.
 
-공식 참고: [Claude Code 스킬 위치와 호출](https://code.claude.com/docs/en/skills#choose-where-skills-load)
+## 자주 발생하는 문제
+
+| 증상 | 확인할 내용 |
+|---|---|
+| `npx: command not found` | npm이 포함된 Node.js 22 이상을 설치하고 새 터미널에서 `node --version`, `npx --version`을 실행하세요. |
+| 기존 파일이 달라 설치가 멈춤 | [백업 후 교체하는 방법](npm.ko.md#이전-npm-설치본-업그레이드)을 확인하세요. [GitHub 베타 버전](npm.ko.md#재설치하거나-github-베타-교체)도 먼저 백업하세요. |
+| 설치했는데 채팅에서 스킬이 보이지 않음 | 터미널과 앱에서 `CODEX_HOME`이나 `CLAUDE_CONFIG_DIR`이 같은 폴더를 가리키는지 확인하고 새 대화를 시작하세요. |
+| `ruby: command not found` | npm 1.2.0은 Ruby를 사용합니다. 앱에서도 `ruby --version`이 실행되는지 확인하세요. |
+| `runtime/workrelay.cjs`가 없음 | `scripts/intake.rb`가 있다면 Ruby 버전입니다. Node 명령을 쓰려면 [소스에서 빌드해 설치](npm.ko.md#소스에서-빌드하고-설치)하세요. |
+| `flock.node`를 불러올 수 없음 | `node -p "process.platform + '/' + process.arch"`로 운영체제와 CPU를 확인한 뒤 같은 환경에서 빌드한 패키지를 사용하세요. |
+| 업데이트 후 예전 작업을 열 수 없음 | 기록을 고치거나 지우지 말고 [이전 설치본을 복원](npm.ko.md#이전-설치본으로-복귀하거나-작업-재개)하세요. |
+
+[채팅이나 파일로 요청하기](../portable-intake/usage.ko.md) · [중단한 작업 이어가기](../task-resume/usage.ko.md) · [기존 실행기와 pstack 사용](../execution-routing/usage.ko.md) · [Claude Code 스킬 공식 문서](https://code.claude.com/docs/en/skills#choose-where-skills-load)

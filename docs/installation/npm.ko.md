@@ -1,10 +1,17 @@
-# npm 설치기: 하나의 스킬, 세 가지 설치 선택
+# WorkRelay 설치와 업데이트
 
 [English](npm.md) | [한국어](npm.ko.md)
 
-npm에 게시된 WorkRelay `1.2.0`은 npm이 포함된 Node.js 22 이상과 Ruby가 필요합니다. 현재 저장소의 Node 실행기를 사용하려면 설치 환경에 맞는 로컬 패키지를 빌드하세요. 두 설치기 모두 선택한 호스트에 같은 스킬을 설치합니다. 호스트 앱 설치와 로그인은 별도로 진행하세요. [소스에서 빌드하고 설치](#소스에서-빌드하고-설치) · [WorkRelay 1.2.0 문서](https://github.com/ohamin26/workrelay/tree/v1.2.0)
+<a id="npm-설치기-하나의-스킬-세-가지-설치-선택"></a>
+
+Codex나 Claude Code를 먼저 설치하고 로그인하세요. WorkRelay는 선택한 도구에 스킬을 추가합니다. 두 도구에 모두 설치해도 요청을 보낸 쪽에서만 작업합니다.
+
+- **npm 1.2.0**을 쓰려면 Node.js 22 이상과 npm, Ruby가 필요합니다. [1.2.0 사용법](https://github.com/ohamin26/workrelay/tree/v1.2.0)
+- **자동 복구와 독립 검증**을 쓰려면 [소스에서 Node 버전을 빌드](#소스에서-빌드하고-설치)하세요. npm 1.2.0에는 `manage`, `supervise`, `finish`가 없습니다.
 
 ## 터미널에서 설치
+
+아래 명령은 npm 1.2.0을 설치합니다. 두 버전 중 하나만 골라 설치하세요.
 
 ```sh
 npx workrelay@1.2.0 init
@@ -16,15 +23,22 @@ npx workrelay@1.2.0 init
 |---|---|---|
 | Codex | `~/.codex/skills/workrelay` | `$workrelay …` |
 | Claude Code | `~/.claude/skills/workrelay` | `/workrelay …` |
-| 둘 다 | 위 두 폴더 | 요청한 호스트 하나만 실행 |
+| 둘 다 | 위 두 폴더 | 요청을 보낸 도구에서 실행 |
 
-사용자 지정 `CODEX_HOME`과 `CLAUDE_CONFIG_DIR`을 존중합니다. 스킬이 패키지에 포함돼 GitHub에서 다시 내려받지 않습니다. 설치에는 npm 로그인이나 GitHub CLI가 필요 없지만, PR 인계에는 Git·인증된 `gh`·제출할 저장소 접근 권한이 필요합니다.
+설치 경로를 따로 설정했다면 `CODEX_HOME`과 `CLAUDE_CONFIG_DIR`을 사용합니다. 스킬은 패키지에 들어 있어 GitHub에서 다시 받지 않습니다. 설치에는 npm 로그인이나 GitHub CLI가 필요 없습니다. PR을 열 때는 Git과 로그인한 GitHub CLI(`gh`), 저장소 접근 권한이 필요합니다.
 
 ## 소스에서 빌드하고 설치
 
-설치 환경과 CPU 아키텍처가 같은 macOS 또는 Linux에서 빌드하세요. 빌드에는 npm이 포함된 Node.js 22 이상과 잠금 모듈을 컴파일할 Node 헤더 및 C 컴파일러가 필요합니다. macOS에 컴파일러가 없다면 Command Line Tools를 설치하세요. 설치 후 WorkRelay 실행기는 Node를 사용합니다. 별도 검증기에 필요한 인터프리터와 도구는 해당 검증기 요구사항에 맞춰 준비하세요.
+가능하면 설치할 컴퓨터에서 직접 빌드하세요. 다른 컴퓨터를 쓴다면 운영체제와 CPU 아키텍처가 같아야 합니다. macOS와 Linux를 지원합니다. Node.js 22 이상과 npm, Node 헤더, C 컴파일러가 필요합니다. macOS에서 컴파일러가 없다면 Command Line Tools를 설치하세요. `node_api.h`를 찾지 못한다면 해당 파일이 들어 있는 폴더를 `WORKRELAY_NODE_INCLUDE`로 지정하세요. WorkRelay 자체는 Node로 실행합니다. 검증기가 Ruby 같은 다른 도구를 쓴다면 따로 설치하세요.
 
-저장소 루트에서 실행하세요. 설치 중 호스트 선택 메뉴가 표시됩니다. 메뉴를 건너뛰려면 마지막 명령에 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 추가하세요.
+아직 저장소를 내려받지 않았다면 다음 명령을 실행하세요. 이미 있다면 저장소 최상위 폴더에서 빌드 단계로 넘어가세요.
+
+```sh
+git clone https://github.com/ohamin26/workrelay.git
+cd workrelay
+```
+
+저장소 최상위 폴더에서 패키지를 만드세요.
 
 ```sh
 npm ci --ignore-scripts &&
@@ -33,29 +47,41 @@ WORKRELAY_BUILD_DIR=$(mktemp -d) &&
 npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR" &&
 WORKRELAY_VERSION=$(node -p "require('./packages/workrelay/package.json').version") &&
 WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-$WORKRELAY_VERSION.tgz" &&
+printf '%s\n' "$WORKRELAY_TARBALL"
+```
+
+빌드한 파일의 경로와 `git rev-parse HEAD`로 확인한 커밋을 같이 보관하세요. npm의 Ruby 버전과 로컬 Node 버전에 같은 버전 번호가 표시될 수 있습니다. Node 패키지에는 `runtime/workrelay.cjs`, `runtime/flock.node`, `runtime/NOTICE.txt`가 들어 있습니다.
+
+이미 설치한 버전을 바꾸려면 여기서 [백업과 교체](#이전-npm-설치본-업그레이드)로 넘어가세요. 처음 설치한다면 같은 터미널에서 아래 명령을 실행하고 도구를 선택하세요. 메뉴를 건너뛰려면 `init` 뒤에 `--agent codex`, `--agent claude-code`, `--agent both` 중 하나를 붙이세요.
+
+```sh
 npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
 ```
 
-업그레이드와 복귀에 쓸 수 있도록 tarball 절대 경로와 빌드한 소스 커밋을 보관하세요. 패키지의 스킬 폴더에는 `runtime/workrelay.cjs`, `runtime/flock.node`, `runtime/NOTICE.txt`가 들어 있습니다. 로컬 패키지와 Ruby 기반 npm 배포본의 버전 번호가 같을 수 있습니다. 설치할 tarball 경로나 릴리스가 맞는지 확인하세요.
+[설치 확인과 첫 실행](quickstart.ko.md) · [자동 복구와 독립 검증 설정](../../skills/workrelay/references/supervision.ko.md)
 
 ## 재설치하거나 GitHub 베타 교체
 
-같은 버전의 동일 파일은 변경하지 않습니다. 사용자 수정·추가 파일·다른 내용·불완전한 설치가 있으면 덮어쓰지 않고 멈춥니다. GitHub CLI 베타에는 출처 메타데이터가 있어 달라질 수 있습니다. 작동하는 베타를 강제로 교체하지 마세요. 교체하려면 진행 중인 작업을 멈추고 스킬 폴더를 검색 경로 밖에 백업한 뒤 설치하세요. 프로필·작업 기록·worktree·로그는 그대로 둡니다.
+이미 설치된 파일이 모두 같으면 그대로 둡니다. 수정하거나 추가한 파일이 있거나 일부 파일이 빠져 있으면 설치를 멈춥니다. GitHub CLI로 설치한 베타 버전은 `SKILL.md`에 출처 정보가 있어 내용이 다를 수 있습니다. 계속 잘 쓰고 있다면 그대로 두세요. 교체할 때는 아래 절차를 따르세요.
 
 ## 이전 npm 설치본 업그레이드
 
-더 새 패키지를 설치해도 내용이 다른 기존 스킬은 **덮어쓰지 않습니다**. 예를 들어, 실행 명령에 버전을 명시해도 설치 폴더에 1.0.2가 있으면 초기화 도구가 안전하게 중단합니다. 해당 폴더를 지우거나 강제 옵션을 사용하지 마세요.
+기존 스킬과 내용이 다르면 설치가 중단됩니다. 파일을 지우거나 강제로 덮어쓰지 마세요. 먼저 진행 중인 WorkRelay 작업을 멈추고 Codex나 Claude Code가 해당 작업을 끝냈는지 확인하세요. 프로필, 저장소, 작업 기록, 로그는 그대로 둡니다.
 
-호스트별로 스킬 검색 경로 밖에 비공개 백업을 보관하세요. 두 호스트나 공용 자동화의 버전을 바꾸기 전에 WorkRelay 작업을 멈추고 실행 중인 자식 프로세스의 종료를 확인하세요. 프로필·체크아웃·작업 기록은 그대로 두세요. 공유 작업 재개 전에 예약 작업과 자동화의 실행 경로를 확인하세요.
-
-아래 Bash 예시는 지정된 Codex 경로에 로컬 Node 패키지를 설치합니다. `WORKRELAY_TARBALL`에 tarball의 절대 경로를 지정하세요. Claude Code에서는 `CLAUDE_CONFIG_DIR` 또는 기본 경로인 `~/.claude`를 사용하고 `--agent claude-code`를 선택하세요.
+아래 Bash 예시는 기존 스킬을 검색 경로 밖에 백업한 뒤 로컬 Node 버전을 설치합니다. `WORKRELAY_TARBALL`은 위에서 빌드한 파일의 절대 경로입니다. **첫 줄의 `AGENT`를 Codex는 `codex`, Claude Code는 `claude-code`로 지정하세요.** 두 도구를 모두 업데이트하려면 하나씩 실행하고 각각 설치를 확인하세요.
 
 ```bash
+AGENT=codex
+(
 set -eu
-TARGET="${CODEX_HOME:-$HOME/.codex}/skills/workrelay"
+case "$AGENT" in
+  codex) TARGET="${CODEX_HOME:-$HOME/.codex}/skills/workrelay" ;;
+  claude-code) TARGET="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workrelay" ;;
+  *) exit 1 ;;
+esac
 BACKUP_ROOT="$HOME/.workrelay-backups"
 STAMP=$(date +%Y%m%d-%H%M%S)
-BACKUP="$BACKUP_ROOT/workrelay-$STAMP"
+BACKUP="$BACKUP_ROOT/workrelay-$AGENT-$STAMP"
 
 # 링크, 설치본 누락, 이미 사용 중인 백업 위치라면 중단합니다.
 case "${WORKRELAY_TARBALL:-}" in
@@ -85,7 +111,7 @@ mv "$TARGET" "$BACKUP"
 # 설치 실패 시 기존 스킬 폴더를 그대로 복원합니다.
 restore_previous() {
   if test -e "$TARGET" || test -L "$TARGET"; then
-    FAILED="$BACKUP_ROOT/workrelay-failed-$STAMP"
+    FAILED="$BACKUP_ROOT/workrelay-$AGENT-failed-$STAMP"
     if test -e "$FAILED" || test -L "$FAILED"; then
       echo "기존 설치본은 $BACKUP에, 부분 설치본은 $TARGET에 남았습니다. 두 경로를 직접 확인하세요." >&2
       return 1
@@ -98,7 +124,7 @@ restore_previous() {
     echo "부분 설치 보존 위치: $FAILED" >&2
   fi
 }
-if ! npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent codex; then
+if ! npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init --agent "$AGENT"; then
   restore_previous || echo "기존 설치본이 보존된 $BACKUP 경로를 확인하세요." >&2
   exit 1
 fi
@@ -107,26 +133,29 @@ if ! test -d "$TARGET" || test -L "$TARGET" || ! test -f "$TARGET/SKILL.md" || t
   exit 1
 fi
 printf '새 스킬: %s\n백업: %s\n' "$TARGET" "$BACKUP"
+)
 ```
 
-npm에 게시된 1.2.0 설치본을 업그레이드하려면 해당 버전의 안내를 따르세요. [릴리스 설치 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.ko.md)
+npm 1.2.0으로 바꾸려면 [해당 버전의 설치 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.ko.md)
 
 ### 이전 설치본으로 복귀하거나 작업 재개
 
-새 대화에서 설치를 확인하고 이전 버전이 필요한 작업이 남아 있는 동안에는 기존 스킬 백업을 보관하세요. 설치를 되돌리려면 진행 중인 WorkRelay 작업을 멈추고, 새 스킬 폴더를 호스트 검색 경로 밖으로 옮긴 뒤 백업 폴더를 복원하세요. 수정한 자동화 명령 경로도 복원하고 기존 작업 기록을 보존하세요.
+새 대화에서 스킬이 보이는지 확인하세요. 예전 버전으로 진행 중인 작업이 있다면 끝날 때까지 백업을 남겨 두세요.
 
-| 작업 상태 | 재개 방법 |
+이전 버전으로 돌아가려면 WorkRelay 작업을 멈추고, 새 스킬 폴더를 `skills` 밖으로 옮긴 뒤 백업한 폴더를 원래 위치에 돌려놓으세요. 자동화에서 실행 경로를 바꿨다면 그것도 되돌리세요.
+
+**스킬을 복원해도 작업 기록은 그대로 남습니다.** 이전 Ruby 버전에서 Node로 시작한 작업을 읽지 못할 수 있습니다. 여러 도구나 예약 작업이 같은 기록을 사용한다면 모두 해당 기록을 읽을 수 있는지 먼저 확인하세요.
+
+| 작업 상태 | 이어가는 방법 |
 |---|---|
-| 공용 접수·계획 기록이 있고 감독이나 원격 요청이 대기 중이지 않음 | 호환되는 실행기로 원문, 작업 ID, 접수와 계획을 보존하세요. 기록에 연결된 실행 경로를 확인하고 경로를 새로 고정해야 했다면 새 실행 ID로 전체 검증을 기록하세요. |
-| 감독 실행 중 또는 결정 대기 | 같은 형식을 지원하는 감독기와 기존 제공자·기록에 맞는 옵션으로 재개하세요. 결정 대기 중이라면 해당 대기 ID와 승인 참조를 지정하세요. 남은 수정 횟수를 보존하세요. |
-| PR 생성 또는 머지를 전송했으나 결과가 미확인 | 호환 실행기의 `handoff`, `finish`, `merge` 중 해당 명령을 게시·머지 승인 옵션 없이 실행해 기존 시도를 조회하세요. 작업·실행·목적지 연결을 보존하세요. |
-| 실행기가 기록 형식을 거부하거나 원격 이력을 확인할 수 없음 | 기록 쓰기를 멈추세요. 원본 기록을 보존하고 호환 실행기를 준비한 뒤 재개하세요. |
-
-스킬 폴더를 복원해도 작업 기록은 되돌아가지 않습니다. 이전 Ruby 설치본은 Node 감독기가 소유한 작업을 거부할 수 있습니다. 두 설치본을 모두 호스트의 검색 경로 밖에 백업하고, 같은 작업을 공유하는 호스트와 자동화가 호환되는 실행기를 쓰는지 확인한 뒤 기록을 쓰세요. [실행 경로와 체크포인트](../../skills/workrelay/references/execution.ko.md)
+| 요청과 계획만 저장한 상태 | 원문, 작업 ID, 접수 기록과 계획을 유지하세요. [작업 방식](../../skills/workrelay/references/execution.ko.md)을 다시 지정했다면 새 실행 ID로 전체 검증 결과를 남기세요. |
+| `supervise`로 진행하던 작업 | [마지막 상태부터 확인](../task-resume/usage.ko.md#status)하세요. WorkRelay가 종료됐다면 처음과 같은 도구와 검증기로 `supervise resume`을 실행하세요. 재시작과 자동 수정 횟수는 그대로 유지됩니다. |
+| PR 생성이나 머지를 요청했지만 응답을 받지 못한 경우 | 처음 쓴 명령(`handoff`, `finish`, `merge`)에서 게시나 머지 승인 옵션을 빼고 결과를 조회하세요. 작업 ID와 검증 ID, 저장소와 브랜치는 바꾸지 마세요. |
+| 기록을 읽지 못하거나 GitHub에서 결과를 확인할 수 없는 경우 | 기록을 고치지 말고 해당 작업을 진행했던 버전과 실행 환경부터 확인하세요. |
 
 ## 자동화의 직접 호출 명령 변경
 
-`SKILL_DIR`은 설치한 Node 스킬의 최상위 폴더로 지정하세요. 아래와 같이 Ruby 호출을 바꾸고 경로·ID·별도 승인 옵션을 포함한 기존 인자를 전달하세요.
+`SKILL_DIR`은 설치한 스킬 폴더입니다. 기존 자동화에서 Ruby 스크립트를 직접 호출했다면 아래 표를 보고 명령을 바꾸세요. `manage.rb`, `supervise.rb`, `finish.rb`는 npm 1.2.0 이후에 소스에서만 제공했던 스크립트입니다. 각 명령의 `--help`에서 경로와 ID, 승인 옵션을 확인하세요.
 
 | 기존 호출 | 설치한 Node 명령 |
 |---|---|
@@ -144,19 +173,19 @@ npm에 게시된 1.2.0 설치본을 업그레이드하려면 해당 버전의 �
 | `ruby "$SKILL_DIR/scripts/finish.rb"` | `node "$SKILL_DIR/runtime/workrelay.cjs" finish` |
 | `ruby "$SKILL_DIR/scripts/merge.rb"` | `node "$SKILL_DIR/runtime/workrelay.cjs" merge` |
 
-실제 작업에 적용하기 전에 격리된 설치본에서 바꾼 명령을 확인하세요. 승인된 별도 검증기와 고정된 실행기 명령은 보존하세요. Ruby 검증기를 사용한다면 해당 인터프리터를 준비하세요. 실행 중 검증에는 macOS 격리 환경이 필요합니다. Linux에서는 실행 중 검증을 자동으로 선택하도록 설정해도 작업자 종료 후 전체 독립 검증을 실행합니다. [감독과 검증기 규약](../../skills/workrelay/references/supervision.ko.md)
+진행 중인 작업에 적용하기 전에 별도 환경에서 새 명령을 확인하세요. 기존에 승인한 검증기와 검사 명령은 그대로 사용하세요. Ruby로 작성한 검증기에는 여전히 Ruby가 필요합니다. 실행 중 검증은 macOS에서 격리가 가능할 때만 쓸 수 있습니다. Linux에서는 기본 설정으로 모델 종료 후 전체 항목을 독립적으로 검증합니다. [자동 복구와 독립 검증 설정](../../skills/workrelay/references/supervision.ko.md)
 
-## 유지보수자: 로컬 패키지 시험
+## 로컬 패키지 테스트
 
-개발 의존성을 설치하고 빌드한 뒤 저장소 루트에서 실행하세요. 임시 홈에서 Codex, Claude Code, 두 호스트 동시 설치를 시험하고 설치된 실행기로 작업 복구를 확인합니다.
+개발 의존성을 설치하고 빌드한 뒤 저장소 최상위 폴더에서 실행하세요. 임시 홈 폴더에서 Codex 단독 설치, Claude Code 단독 설치, 두 도구 동시 설치를 테스트하고 각 설치본에서 중단된 작업을 이어갈 수 있는지 확인합니다.
 
 ```sh
 npm run test:workrelay-package
 node --test tests/qualification/install.test.cjs
 ```
 
-시험용 홈과 기록은 실제 사용 중인 설치본과 분리하세요. 로컬 빌드는 tarball을 만들며 게시에는 별도 절차가 필요합니다. [릴리스 안내](../self-hosting/rollout.ko.md)
+테스트용 파일은 평소 사용하는 설정이나 작업 기록과 분리하세요. 로컬에서 패키지를 만들어도 npm에는 게시되지 않습니다. [릴리스 안내](../self-hosting/rollout.ko.md)
 
 ## 호환성
 
-macOS와 Linux의 설치·회귀 검사를 CI에서 실행합니다. Node 패키지에는 네이티브 모듈이 포함되므로 설치할 운영체제와 CPU 아키텍처에 맞춰 빌드한 tarball을 사용하세요.
+macOS와 Linux의 설치·회귀 검사를 CI에서 실행합니다. Node 패키지에는 네이티브 모듈이 포함되므로 설치할 운영체제와 CPU 아키텍처에 맞춰 빌드한 `.tgz` 파일을 사용하세요.
