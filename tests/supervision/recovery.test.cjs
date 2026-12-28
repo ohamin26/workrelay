@@ -9,12 +9,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
 const { setTimeout: delay } = require('node:timers/promises');
-const { build } = require('esbuild');
+const buildRecoveryRuntime = require('./recovery-runtime.cjs');
 
-const project = path.resolve(__dirname, '../..');
-const source = path.join(project, 'packages/workrelay/src');
-const supervisor = path.join(source, 'supervisor');
-const version = fs.readFileSync(path.join(project, 'skills/workrelay/VERSION'), 'utf8').trim();
 const authenticatedCodex = process.env.WORKRELAY_RECOVERY_AUTHENTICATED_CODEX;
 const task = 'recovery';
 const scenarios = ['first', 'verification', 'assignment', 'approval', 'worker', 'received'];
@@ -23,43 +19,7 @@ let bundle;
 
 before(async () => {
   scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'workrelay-recovery-build-')));
-  bundle = path.join(scratch, 'workrelay.cjs');
-  fs.copyFileSync(path.join(project, '.candidate/common/flock.node'), path.join(scratch, 'flock.node'));
-  await build({
-    entryPoints: [path.join(source, 'cli/workrelay.ts')],
-    bundle: true, platform: 'node', target: 'node22', format: 'cjs', outfile: bundle,
-    define: { WORKRELAY_BUILD_VERSION: JSON.stringify(version) },
-    plugins: [{
-      name: 'supervisor-recovery-fixture',
-      setup(builder) {
-        builder.onResolve({ filter: /^\.\/run\.js$/ }, args => {
-          if (args.importer === path.join(supervisor, 'cli.ts')) {
-            return { namespace: 'supervisor-recovery-fixture', path: args.path };
-          }
-        });
-        builder.onLoad({ filter: /.*/, namespace: 'supervisor-recovery-fixture' }, () => ({
-          loader: 'ts',
-          resolveDir: supervisor,
-          contents: `
-            import { run as productionRun, loadIntake } from './run.ts';
-            // Crash between the two immutable publications without modifying the runtime.
-            if (process.env.WORKRELAY_RECOVERY_FAULT === 'observation') {
-              const fs = require('node:fs');
-              const publish = fs.linkSync;
-              fs.linkSync = (from, to) => {
-                if (to.endsWith('.verification.json')) process.kill(process.pid, 'SIGKILL');
-                return publish(from, to);
-              };
-            }
-            export { loadIntake };
-            export const run = (options, signal, onStart) => productionRun(options, signal, onStart, name => {
-              if (name === process.env.WORKRELAY_RECOVERY_FAULT) process.kill(process.pid, 'SIGKILL');
-            });
-          `,
-        }));
-      },
-    }],
-  });
+  bundle = await buildRecoveryRuntime(scratch);
 });
 after(() => { if (scratch) fs.rmSync(scratch, { recursive: true, force: true }); });
 
@@ -245,7 +205,19 @@ function assertPrior(f, boundary, prior) {
     assert.equal(prior.actions[0].attempt, null);
     assert.equal(prior.grants.length, 0);
   }
-  if (boundary === 'worker' || boundary === 'received') {
+  if (boundary === 'turn-saved' || boundary === 'turn-confirmed') {
+    const { attempt } = prior.actions[0];
+    assert.equal(prior.turns.length, 1);
+    assert.equal(prior.turns[0].data.attempt, attempt.id);
+    assert.equal(prior.turns[0].data.result, 'completed');
+    assert.equal(prior.verifications.length, 0);
+    assert.equal(f.workers().length, 1);
+    assert.equal(f.checks().length, 0);
+    if (boundary === 'turn-saved') assert.equal(attempt.result, null);
+    else assert.deepEqual(attempt.result, {
+      status: 'success', evidenceSha256: createHash('sha256').update(prior.turns[0].bytes).digest('hex'),
+    });
+  } else if (boundary === 'worker' || boundary === 'received') {
     assert.equal(prior.grants.length, 1);
     assert.equal(prior.workers.length, 1);
     assert.equal(prior.turns.length, 0);
@@ -314,8 +286,10 @@ async function exercise(t, provider, boundary, real = false) {
 
   const prior = state(f.records);
   assertPrior(f, boundary, prior);
-  const first = f.launch('resume');
-  const second = f.launch('resume');
+  // Entering the fresh delivery path would kill either contender before it could send.
+  const options = prior.turns.length ? { fault: 'dispatch' } : {};
+  const first = f.launch('resume', options);
+  const second = f.launch('resume', options);
   f.release();
   const observed = await Promise.allSettled([first.result, second.result]);
   const resumed = observed.map(result => {
@@ -343,7 +317,7 @@ async function exercise(t, provider, boundary, real = false) {
   const final = state(f.records);
   same(prior.guard, final.guard);
   same(prior.supervision, final.supervision);
-  for (const group of ['verifications', 'seals', 'repairs', 'grants', 'receipts', 'workers', 'acknowledgements', 'finished']) {
+  for (const group of ['verifications', 'seals', 'repairs', 'grants', 'receipts', 'workers', 'acknowledgements', 'finished', 'turns']) {
     retained(prior, final, group);
   }
   assert.deepEqual(final.waits, prior.waits);
@@ -415,7 +389,29 @@ for (const provider of ['codex', 'claude']) {
     assert.equal(f.checks().length, 1);
   });
 
-  for (const boundary of scenarios) {
+  for (const damage of ['missing', 'changed', 'other attempt', 'changed HEAD']) {
+    test(provider + ' refuses to run again after a confirmed turn with ' + damage, async t => {
+      const f = fixture(t, provider, 'turn-confirmed', false);
+      killed(await f.launch('run', { fault: 'turn-confirmed' }).result, 'turn-confirmed');
+      const prior = state(f.records);
+      const turn = prior.turns[0];
+      const file = path.join(f.records, turn.filename);
+      if (damage === 'missing') fs.unlinkSync(file);
+      if (damage === 'changed') fs.appendFileSync(file, ' '); // Same JSON, different confirmed digest.
+      if (damage === 'other attempt') fs.writeFileSync(file, JSON.stringify({ ...turn.data, attempt: 'unrelated' }));
+      if (damage === 'changed HEAD') f.git('commit', '--allow-empty', '-qm', 'New checkout revision');
+      const result = await f.launch('resume').result;
+      assert.equal(result.code, 1, result.stderr);
+      const { state: status, reason } = JSON.parse(result.stdout);
+      assert.equal(status, 'needs_input');
+      assert.equal(reason, damage === 'missing' ? 'unknown_delivery' : 'validation_failed');
+      assert.deepEqual(state(f.records).actions, prior.actions);
+      assert.equal(f.workers().length, 1);
+      assert.deepEqual(f.checks(), []);
+    });
+  }
+
+  for (const boundary of [...scenarios, 'turn-saved', 'turn-confirmed']) {
     test(provider + ' double recovers once at ' + boundary, t => exercise(t, provider, boundary));
   }
 }

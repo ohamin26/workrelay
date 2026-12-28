@@ -1,0 +1,14 @@
+{
+  "baseline": "d202e87354e4d534cce1b40feb8de1abff86c13a",
+  "esbuild": "0.28.2",
+  "bundles": {
+    "before": {
+      "bytes": 334042,
+      "sha256": "17f3f458993bd05a0f41e9af580d50e73d73a8f4087dc0a8157eb78e8ca045f1"
+    },
+    "after": {
+      "bytes": 335221,
+      "sha256": "c11b0e7b5cce2284f2fc9590264c3ef3b16be50c5d5c07ff6e62e10503d5dbb2"
+    }
+  }
+}

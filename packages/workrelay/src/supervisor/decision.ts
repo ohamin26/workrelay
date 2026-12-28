@@ -1,4 +1,4 @@
-import type { Action, ActionSeed, ActionTarget, Journal, Wait } from '../storage/journal.js';
+import type { Action, ActionSeed, ActionTarget, Attempt, Journal, Wait } from '../storage/journal.js';
 import type { SuperviseOptions } from './cli.js';
 import type { Decision } from './inspection.js';
 
@@ -203,9 +203,16 @@ export function afterTurn(facts: Facts, actionId: string, outcome: TurnOutcome):
     target:{revision, planSha256:mode.planSha256}, retryOf:null}};
 }
 
-export function deliveryDecision(worker: Worker, hasEvidence: boolean) {
-  if (hasEvidence) return 'read';
-  if (!worker.action.attempt) return 'deliver';
-  if (worker.action.attempt.result || worker.live) return 'unknown_delivery';
-  return 'probe';
+type Delivery = {type:'deliver'} | {type:'unknown_delivery'}
+  | {type:'read' | 'probe'; attempt:Attempt};
+
+export function deliveryDecision(worker: Worker, hasEvidence: boolean): Delivery {
+  const {attempt} = worker.action;
+  if (!attempt) {
+    requireSequence(!hasEvidence);
+    return {type:'deliver'};
+  }
+  if (hasEvidence) return {type:'read', attempt};
+  if (attempt.result || worker.live) return {type:'unknown_delivery'};
+  return {type:'probe', attempt};
 }

@@ -115,11 +115,20 @@ test('restart slots depend on actual attempts and remain spent after resume', ()
 test('receipt presence, committed results and live delivery control recovery', () => {
   const decide = (action, live, exists) =>
     rules.deliveryDecision(rules.nextAction(facts([action], {live})).worker, exists);
-  assert.equal(decide(initial, false, false), 'deliver');
-  assert.equal(decide(attempted(initial), false, false), 'probe');
-  assert.equal(decide(attempted(initial), true, false), 'unknown_delivery');
-  assert.equal(decide(attempted(initial, 'failure'), false, false), 'unknown_delivery');
-  assert.equal(decide(attempted(initial, 'success'), true, true), 'read');
+  assert.deepEqual(decide(initial, false, false), {type:'deliver'});
+  assert.throws(() => decide(initial, false, true), /journal sequence/);
+  const pending = attempted(initial);
+  assert.deepEqual(decide(pending, false, false), {type:'probe', attempt:pending.attempt});
+  assert.deepEqual(decide(pending, true, false), {type:'unknown_delivery'});
+  for (const status of ['success', 'failure']) {
+    const recorded = attempted(initial, status);
+    for (const live of [true, false]) {
+      assert.deepEqual(decide(recorded, live, false), {type:'unknown_delivery'});
+      for (const action of [pending, recorded]) {
+        assert.deepEqual(decide(action, live, true), {type:'read', attempt:action.attempt});
+      }
+    }
+  }
   assert.equal(rules.afterTurn(facts([attempted(initial)]), initial.id, {result:'unknown_delivery'}).reason,
     'unknown_delivery');
   assert.throws(() => rules.afterTurn(facts([attempted(initial)]), initial.id,

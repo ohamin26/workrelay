@@ -2,7 +2,7 @@
 
 **English** | [한국어](roadmap.ko.md) · [Independent review and execution engine decision](review.md) · [Issue #139](https://github.com/ohamin26/workrelay/issues/139)
 
-**The goal** is to make the next action explainable and testable without calling a worker or an external service. These are proposals for the runtime. Submit behavior-preserving changes and changes to externally observable behavior in separate PRs. Review [#56](https://github.com/ohamin26/workrelay/issues/56) for work on separating records and adapters that remains after the TypeScript migration.
+**The goal** is to make the next action explainable and testable without calling a worker or an external service. This roadmap records the dispatch rules adopted in the product alongside the staged proposals. Submit behavior-preserving changes and changes to externally observable behavior in separate PRs. Review [#56](https://github.com/ohamin26/workrelay/issues/56) for work on separating records and adapters that remains after the TypeScript migration.
 
 ## Target architecture
 
@@ -14,6 +14,21 @@
 | Storage and external execution | Handle the journal, locks, observations, provider sessions, validator processes, and GitHub commands | Treat call success, verification success, PR creation, and merge approval as distinct facts. |
 
 For example, if the supervisor exits just after saving a verification result, the read step checks the current plan, workspace path, revision, and independent observation. Recover the summary from the saved result when the observation is complete. Otherwise stop before writing. The executor rechecks the assumptions under lock and discards the decision if HEAD has moved. Preserve the safety conditions in the [current inspection](https://github.com/ohamin26/workrelay/blob/5468ccbf0b03df8e35bbff535e744a9a9c7c326e/packages/workrelay/src/supervisor/inspection.ts#L88-L169) and [journal update](https://github.com/ohamin26/workrelay/blob/5468ccbf0b03df8e35bbff535e744a9a9c7c326e/packages/workrelay/src/storage/journal.ts#L386-L512).
+
+## Check for completed work before dispatch
+
+As of [#154](https://github.com/ohamin26/workrelay/issues/154), WorkRelay checks the existing attempt before preparing a new request for Codex or Claude Code. First runs and resumes use the [same decision rules](../../packages/workrelay/src/supervisor/decision.ts). The [supervisor](../../packages/workrelay/src/supervisor/run.ts) reads the records under lock. The decision function works from those facts without opening files or calling a model.
+
+| Current state | Supervisor action |
+|---|---|
+| No attempt yet | Check authority and the target, record the attempt, and send the request once. |
+| A result file exists for this attempt | Read it without dispatching. Check file ownership, format, attempt ID and current workspace revision. If the result was already confirmed, enforce the recorded digest too. |
+| An ordinary attempt has no result file or confirmation | Consult the existing worker's delivery records. Stop with `unknown_delivery` if delivery cannot be established. |
+| A confirmed or live attempt has no result file | Stop with `unknown_delivery` and leave the original request untouched. |
+
+A damaged record or changed target never authorizes another dispatch. A completed turn still requires independent verification. After a repair the verifier checks every criterion again.
+
+Apply the same rule to future parallel tasks. Exclude completed branches before dispatch and recheck every result when combining them. The current product keeps one source of progress and does not ship the experimental parallel scheduler. [Product comparison and recovery tests (Korean)](../../tests/dispatch-recovery/README.ko.md)
 
 ## Sequence and shared acceptance criteria
 
