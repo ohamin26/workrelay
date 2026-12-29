@@ -4,76 +4,42 @@
 
 <a id="npm-설치기-하나의-스킬-세-가지-설치-선택"></a>
 
-Install and sign in to Codex or Claude Code separately. WorkRelay adds a skill to the selected apps. Even if you install both, only the app you message runs the task.
+<a id="compatibility"></a>
 
-WorkRelay 2.0.0 requires Node.js 22 or later and npm. It supports macOS and glibc-based Linux on arm64 and x64. The installer selects the bundled native lock module for your OS and CPU.
+**WorkRelay 2.0.0** · Node.js 22+ and npm · macOS or glibc Linux (arm64, x64)
 
-Starting with 2.0.0, the Node runtime replaces the Ruby scripts and supports automatic recovery and independent verification through `supervise`. Install Ruby separately if your own validator uses it. [1.2.0 guide](https://github.com/ohamin26/workrelay/tree/v1.2.0)
+[Update](#upgrade-a-prior-npm-installation) · [Roll back](#roll-back-or-resume-a-task) · [Build from source](#build-and-install-from-source)
 
 ## Install from a terminal
 
 <a id="터미널에서-설치"></a>
 
-Install from npm with this command. To replace an existing installation, first follow the [upgrade steps](#upgrade-a-prior-npm-installation).
-
 ```sh
 npx workrelay@2.0.0 init
 ```
 
-Choose **1. Codex / 2. Claude Code / 3. Both** (shown as `둘 다` in the terminal). Skip the menu with `--agent codex`, `--agent claude-code`, or `--agent both`.
+Choose an app from the menu, or append `--agent codex`, `--agent claude-code`, or `--agent both` to skip it.
 
 | Choice | Default skill directory | Invoke in a new conversation |
 |---|---|---|
 | Codex | `~/.codex/skills/workrelay` | `$workrelay …` |
 | Claude Code | `~/.claude/skills/workrelay` | `/workrelay …` |
-| Both | Both directories above | Only the host you message runs the task |
+| Both | Both directories above | The app you message runs the task |
 
-The installer honors custom `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. The skill is bundled and is not fetched from GitHub. Installation does not require npm login or GitHub CLI. A PR handoff requires Git, authenticated `gh`, and destination access.
+Sign in to Codex or Claude Code and [check the installation](quickstart.md) in a **new chat**. The installer respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`.
 
-## Build and install from source
-
-Build on macOS or Linux with the same OS and CPU architecture as the destination. You need Node.js 22 or later with npm, the Node headers and a C compiler. On macOS, install Command Line Tools if the compiler is missing. If the build cannot find `node_api.h`, set `WORKRELAY_NODE_INCLUDE` to the directory containing it. WorkRelay runs on Node. Install any other tools your validator needs separately.
-
-If you already have the repository, go to its root and skip the clone step.
-
-```sh
-git clone https://github.com/ohamin26/workrelay.git
-cd workrelay
-```
-
-Build the archive from the repository root.
-
-```sh
-npm ci --ignore-scripts &&
-npm run build &&
-WORKRELAY_BUILD_DIR=$(mktemp -d) &&
-npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR" &&
-WORKRELAY_VERSION=$(node -p "require('./packages/workrelay/package.json').version") &&
-WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-$WORKRELAY_VERSION.tgz" &&
-printf '%s\n' "$WORKRELAY_TARBALL"
-```
-
-Keep the archive path and the source commit from `git rev-parse HEAD`. This archive targets the OS and CPU you built it on. The installed skill includes `runtime/workrelay.cjs`, `runtime/flock.node`, and `runtime/NOTICE.txt`.
-
-For an existing installation, go to [backup and replacement](#upgrade-a-prior-npm-installation) now. For a fresh installation, run this command in the same terminal. To skip the menu, append `--agent codex`, `--agent claude-code`, or `--agent both` to `init`.
-
-```sh
-npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
-```
-
-[Check the installation](quickstart.md) · [Configure supervision and validation](../../skills/workrelay/references/supervision.md)
-
-## Reinstall or replace a GitHub beta
+Installation requires neither an npm login nor GitHub CLI. To [open a PR](../pr-handoff/usage.md), you need Git, authenticated GitHub CLI (`gh`), and write access.
 
 <a id="재설치와-베타에서-교체"></a>
-
-Reinstalling the same version leaves identical files unchanged. If the target contains edits, extra files, or a different or partial installation, WorkRelay stops without overwriting it. A GitHub CLI beta can differ because its `SKILL.md` includes source metadata. Do not force-replace a working beta. To migrate, pause ongoing work, back up the skill directory outside the host's search path, and then install. Keep profiles, task records, worktrees, and logs in place.
+<a id="reinstall-or-replace-a-github-beta"></a>
 
 ## Upgrade a prior npm installation
 
-The installer stops when the files differ. Keep the old directory intact. Stop WorkRelay jobs and check that the provider processes have exited. Leave profiles, checkouts, records and logs in place.
+The installer leaves identical files in place and stops on changed, extra, or missing files. Follow these steps for an earlier version or a GitHub beta.
 
-To upgrade with the npm 2.0.0 package, download it to a temporary directory first. If you built from source, set `WORKRELAY_TARBALL` to the absolute path of that archive and skip this step.
+**1. Stop active work.** Confirm that WorkRelay and its agent processes have exited. Keep the old skill intact and leave profiles, repositories, records, and logs in place.
+
+**2. Download the package.** For a local build, set `WORKRELAY_TARBALL` to the absolute archive path and skip to step 3.
 
 ```sh
 WORKRELAY_BUILD_DIR=$(mktemp -d) &&
@@ -81,7 +47,12 @@ npm pack --ignore-scripts --pack-destination "$WORKRELAY_BUILD_DIR" workrelay@2.
 WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-2.0.0.tgz"
 ```
 
-This Bash example backs up the existing skill outside the search path before installing the archive. **Set `AGENT` on the first line to `codex` or `claude-code`.** To upgrade both, run it once per host and check each installation.
+**3. Back up and replace the skill.** The script moves the old folder to `~/.workrelay-backups` and tries to restore it if installation fails.
+
+<details>
+<summary>Bash script for backup and installation</summary>
+
+Set `AGENT` on the first line to `codex` or `claude-code`. Run this in the **same terminal as step 2**. To update both, check the first installation before running it again for the other app.
 
 ```bash
 AGENT=codex
@@ -149,11 +120,15 @@ printf 'New skill: %s\nBackup: %s\n' "$TARGET" "$BACKUP"
 )
 ```
 
-To reinstall the Ruby edition, follow the [1.2.0 installation guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.md).
+</details>
+
+**4. [Verify the installation](quickstart.md) in a new chat.** Keep the backup until all work started with the old version is complete.
 
 ### Roll back or resume a task
 
-Verify the new install in a fresh conversation and retain the previous skill while any task still depends on it. To roll back the installation, stop running WorkRelay work, move the new skill out of the host's search path and restore the saved skill directory. Restore the previous command paths in any automation you changed. Keep the task records that already exist.
+Stop active work, move the new skill outside `skills`, and restore the backup to its original path. Revert any changes to command paths in your automation.
+
+**Restoring a skill leaves task records unchanged.** An older version may reject newer records. Check compatibility in every app and script that shares the task before writing to those records.
 
 | Task state | How to proceed |
 |---|---|
@@ -162,11 +137,54 @@ Verify the new install in a fresh conversation and retain the previous skill whi
 | PR creation or merge was submitted but the outcome is unconfirmed | Use the compatible runtime's `handoff`, `finish`, or `merge` without publication or merge approval flags to check the existing remote attempt. Keep its task, run and destination bindings. |
 | Runtime rejects the record format or remote history cannot be confirmed | Stop writes. Keep the original records and recover the compatible runtime before proceeding. |
 
-Rolling back the skill directory does not roll back a task. A Ruby installation may reject records owned by the Node supervisor. Keep both skill backups available outside their hosts' search paths, and confirm that every host and script that shares a task uses a compatible build before writing. [Execution routing and checkpoints](../../skills/workrelay/references/execution.md)
+[Previous versions](../README.md#previous-versions) · [Execution and checkpoints](../../skills/workrelay/references/execution.md) · [Automatic recovery](../../skills/workrelay/references/supervision.md)
 
-## Migrate scripts that call WorkRelay directly
+## Build and install from source
 
-Set `SKILL_DIR` to the installed skill directory. Replace direct Ruby calls using this table. `manage.rb`, `supervise.rb` and `finish.rb` were available in later source builds only, after npm 1.2.0. Check paths, IDs and approval flags with each command’s `--help`.
+Match the target OS and CPU architecture. You need Node headers and a C compiler. On macOS, install Command Line Tools. If the build cannot find `node_api.h`, set `WORKRELAY_NODE_INCLUDE` to its directory.
+
+Skip this step if you already have the repository.
+
+```sh
+git clone https://github.com/ohamin26/workrelay.git
+cd workrelay
+```
+
+Build in the repository root. Save the printed path and the commit from `git rev-parse HEAD`.
+
+```sh
+npm ci --ignore-scripts &&
+npm run build &&
+WORKRELAY_BUILD_DIR=$(mktemp -d) &&
+npm run pack:workrelay -- --out-dir "$WORKRELAY_BUILD_DIR" &&
+WORKRELAY_VERSION=$(node -p "require('./packages/workrelay/package.json').version") &&
+WORKRELAY_TARBALL="$WORKRELAY_BUILD_DIR/workrelay-$WORKRELAY_VERSION.tgz" &&
+printf '%s\n' "$WORKRELAY_TARBALL"
+```
+
+[Back up an existing installation](#upgrade-a-prior-npm-installation) before replacing it. For a fresh installation, run this in the same terminal.
+
+```sh
+npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
+```
+
+## Maintainers: local package test
+
+After building, run these checks at the repository root. They test installation and recovery in temporary home directories for Codex, Claude Code, and both together.
+
+```sh
+npm run test:workrelay-package
+node --test tests/qualification/install.test.cjs
+```
+
+[Release checks](../self-hosting/rollout.md)
+
+<a id="migrate-scripts-that-call-workrelay-directly"></a>
+
+<details>
+<summary>Update automation that calls Ruby scripts directly</summary>
+
+Set `SKILL_DIR` to the installed skill folder. Only source builds after npm 1.2.0 included `manage.rb`, `supervise.rb`, and `finish.rb`. Check paths, IDs, and approval flags with each command’s `--help`.
 
 | Prior entry point | Installed Node command |
 |---|---|
@@ -184,19 +202,6 @@ Set `SKILL_DIR` to the installed skill directory. Replace direct Ruby calls usin
 | `ruby "$SKILL_DIR/scripts/finish.rb"` | `node "$SKILL_DIR/runtime/workrelay.cjs" finish` |
 | `ruby "$SKILL_DIR/scripts/merge.rb"` | `node "$SKILL_DIR/runtime/workrelay.cjs" merge` |
 
-Check each updated command in an isolated installation before switching active work. Keep trusted external validators and frozen runner commands as approved. If an external validator uses Ruby, continue to supply its interpreter. Live verification still requires macOS isolation. Linux supervision with automatic live verification runs the full independent check after the worker exits. [Supervision and validator protocol](../../skills/workrelay/references/supervision.md)
+Test each change in a separate environment. Keep the approved validators and commands, including Ruby if your validator needs it. [Live verification](../../skills/workrelay/references/supervision.md) requires macOS isolation. On Linux, WorkRelay runs the full independent check after the agent exits.
 
-## Maintainers: local package test
-
-After installing the development dependencies and building, run the installation checks from the repository root. The tests use temporary homes for Codex, Claude Code and both, and check recovery from the installed runtime.
-
-```sh
-npm run test:workrelay-package
-node --test tests/qualification/install.test.cjs
-```
-
-Keep test homes and records separate from your active installation. The local build produces a tarball. Publishing is a separate procedure. [Release guide](../self-hosting/rollout.md)
-
-## Compatibility
-
-The npm archive supports macOS arm64 and x64, and glibc Linux arm64 and x64. A source-built archive works on the OS and CPU it was built for.
+</details>

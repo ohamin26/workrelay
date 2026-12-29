@@ -2,13 +2,14 @@
 
 [English](archive.md) | [한국어](archive.ko.md)
 
-This is a compatibility guide for the optional, external worktree/tmux runner—not a prerequisite for WorkRelay. Basic intake, verification records, and PR handoff use the WorkRelay skill and do not require tmux, OMX, or the legacy session manager. The standalone runner was separated at [`standalone-runner-v0.1.0`](https://github.com/ohamin26/workrelay/tree/standalone-runner-v0.1.0), commit [`9e6631f`](https://github.com/ohamin26/workrelay/commit/9e6631f90e9f2d15bdaf795be2c0362c1798d733). Treat that tag as historical compatibility material; it is not the current WorkRelay release.
+For WorkRelay itself, start with the [current npm installation guide](../installation/npm.md). This page is for projects already using `orchestrator`, the separate tool for Git worktrees and tmux sessions. Its archived source is tagged [`standalone-runner-v0.1.0`](https://github.com/ohamin26/workrelay/tree/standalone-runner-v0.1.0) at [commit `9e6631f`](https://github.com/ohamin26/workrelay/commit/9e6631f90e9f2d15bdaf795be2c0362c1798d733).
 
 ## Use an existing runner
 
-If your project already has a configured runner, keep using that installation and its original linked worktree. Do not create a replacement session or move its config, worktree, prompts, or logs as part of a WorkRelay upgrade. The archived CLI entry point is `bin/orchestrator`; the script used for configured validation is `orchestration/validate-session.sh`.
+Keep the existing installation, registration, linked worktree, configuration, prompts, and logs. If the tool is unavailable, follow your project's recovery procedure and keep the original session. Using a registered session grants no permission to move files, clean, commit, push, or merge. WorkRelay's intake and PR destination are set separately.
 
-WorkRelay can optionally bind to an existing registered session. For runner evidence, freeze the matching configured command in the criterion before creating the verification plan, then run the runner against the task's bound, clean linked worktree. The command shape is:
+1. Pass the original registration file to `node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --session "$SESSION_METADATA"`.
+2. Before creating the verification plan, set a criterion that specifies the configured command. Run it from the registered linked worktree with no uncommitted changes. Use the criterion ID from the plan, a new unique run ID, and the original repository and task. The archived CLI is `bin/orchestrator`, and the configured validation script is `orchestration/validate-session.sh`.
 
 ```sh
 RUNNER="/absolute/path/to/the/archived-checkout/bin/orchestrator"
@@ -19,20 +20,12 @@ export ORCHESTRATION_CONFIG="/absolute/path/to/your/existing/orchestration.confi
   "$REPO_ID" "$TASK"
 ```
 
-Replace the example criterion and evidence-run ID with the frozen criterion ID and a new unique run ID; `REPO_ID` and `TASK` must identify the same configured repository/task registered for the session. Do not substitute a command different from the frozen configuration. A dry run, changed/dirty worktree, or unconfigured command is not accepted as runner evidence. Keep the resulting receipt/output private. See the [verification evidence guide](../verification-evidence/usage.md) for the result format and validation limits.
+Dry runs and commands different from the configuration cannot be used as verification evidence. Keep the receipt and output private. The archived tool supports only the original plan. Use current verification for [revised criteria](../verification-evidence/usage.md).
 
-Registered-session compatibility preserves the existing configured linked worktree and its associated prompts/logs. It does not make the runner the owner of WorkRelay's intake or PR destination, and it does not authorize moving, cleaning, committing, pushing, or merging. If that runner is unavailable, use the original project/operator recovery procedure; do not reconstruct its state from a new session.
-
-For the first binding, pass the original registration file to `node "$SKILL_DIR/runtime/workrelay.cjs" route --intake "$INTAKE" --session "$SESSION_METADATA"`, then run the validation above.
-
-The optional compatibility test uses a temporary worktree, configuration and logs. From the WorkRelay source root, run `npm ci --ignore-scripts`, `npm run build` and `npm run test:runner-compat -- "$RUNNER"`. This test requires Ruby and the [pinned compatibility commit](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3) in your local Git history.
+To test compatibility, use temporary worktrees, settings, and logs. From the WorkRelay repository root, run `npm ci --ignore-scripts`, `npm run build`, then `npm run test:runner-compat -- "$RUNNER"`. The tests need Ruby and the [pinned fixture commit](https://github.com/ohamin26/workrelay/tree/6e75e1d7fe92a3b34138709376ff8e40301644f3) in local Git history.
 
 ## Upgrade or retire the old helper safely
 
-The npm WorkRelay package and the runner are separate products. The published `workrelay@1.1.0` contains skill version `0.6.0`; the skill's own `skills/workrelay/VERSION` is independent of the npm version. The standalone CLI was removed from the current source checkout; neither the 1.0.3 nor the 1.1.0 npm package contains it. Runner users should keep their existing runner checkout/configuration separate from the skill installation.
-
-This archived evidence producer reads only the original plan. It cannot certify [revised criteria](../verification-evidence/usage.md). Never use the archived helpers to submit an amended task.
-
-Before replacing or retiring an old helper, stop its active commands and preserve a byte-for-byte backup of its configuration plus the exact checkout/tag/commit. Keep existing registered worktrees, prompts, logs, and private WorkRelay records in place. Compare the proposed files before changing anything; do not auto-overwrite local edits, symlinks, or existing data. Validate one existing task using its original registration and frozen command. Rollback means restoring the backed-up helper code/configuration—not deleting/recreating worktrees or overwriting newer records. This guide does not provide a migration that converts runner sessions to a new session manager.
-
-For install/upgrade of the current skill package, follow the [npm installation guide](../installation/npm.md); it has its own backup and no-auto-overwrite safeguards. Do not use the archived runner's version as the WorkRelay npm version.
+1. Stop running commands. Save a byte-for-byte backup of the configuration and keep the exact source checkout, tag, and commit.
+2. Compare files before making changes. Keep local edits, symlinks, and existing data out of any automatic replacement. Test one task with its original registration and configured command.
+3. To roll back, restore the backed-up code and configuration. Keep registered worktrees, prompts, logs, and newer records in place. Moving sessions to another tool requires a separate migration.

@@ -2,31 +2,40 @@
 
 **English** | [한국어](README.ko.md)
 
-New to WorkRelay? Start with the [installation command and first request](../README.md). If you already use the skill, pick the guide for the next step of your task.
+**WorkRelay 2.0.0** · [Install and start](../README.md#1-install) · [Troubleshoot](installation/quickstart.md) · [Update and restore](installation/npm.md#upgrade-a-prior-npm-installation) · [Previous versions](#previous-versions)
 
 ## Install and use the skill
 
-| I want to… | Guide |
+| Task | Guide |
 |---|---|
-| Install for Codex, Claude Code, or both | [npm installer](installation/npm.md) · [Check an installation or troubleshoot](installation/quickstart.md) |
-| Start a task from chat or a file and decide where its PR goes | [Profiles and task intake](portable-intake/usage.md) |
-| Choose the current agent, pstack, or bind an existing session | [Execution routing](execution-routing/usage.md) |
-| Continue after a conversation or supervisor stops | [Resume a task](task-resume/usage.md) · [Run Codex or Claude Code with an independent validator](../skills/workrelay/references/supervision.md) |
-| Define success and preserve the evidence | [Verification plans and results](verification-evidence/usage.md) |
-| Hand off the exact commit that passed verification | [GitHub PR handoff](pr-handoff/usage.md) |
-| Merge a specific PR when separately authorized | [Verified merge](verified-merge/usage.md) |
-| Preserve an existing standalone runner | [Archived runner compatibility and upgrade](standalone-runner/archive.md) |
+| Start from chat or a file | [Profiles and completion criteria](portable-intake/usage.md) · [Choose a tool](execution-routing/usage.md) |
+| Resume an interrupted task | [Recovery steps](task-resume/usage.md) · [Automatic recovery](../skills/workrelay/references/supervision.md) |
+| Verify and submit changes | [Verification plan and results](verification-evidence/usage.md) · [Open a PR](pr-handoff/usage.md) · [Approve and verify a merge](verified-merge/usage.md) |
 
 ## Project and contributor references
 
-These guides describe the skill, contribution, release workflow, and the optional external runner. You do not need a GitHub Project, tmux, OMX, or the archived runner to use WorkRelay. English guides are the default; select the linked Korean edition at the top of each guide.
+- [Architecture review](architecture/review.md) · [Refactoring plan](architecture/roadmap.md) · [PR workflow](pr-workflow/design.md)
+- [Issues and PRs](github-project/workflow.md) · [Branch names](github-project/branch-naming.md)
+- [Build from source](installation/npm.md#build-and-install-from-source) · [Release checks](self-hosting/rollout.md)
 
-- [Architecture review and engine decision](architecture/review.md) · [Phased refactoring plan](architecture/roadmap.md).
-- **Design and acceptance:** [PR workflow design](pr-workflow/design.md) · [archived runner guide](standalone-runner/archive.md).
-- **Measurement:** [Six balanced rounds of Codex and WorkRelay](benchmark/balanced.md) · [From failed verification to a confirmed PR](benchmark/segments.md) · [Reusing tests and commits](benchmark/recovery.md) · [Independent feedback during a model turn](benchmark/live.md) · [Repair guidance and full task timing](benchmark/repair.md) · [Task automation and verification reliability](benchmark/efficient.md) · [Supervised recovery before and after](benchmark/supervised.md) · [Proxy interventions and elapsed time](benchmark/operator.md) · [Recovery, repair and PR handoff](benchmark/long.md) · [Three Codex workflows on real npm packages](benchmark/projects.md) · [Stale PR checks and short local tasks](benchmark/comparison.md).
-- **Contributions:** [issue and PR workflow](github-project/workflow.md) · [branch naming](github-project/branch-naming.md).
-- **Release operations:** [current package release checks](self-hosting/rollout.md) · [historical v1.0.0 release record](self-hosting/stable/release.md).
+## Benchmarks and reproduction
+
+Each report covers the version and settings used in that experiment.
+
+- **Quality** · [Short tasks](benchmark/comparison.md) · [Real npm projects](benchmark/projects.md) · [Long tasks](benchmark/long.md) · [User interventions](benchmark/operator.md)
+- **Verification and recovery** · [Automatic recovery](benchmark/supervised.md) · [Verification reliability](benchmark/efficient.md) · [Repair guidance](benchmark/repair.md) · [Live feedback](benchmark/live.md) · [Reusing tests and commits](benchmark/recovery.md)
+- **Time and cost** · [Timing by stage](benchmark/segments.md) · [Run order and caching](benchmark/balanced.md)
+
+<a id="previous-versions"></a>
+
+## Previous versions and compatibility
+
+| Version or tool | Reference |
+|---|---|
+| WorkRelay 1.2.0 (Ruby) | [Installation](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/npm.md) · [Troubleshooting](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/quickstart.md) · [Checkpoints](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.md#task-checkpoints) |
+| Separate `orchestrator` installation | [Existing sessions and verification records](standalone-runner/archive.md) |
+| Early release records | [Beta tests](self-hosting/beta/rehearsal.md) · [Original checklist](self-hosting/checklist.md) · [1.0.0 release](self-hosting/stable/release.md) |
 
 ## Adding documentation
 
-Keep project documentation under `docs/<feature>/` and link new guides from this index. Use plain `.md` for the default English guide and `.ko.md` for its Korean edition; link the pair near the top of each page. Keep design rationale, instructions, and verification evidence in their respective guides rather than duplicating them. Private prompts, credentials, local paths and raw execution logs do not belong in the documentation.
+Keep English (`.md`) and Korean (`.ko.md`) guides under `docs/<feature>/`. Use lowercase names with hyphens. Link the editions to each other and from this index. Keep design notes, instructions and evidence separate. Omit private prompts, credentials, raw logs and local paths.

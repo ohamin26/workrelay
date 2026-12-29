@@ -4,11 +4,16 @@
 
 <a id="설치-확인과-문제-해결"></a>
 
-These steps cover WorkRelay 2.0.0. For a fresh installation, see the [npm installation guide](npm.md).
+[Install WorkRelay 2.0.0](npm.md) · [Update](npm.md#upgrade-a-prior-npm-installation) · [Previous versions](../README.md#previous-versions)
 
 ## Confirm installation
 
-Run **one** of these snippets in a terminal. If you installed both, check each path separately.
+Try the [first request](../../README.md#2-send-your-first-request) in a **new chat**. Start with `$workrelay` in Codex or `/workrelay` in Claude Code. Check that the record includes the request and the requirement to keep the original intact.
+
+<details>
+<summary>Check the installation path in a terminal</summary>
+
+Run the snippet for your app. If you installed both, check each path separately.
 
 ```sh
 # Codex
@@ -20,19 +25,21 @@ SKILL_DIR="${CODEX_HOME:-$HOME/.codex}/skills/workrelay"
 SKILL_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/workrelay"
 ```
 
-Then check for the skill file.
+The following command should print the path to `SKILL.md`.
 
 ```sh
 ls "$SKILL_DIR/SKILL.md"
 ```
 
-If the file exists, start a **new conversation** and try the [first request](../../README.md#2-send-your-first-request). Begin with `$workrelay` in Codex or `/workrelay` in Claude Code. Check that the response captures the request and the requirement to leave the original intact.
+</details>
 
 <a id="check-the-local-node-installation"></a>
+<a id="check-the-node-runtime"></a>
 
-## Check the Node runtime
+<details>
+<summary>Test WorkRelay without calling a model</summary>
 
-In the same terminal, run the commands below. If you installed `workrelay@1.2.0` from npm, use the [versioned guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/docs/installation/quickstart.md).
+Run this in the terminal where you set `SKILL_DIR` above.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" supervise --help &&
@@ -44,18 +51,19 @@ printf '%s\n' 'Review the README without changing it.' | \
     --profile "$DEMO_DIR/profile.json" --task readme-check --chat
 ```
 
-Look for `run`, `resume`, and `status` in the help text, then `"task": "readme-check"` and `"type": "chat"` in the JSON. This previews intake in a temporary directory. Without `--record`, it saves no task record. It makes no model calls or GitHub requests.
+Expect `run`, `resume`, and `status` in the help text, then `"task": "readme-check"` and `"type": "chat"` in the JSON. This previews a request in a temporary folder without saving a task or contacting GitHub.
+
+</details>
 
 ## Common problems
 
 | Symptom | What to check |
 |---|---|
-| `npx: command not found` | Install Node.js 22 or later with npm. In a new terminal, check `node --version` and `npx --version`. |
-| Existing files differ and installation stops | [Back up the previous installation](npm.md#upgrade-a-prior-npm-installation) before replacing it, including a [GitHub beta](npm.md#reinstall-or-replace-a-github-beta). |
-| Skill missing in chat | Check that the app and terminal agree on `CODEX_HOME` or `CLAUDE_CONFIG_DIR`, then start a new conversation. |
-| `ruby: command not found` | The npm 1.2.0 release uses Ruby. Check `ruby --version` in the app's environment. |
-| Missing `runtime/workrelay.cjs` | If you see `scripts/intake.rb`, you have the Ruby edition. [Upgrade to 2.0.0](npm.md#upgrade-a-prior-npm-installation) to use Node commands. |
-| Cannot load `flock.node` | Check `node -p "process.platform + '/' + process.arch"` and check the supported platforms. If you built from source, use an archive built for your OS and CPU. |
-| An old task fails to open after an upgrade | Preserve its records and [restore the previous installation](npm.md#roll-back-or-resume-a-task). |
+| Skill missing in chat | Check that the app and terminal agree on `CODEX_HOME` or `CLAUDE_CONFIG_DIR`, then start a new chat. |
+| `npx: command not found` | Install Node.js 22+ with npm. Check `node --version` and `npx --version` in a new terminal. |
+| Existing files differ | [Back up the installed skill before replacing it](npm.md#upgrade-a-prior-npm-installation). |
+| Missing `runtime/workrelay.cjs` | If you see `scripts/intake.rb`, you have an [older version](../README.md#previous-versions). [Update](npm.md#upgrade-a-prior-npm-installation) to use Node.js commands. |
+| Cannot load `flock.node` | Check `node -p "process.platform + '/' + process.arch"` against the [supported platforms](npm.md#compatibility). Local builds must match your OS and CPU. |
+| An old task fails to open | Preserve its records and [restore the previous installation](npm.md#roll-back-or-resume-a-task). |
 
-[Record a request](../portable-intake/usage.md) · [Resume a task](../task-resume/usage.md) · [Existing runner and pstack](../execution-routing/usage.md) · [Claude Code skills reference](https://code.claude.com/docs/en/skills#choose-where-skills-load)
+[Start a task](../portable-intake/usage.md) · [Resume a task](../task-resume/usage.md) · [Choose a tool](../execution-routing/usage.md) · [Claude Code skills reference](https://code.claude.com/docs/en/skills#choose-where-skills-load)

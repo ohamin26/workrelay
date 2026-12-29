@@ -2,19 +2,24 @@
 
 **English** · [한국어](https://github.com/ohamin26/workrelay/blob/main/packages/workrelay/README.ko.md)
 
-WorkRelay is a skill for **Codex and Claude Code**. It turns a chat message or file into a task with concrete checks, keeps a record you can return to, and helps you open a pull request for the exact commit that passed. You can start without a GitHub issue or project board.
+WorkRelay is a skill for **Codex and Claude Code**. Save a task, pick up where you left off, and open a PR for the commit that passed verification.
 
 ## Install
 
-WorkRelay 2.0.0 requires Node.js 22 or later and npm. It supports macOS and glibc-based Linux on arm64 and x64. Run this command in a terminal.
+Use Node.js 22+ and npm on macOS or glibc Linux (arm64 or x64).
 
 ```sh
 npx workrelay@2.0.0 init
 ```
 
-Choose **1. Codex / 2. Claude Code / 3. Both** (`둘 다`). Install once per user. Installation requires neither npm login nor GitHub CLI.
+Choose **Codex**, **Claude Code**, or **Both** (`둘 다`).
 
-To skip the menu, run one of these commands.
+[Check the installation](https://github.com/ohamin26/workrelay/blob/main/docs/installation/quickstart.md) · [Back up and update](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#upgrade-a-prior-npm-installation)
+
+<details>
+<summary>Install without the menu or use a local package</summary>
+
+Run one command for the tools you use.
 
 ```sh
 npx workrelay@2.0.0 init --agent codex
@@ -22,59 +27,52 @@ npx workrelay@2.0.0 init --agent claude-code
 npx workrelay@2.0.0 init --agent both
 ```
 
-The installer leaves identical files in place and stops when an existing skill differs. Back up an earlier installation before replacing it. [Upgrade and rollback](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#upgrade-a-prior-npm-installation)
-
-If you built from source, set `WORKRELAY_TARBALL` to the absolute path of the archive and run this command. [Build from source](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#build-and-install-from-source)
+For a local package, set `WORKRELAY_TARBALL` to the absolute path of your `.tgz` file. [Build from source](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md#build-and-install-from-source)
 
 ```sh
 npm exec --offline --ignore-scripts --yes --package="$WORKRELAY_TARBALL" -- workrelay init
 ```
 
+</details>
+
 ## Start a task
 
-Open your project, start a **new conversation** and paste the matching example into the chat.
+Open a **new conversation** in your project and try one of these requests.
 
 **Codex**
 
 ```text
-$workrelay Review this README's installation instructions. Keep the original intact and cite the paragraph behind each finding. For now, just record the request. Do not open a PR.
+$workrelay Review this README for unclear installation steps. Keep it intact and cite each relevant paragraph. For now, only record the request.
 ```
 
 **Claude Code**
 
 ```text
-/workrelay Review this README's installation instructions. Keep the original intact and cite the paragraph behind each finding. For now, just record the request. Do not open a PR.
+/workrelay Review this README for unclear installation steps. Keep it intact and cite each relevant paragraph. For now, only record the request.
 ```
 
-This example stops after intake. Specify the project folder and a private location for task records, then check that keeping the original intact is one of the requirements. No tmux or OMX setup is needed.
-
-### Resume an interrupted task
-
-Before closing a conversation, ask WorkRelay to save a checkpoint.
-
-> Save the decisions, failed attempts, last check and next step. Tell me the task ID and where you saved the records.
-
-In a new conversation, give the same task ID and records location and ask to continue. Keep the original request, too. By default, intake saves only its hash.
-
-If you started the task with `supervise run`, check `supervise status` first. If the supervisor also exited, follow the [recovery guide](https://github.com/ohamin26/workrelay/blob/main/docs/task-resume/usage.md) and use `supervise resume`. WorkRelay checks saved results before sending work and proceeds to any outstanding validation when it can confirm a completed turn.
+Choose a private folder for the task record. Check that it says to leave the README unchanged. The review starts with your next request.
 
 ## Request a PR handoff
 
-Specify the repository and base branch. Replace `OWNER/REPO` with the repository you chose.
+Replace `OWNER/REPO` with your repository. You need Git, an authenticated GitHub CLI (`gh`), and write access.
 
 ```text
-Do the review and put the findings in REVIEW.md. Check that the README is unchanged and every finding cites the relevant paragraph. Then open a PR against main in OWNER/REPO. Do not merge it.
+Write the review in REVIEW.md. Check that the README is unchanged and each finding cites a paragraph. Open a PR against main in OWNER/REPO. Do not merge it.
 ```
 
-Opening a PR requires Git, an authenticated GitHub CLI (`gh`), and repository access. See [PR handoff](https://github.com/ohamin26/workrelay/blob/main/docs/pr-handoff/usage.md) to check that the PR points to the verified commit. Merging and publishing a release require separate approval.
+Merging and releasing each require separate approval. [Check the PR](https://github.com/ohamin26/workrelay/blob/main/docs/pr-handoff/usage.md)
+
+## Resume an interrupted task
+
+- Save a checkpoint before you leave. In a **new chat**, give the task ID and records folder. Ask to resume from the last checkpoint. Keep your original request since only its hash is saved by default.
+- **Started with `supervise run`** — Check `supervise status` first. Use `supervise resume` only if WorkRelay exited. [Recovery guide](https://github.com/ohamin26/workrelay/blob/main/docs/task-resume/usage.md)
 
 ## Examples from the project
 
-For [PR #38](https://github.com/ohamin26/workrelay/pull/38), we checked the WorkRelay 1.0.2 installation instructions in fresh home directories for Codex, Claude Code, and both together. Reinstalling left the files unchanged. The [verified commit](https://github.com/ohamin26/workrelay/commit/f17e087d97ecf3e36de9ada129b4f28a9f340ad0) changed only the four guides.
+[Installation review](https://github.com/ohamin26/workrelay/pull/38) · [Verified commit](https://github.com/ohamin26/workrelay/commit/f17e087d97ecf3e36de9ada129b4f28a9f340ad0) · [Mobile browser tests](https://github.com/ohamin26/workrelay/issues/10#issuecomment-7298022587)
 
-The [mobile browser test (in Korean)](https://github.com/ohamin26/workrelay/issues/10#issuecomment-7298022587) covered touch and keyboard focus and checked that the PR pointed to the tested commit.
-
-For troubleshooting and beta replacement, see the [installation guide](https://github.com/ohamin26/workrelay/blob/main/docs/installation/quickstart.md) and [npm installation guide](https://github.com/ohamin26/workrelay/blob/main/docs/installation/npm.md). Read the [full documentation](https://github.com/ohamin26/workrelay/blob/main/docs/README.md), browse the [GitHub repository](https://github.com/ohamin26/workrelay), or [report an issue](https://github.com/ohamin26/workrelay/issues).
+[All guides](https://github.com/ohamin26/workrelay/blob/main/docs/README.md) · [GitHub](https://github.com/ohamin26/workrelay) · [Report an issue](https://github.com/ohamin26/workrelay/issues)
 
 ## License
 

@@ -1,14 +1,14 @@
-# 범용 작업 접수와 프로필
+<a id="범용-작업-접수와-프로필"></a>
+
+# 프로필을 준비하고 요청 기록하기
 
 [English](usage.md) | [한국어](usage.ko.md)
 
-`workrelay` 스킬은 요청 출처와 결과를 제출할 목적지를 분리한다. 이번 단계의 `intake`는 프로필과 요청을 확인하고 접수 정보를 출력한다. Git 저장소가 아닌 폴더에서도 실행할 수 있다. **PR 생성, 원격 접근, 작업 수행과 검증은 이 명령의 기능이 아니다.**
-
-처음 설치하려면 [Codex·Claude Code 빠른 시작](../../README.ko.md#1-설치)을 먼저 보세요. 아래는 에이전트가 하는 접수를 직접 재현하려는 사용자용입니다.
+`intake`로 채팅이나 파일의 요청을 기록하세요. Git 저장소 없이도 쓸 수 있습니다. 이 단계에서는 작업이나 검증을 시작하지 않습니다.
 
 ## 프로필 준비
 
-스킬 디렉터리 경로를 `SKILL_DIR`로 지정한다. 다음 예는 Node.js 22 이상과 Node 실행기가 포함된 설치본을 사용한다. Git 저장소 밖에서도 실행할 수 있다. `/path/to/skills/workrelay`는 받은 스킬 폴더의 실제 경로로 바꾼다.
+[설치 안내](../../README.ko.md#1-설치)에 따라 WorkRelay를 설치하세요. 아래 예시에서 `SKILL_DIR`을 실제 스킬 폴더로 바꾸고, 만든 프로필의 작업 폴더와 검증 방법을 실제 환경에 맞게 수정하세요.
 
 ```sh
 SKILL_DIR="/path/to/skills/workrelay"
@@ -19,23 +19,13 @@ cp "$SKILL_DIR/assets/document-review.example.json" "$PRIVATE_DIR/docs/profile.j
 cd "$PRIVATE_DIR"
 ```
 
-`workspace.path`와 `recordsDir`은 프로필 파일 기준 상대 경로 또는 절대 경로다. 두 디렉터리 모두 실행 전에 있어야 하며 예시의 `.`과 `records`는 각각 해당 프로필 폴더와 그 아래 기록 폴더를 가리킨다. `--record` 사용 시 기록 디렉터리는 현재 사용자 소유여야 하며 그룹·다른 사용자에게 쓰기 권한이 없어야 한다. `workspace.mode`는 `current`, `directory`, `worktree` 중 하나로 계획을 기록하며 이 명령이 폴더나 worktree를 생성하지는 않는다. 요청 원문이나 비밀값은 공개 저장소에 넣지 않는다.
+`workspace.path`와 `recordsDir`은 프로필 파일을 기준으로 한 상대 경로나 절대 경로입니다. 두 폴더를 미리 만드세요. `--record`로 저장하려면 기록 폴더를 현재 사용자가 소유해야 하고, 그룹이나 다른 사용자에게 쓰기 권한이 없어야 합니다.
 
-| 항목 | 의미 |
-|---|---|
-| `schemaVersion`, `id`, `version` | 프로필 형식과 사용자가 관리하는 프로필 식별자·버전 |
-| `sources` | 이 프로필에서 사용할 요청 출처 `chat`, `file` |
-| `workspace`, `recordsDir` | 작업 공간과 접수 기록 디렉터리 |
-| `roles` | 수행자 `implementer`와 검증자 `verifier`의 설명. 에이전트를 실행하지 않는다. |
-| `implementationMethod` | 선택 사항. 기본값 `native` 또는 `pstack`. 실제 경로와 담당자는 [구현 연결](../execution-routing/usage.ko.md) 단계에서 확인한다. |
-| `verification` | `method`와 관찰할 `outcome`의 목록. 도구명만이 아니라 결과를 정의한다. |
-| `defaults` | 선택 사항인 `target`, `base` 추천값. 제출 선택이나 권한이 아니다. |
+<a id="채팅-요청-접수"></a>
 
-개발 예시의 검증 결과는 모바일에서 세 링크를 키보드로 열 수 있는지다. `assets/document-review.example.json`은 원본 보존과 지적별 근거 문단을 검증 결과로 설정한다. 예시는 자신의 실제 환경에 맞춰 복사·수정한다.
+## 채팅 요청 기록하기
 
-## 채팅 요청 접수
-
-사용자가 이번 작업에서 제출 대상을 선택한 경우 `--target`과 `--base`를 함께 지정한다. 이 예의 `example/web`과 `main`은 형식 예시이며 실제 게시를 수행하지 않는다. `--chat`은 표준 입력을 읽는다.
+사용자가 제출할 저장소와 브랜치를 정했다면 `--target`과 `--base`를 함께 넘기세요.
 
 ```sh
 printf '%s\n' '모바일에서 세 링크를 키보드로 열 수 있게 한다.' | \
@@ -43,11 +33,13 @@ printf '%s\n' '모바일에서 세 링크를 키보드로 열 수 있게 한다.
     --chat --target example/web --base main --record
 ```
 
-출력 JSON에서 `source.type`, `destination`, `skillVersion`, `profile.id`, `profile.version`을 확인한다. `--record`를 지정하면 `$PRIVATE_DIR/dev/records/mobile-links.intake.json`을 권한 `0600`으로 새로 만든다. 동일 이름의 기록은 덮어쓰지 않는다. 명령은 요청 원문 대신 요청의 해시를 기록하므로, 원문이 필요하면 [비공개 원문 보존 및 복구](../../skills/workrelay/references/execution.ko.md#request-recovery)를 따른다.
+`--record`를 쓰면 요청 해시가 든 `$PRIVATE_DIR/dev/records/mobile-links.intake.json`이 생성됩니다. 기존 요청 기록은 덮어쓰지 않습니다. 원문이 필요하면 [별도로 비공개 보관](../../skills/workrelay/references/execution.ko.md#request-recovery)하세요.
 
-## 파일 요청 접수
+<a id="파일-요청-접수"></a>
 
-요청 파일과 결과 제출 저장소는 서로 다를 수 있다. 아래는 별도 문서 검토 프로필로 요청 파일을 읽는 예다. `destination`을 지정하지 않아도 접수 정보는 만들 수 있지만, 프로필의 추천값은 제출 선택으로 바뀌지 않는다.
+## 파일에서 요청 읽기
+
+파일에서 요청을 읽으려면 `--file`을 쓰세요. 제출 대상을 아직 정하지 않은 예입니다.
 
 ```sh
 printf '%s\n' '원본을 보존하고 문서 검토 보고서를 작성한다.' > request.txt
@@ -55,9 +47,11 @@ node "$SKILL_DIR/runtime/workrelay.cjs" intake --profile "$PRIVATE_DIR/docs/prof
   --task document-review --file request.txt
 ```
 
-## 접수 후 제출 목적지 확정
+<a id="접수-후-제출-목적지-확정"></a>
 
-목적지 없이 접수했다면 최초 기록을 유지한다. 사용자가 명시적으로 선택한 저장소와 대상 브랜치에 한해 아래 명령을 실행한다. `show` 출력은 비공개로 다룬다.
+## 나중에 제출 대상 정하기
+
+처음 기록을 보존하세요. 아래 명령에서 `INTAKE`는 원래 요청 기록, `TARGET`과 `BASE`는 사용자가 직접 선택한 값입니다. 조회 결과는 비공개로 보관하세요.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" destination show --intake "$INTAKE"
@@ -65,10 +59,21 @@ node "$SKILL_DIR/runtime/workrelay.cjs" destination confirm --intake "$INTAKE" -
 node "$SKILL_DIR/runtime/workrelay.cjs" destination show --intake "$INTAKE"
 ```
 
-`source`가 `unselected`에서 `confirmation`으로 바뀌고 `intakeSha256`은 그대로다. 접수 시 선택한 경우에는 `intake`이며 교체할 수 없다. 나중에 확정하면 원래 접수 옆에 해당 작업 전용 비공개 이벤트를 한 번만 남긴다. 미리보기·프로필 추천·Git 원격은 확정이 아니다. PR 인계와 병합은 같은 선택을 실제 PR과 대조하며 누락·모호함·불일치 시 멈춘다. 확정은 원격 쓰기를 하지 않는다. 기존 PR 조회, 브랜치 또는 PR 게시, 특정 PR과 HEAD의 병합 승인은 각각 별도 행동이다. 구버전에서 이미 중단 기록(예: `handoff_blocked`)을 저장했다면 해당 기록을 보존하고 원인을 해결한 뒤 새 실행 ID로 재검증한다. 확정은 중단을 해제하지 않는다.
+이미 확정한 대상은 바꿀 수 없습니다. 구버전에서 `handoff_blocked` 같은 중단 기록이 남았다면 대상을 지정해도 중단 상태는 해제되지 않습니다. 원인을 해결한 뒤 새 실행 ID로 다시 검증하세요.
 
-## 제출 전 경계
+<a id="제출-전-경계"></a>
 
-`destination`은 이번 요청에서 명시한 저장소와 base이고, `suggestedDestination`은 프로필의 추천값이다. 입력한 목적지가 있어도 출력의 `publicationAuthority`는 `not_granted`다. 프로필이나 선택된 목적지만으로 게시 권한을 추정하지 않는다. 실제 제출 전에는 요청의 게시 범위와 저장소 접근권을 별도로 확인한다. 목적지 또는 접근권이 불분명하면 게시하지 않는다.
+## PR을 열기 전에 확인할 권한
 
-이 명령은 검증 방법과 관찰 결과를 **설정**할 뿐 실행하거나 통과를 보증하지 않는다. 검증된 변경의 PR 제출은 별도 [인계 명령](../pr-handoff/usage.ko.md)으로 진행한다. 현재 동작과 전체 목표의 차이는 [범용 PR 오케스트레이션 설계](../pr-workflow/design.md)를 참고한다.
+프로필의 추천값과 Git 원격 주소는 참고용입니다. 실제 대상은 `destination`에서 확인하세요. 대상을 정하는 것과 푸시, PR 게시, 머지 승인은 각각 별도입니다. 사용자가 게시를 요청했고 저장소에 접근할 수 있는 경우에만 [검증한 커밋으로 PR을 여세요](../pr-handoff/usage.ko.md).
+
+<details>
+<summary>프로필 필드와 기록 값 자세히 보기</summary>
+
+- `sources`는 `chat`과 `file` 중에 고릅니다. `workspace.mode`는 `current`, `directory`, `worktree` 중에 고릅니다.
+- `roles`에는 담당자를 설명하고, `verification`에는 `method`와 확인할 `outcome`을 적습니다.
+- `implementationMethod`의 기본값은 `native`이며 `pstack`도 선택할 수 있습니다. [작업 방식 지정하기](../execution-routing/usage.ko.md)
+- 출력에는 요청 출처인 `source.type`, 스킬 버전인 `skillVersion`, 프로필 ID와 버전인 `profile.id`, `profile.version`이 들어 있습니다. 요청 파일 권한은 `0600`입니다.
+- `defaults`는 `suggestedDestination`에 표시됩니다. 대상을 나중에 확정하면 `source`가 `unselected`에서 `confirmation`으로 바뀌고 `intakeSha256`은 유지됩니다. 처음에 정했다면 `source`는 `intake`입니다. 대상을 고른 뒤에도 `publicationAuthority`는 `not_granted`입니다.
+
+</details>
