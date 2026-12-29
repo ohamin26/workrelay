@@ -10,7 +10,7 @@ Start with **how you launched the task**. Sending the same request under a new t
 | The terminal closed after `supervise run` | [Check the last saved status](#status) |
 | You lost the response while opening a PR | [Look for the existing PR](../pr-handoff/usage.md#resume-safely) |
 
-These commands use [WorkRelay 2.0.0](../installation/quickstart.md). Set `SKILL_DIR` to the installed skill directory and `INTAKE` to the original `<task ID>.intake.json` path. For npm 1.2.0, use the [versioned checkpoint guide](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.md#task-checkpoints).
+These commands use [WorkRelay 2.0.0](../installation/quickstart.md). Set `SKILL_DIR` to the installed skill directory and `INTAKE` to the original `<task ID>.intake.json` path.
 
 <a id="chat"></a>
 
@@ -24,7 +24,7 @@ Check the original request and the latest checkpoint, then tell me where we left
 Continue with the remaining work without repeating completed steps.
 ```
 
-A checkpoint captures decisions, unsuccessful attempts, the last check and the next step. You can also inspect it from the terminal.
+To read the last check and next step in a terminal, run:
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" checkpoint resume --intake "$INTAKE"
@@ -67,4 +67,4 @@ node "$SKILL_DIR/runtime/workrelay.cjs" supervise resume \
 
 ## Using the archived standalone runner
 
-The old `resume-session` command belongs to the standalone runner. Preserve the original worktree, prompts and logs. See the [original instructions](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/usage.md) and [compatibility notes](../standalone-runner/archive.md).
+If you used `resume-session`, keep the original worktree, prompts, and logs. Find the matching guide under [previous versions and separate tools](../README.md#previous-versions).

@@ -2,4 +2,6 @@
 
 [English](acceptance.md) | [한국어](acceptance.ko.md)
 
-This file is retained for old links only. These criteria described the former standalone runner and are not current WorkRelay acceptance criteria. See the [original criteria at the pinned tag](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/acceptance.md) only for historical behavior; see the [runner archive](../standalone-runner/archive.md) for current compatibility boundaries. For WorkRelay tasks, define observable outcomes in the selected profile and freeze them in a verification plan.
+Use the [current resume guide](usage.md) and define observable outcomes in the profile for the task. Freeze those outcomes in the [verification plan](../verification-evidence/usage.md).
+
+For the separate `orchestrator` tool, see the [compatibility guide](../standalone-runner/archive.md) and [original session-resume criteria](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/acceptance.md).

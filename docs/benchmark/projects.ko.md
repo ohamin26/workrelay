@@ -2,7 +2,7 @@
 
 [English](projects.md) | **한국어**
 
-**독립 채점에서 세 조건 모두 6건 중 6건이 합격했다.** Codex 단독이 평균 52.60초로 가장 빨랐다. WorkRelay를 적용하면 평균 2.01초 더 걸렸고 총 토큰은 16.8% 줄었다. 캐시를 제외한 입력과 출력은 모두 늘었다. 이번 결과로 품질 향상이나 요금 절감을 주장할 수 없다.
+**Codex 단독, 지침을 추가한 Codex, WorkRelay 1.2.0을 적용한 Codex에서 각각 6건 모두 독립 검사를 통과했다.** Codex 단독이 평균 52.60초로 가장 빨랐다. WorkRelay 조건에서는 평균 2.01초 더 걸렸다. 총 토큰은 16.8% 줄었지만 캐시를 제외한 입력과 출력은 늘었다. 실제 청구액은 측정하지 않았다.
 
 ## 품질과 시간
 
@@ -14,7 +14,7 @@
 
 ¹ 제출한 테스트는 원본에서 실패하고 수정본에서 통과했다. 18회 모두 완료를 보고했고 변경 범위를 지켰다. 잘못된 완료 보고, 실행 실패, 시간 초과, 사용량 누락은 없었다. C의 로컬 검증 상태도 6회 모두 `verified`였다.
 
-**제출한 테스트가 오류를 잡는지도 확인했다.** 실행 시작 후, 제출본을 열거나 채점하기 전에 [별도 등록한 보조 평가](https://github.com/ohamin26/workrelay/issues/75#issuecomment-7939767751)다. 통과한 결과마다 [오류를 하나씩 추가](../../tests/benchmark/projects/mutations.cjs)했다. 예를 들어 버전의 빌드 정보를 지우거나, 중복 키의 오류 행을 하나 밀거나, 역방향 패치를 비웠다. 각 변경이 독립 검사에 걸리고 동작을 바꾸지 않은 대조군은 통과하는지 확인했다. **A·B·C 모두 24/24건을 탐지했다.** 같은 과제에 같은 네 결함을 반복한 결과다. 테스트의 모든 약점이나 유지보수성을 평가한 수치는 아니다.
+**제출한 테스트가 오류를 잡는지도 확인했다.** 제출본을 열거나 채점하기 전에 별도 검사를 등록했다. 통과한 결과에 빌드 정보 누락, 중복 키 줄 번호 오류, 빈 역방향 패치 같은 오류를 하나씩 넣었다. 세 조건 모두 실험에서 넣은 오류 24/24건을 찾아냈고, 동작을 바꾸지 않은 대조군은 통과했다. 과제마다 같은 네 가지 오류를 반복해 검사한 결과다. [검사 계획](https://github.com/ohamin26/workrelay/issues/75#issuecomment-7939767751) · [오류를 넣는 코드](../../tests/benchmark/projects/mutations.cjs)
 
 ## 토큰 사용량
 
@@ -78,6 +78,9 @@ node "$PROJ/report.cjs" docs/benchmark/projects.jsonl
 npm run test:benchmark
 ```
 
+<details>
+<summary>WorkRelay 1.2.0으로 다시 측정하기</summary>
+
 새 실험은 위 버전의 도구를 갖춘 별도 전체 클론과 민감한 파일이 없는 격리 환경에서 실행한다. 공식 Node.js 배포본의 npm 10.9.8과 같은 패키지 파일이 필요하다. 원본 대조는 모델을 쓰지 않는다. 마지막 `--live` 명령만 인증된 계정으로 Codex를 18회 호출한다. 도중에 중단되면 부분 결과를 보존하고 임의의 재실행을 섞지 않는다.
 
 아래 명령은 [실험에 사용한 커밋](https://github.com/ohamin26/workrelay/tree/ed7784eb332682b27faaa8f99a2b357005ffa865)에서 실행한다.
@@ -97,3 +100,5 @@ node "$PROJ/grade.cjs" --grade "$OUT/live" > "$OUT/results.jsonl"
 node "$PROJ/report.cjs" "$OUT/results.jsonl"
 node "$PROJ/mutations.cjs" "$OUT/live" "$OUT/results.jsonl" > "$OUT/mutations.jsonl"
 ```
+
+</details>

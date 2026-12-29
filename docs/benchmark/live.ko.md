@@ -55,7 +55,7 @@ C는 A보다 캐시 입력이 272,942개 적었지만 일반 입력이 30,703개
 
 이번 6건도 제출한 코드를 복사해 다시 검사했다. 정책 오류를 넣은 뒤 4/11, 수정 후 11/11과 추가 8/8을 통과했다. PR을 만들었다는 응답이 사라진 상황에서도 검증한 커밋과 일치하는 모의 PR이 하나씩 있었다. [재채점 결과](live-regrade.json) 실제 PR의 외부 지연은 측정하지 않았다.
 
-[WorkRelay의 선택 설정](https://github.com/ohamin26/workrelay/blob/1e21862f0918aebebff04cd314246a0e7d4bc85e/skills/workrelay/references/supervision.ko.md)은 모델에 검증 명령 선택이나 통과 권한을 주지 않는다. 중간 검사에 통과해도 최종 검증 결과로 기록하지 않는다. 모델이 종료되면 전체 검증을 다시 실행해야 한다. 여러 프로세스가 동시에 쓰는 것을 완전히 막을 수 없으므로, 검증을 수행하는 프로그램과 비공개 기록에 대한 접근을 따로 제한해야 한다. 실험 프로그램은 WorkRelay에서 작업을 관리하는 Ruby 코드를 호출했다. 실제 Codex CLI가 검증 도구에 요청을 보내고 결과를 받는 과정도 따로 확인했다. Claude Code 2.1.357은 실제 CLI를 로컬 모의 API에 연결해 결과를 받은 뒤 파일을 수정하는지 확인했다. 성능 비교는 Codex에 한정된다.
+당시 선택 기능에서는 검증 명령과 통과 여부를 모델이 결정할 수 없었다. [실험 당시 설정](https://github.com/ohamin26/workrelay/blob/1e21862f0918aebebff04cd314246a0e7d4bc85e/skills/workrelay/references/supervision.ko.md) 중간 검사에 통과해도 최종 검증 결과로 기록하지 않는다. 모델이 종료되면 전체 검증을 다시 실행해야 한다. 여러 프로세스가 동시에 쓰는 것을 완전히 막을 수 없으므로, 검증을 수행하는 프로그램과 비공개 기록에 대한 접근을 따로 제한해야 한다. 실험 프로그램은 WorkRelay에서 작업을 관리하는 Ruby 코드를 호출했다. 실제 Codex CLI가 검증 도구에 요청을 보내고 결과를 받는 과정도 따로 확인했다. Claude Code 2.1.357은 실제 CLI를 로컬 모의 API에 연결해 결과를 받은 뒤 파일을 수정하는지 확인했다. 성능 비교는 Codex에 한정된다.
 
 ## 재현
 
@@ -68,6 +68,9 @@ node tests/benchmark/operator/report.cjs docs/benchmark/live.jsonl
 npm run test:benchmark
 ```
 
+<details>
+<summary>당시 버전으로 실행 중 검증 실험 다시 하기</summary>
+
 재실행에는 #94의 Git 번들 6개와 기준 커밋, macOS `sandbox-exec`, 로그인한 Codex와 대화형 터미널이 필요하다. 격리 환경에서 [사용자 역할을 맡은 세션의 진행 방법](supervised.ko.md)을 따른다. 실험용 호출·시간 상한이 없고 계정 사용량이 발생한다.
 
 아래 명령은 [실험에 사용한 커밋](https://github.com/ohamin26/workrelay/tree/1e21862f0918aebebff04cd314246a0e7d4bc85e)에서 실행한다.
@@ -78,3 +81,5 @@ node tests/benchmark/live/reliability.cjs "$BUNDLES_94"
 node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 1 --live-verification
 node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 2 --live-verification
 ```
+
+</details>

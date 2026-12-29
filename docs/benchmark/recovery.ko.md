@@ -62,7 +62,7 @@ C는 A보다 캐시 입력을 253,142개 덜 썼다. 일반 입력 18,179개와 
 
 - #98에서 제출한 결과 6개와 API, CLI, 정책, 테스트, 변경 범위에 의도적으로 넣은 오류 30건을 검사했다. 이전 버전의 검사 결과, 이번에 직접 검사한 결과, 복사본에서 검사한 결과가 36건 모두 같았다. 오류는 전부 찾았다. [기존 판정 대조](recovery-reliability.json) 기존 Ruby 검사 150개와 추가 CLI 검사 4개를 통과했다.
 - 이번 결과 6건을 다시 채점했다. 이전 정책을 넣었을 때는 필수 검사 4/11, 수정 후에는 11/11과 추가 검사 8/8을 통과했다. PR을 만들었다는 응답이 사라진 상황에서도 검증한 커밋과 일치하는 모의 PR이 하나씩 있었다. 외부 PR 서비스 지연은 측정하지 않았다. [재채점 결과](recovery-regrade.json)
-- [실행 중 전달](https://github.com/ohamin26/workrelay/blob/ee5420744d062478574ea25e173b6411bb92e921/skills/workrelay/references/supervision.ko.md)은 Codex와 Claude Code 모두 **기본값은 꺼짐**이다. `--live-verification`을 지정하면 중간 검증만 별도 복사본에서 한다. 원본과 복사본에 변경이 생기는지 감시한다. 복사하거나 일치 여부를 확인하는 데 실패하면 중단한다. 중간 검사 결과만으로 PR 제출을 승인할 수 없다. 옵션을 생략하면 모델 종료 후 전체 검증을 그대로 수행한다.
+- 이 실험에서 사용한 버전은 Codex와 Claude Code 모두 실행 중 검증 결과 전달이 **기본으로 꺼져 있었다.** [당시 실행 중 검증 설정](https://github.com/ohamin26/workrelay/blob/ee5420744d062478574ea25e173b6411bb92e921/skills/workrelay/references/supervision.ko.md) `--live-verification`을 지정하면 중간 검증만 별도 복사본에서 한다. 원본과 복사본에 변경이 생기는지 감시한다. 복사하거나 일치 여부를 확인하는 데 실패하면 중단한다. 중간 검사 결과만으로 PR 제출을 승인할 수 없다. 옵션을 생략하면 모델 종료 후 전체 검증을 그대로 수행한다.
 - 읽기 전용 파일 권한과 변경 감지로 같은 OS 계정의 프로세스가 원본, 자격 증명, 검증 기록에 접근하는 것을 완전히 막을 수 없다. 링크, 연결된 worktree, 얕은 복제, 크기 상한을 넘는 저장소도 지원하지 않는다. 신뢰할 수 있는 검증 프로그램을 사용하고 관련 파일에 대한 접근을 따로 제한한 환경에서만 켠다. 테스트의 판정 일치만으로 일반 환경의 안전성까지 입증할 수 없다.
 
 ## 재현
@@ -76,6 +76,9 @@ node tests/benchmark/operator/report.cjs docs/benchmark/recovery.jsonl
 npm run test:benchmark
 ```
 
+<details>
+<summary>당시 버전으로 검증 결과 전달과 복구 다시 시험하기</summary>
+
 기존 판정 대조에는 #98 Git 번들 6개와 기준 커밋이 필요하다. 다시 측정하려면 macOS `sandbox-exec`, 로그인한 Codex와 대화형 터미널로 [사용자 역할을 맡은 세션의 진행 방법](supervised.ko.md)을 따른다. 실험용 호출·시간 상한이 없고 계정 사용량이 발생한다.
 
 아래 명령은 [실험에 사용한 커밋](https://github.com/ohamin26/workrelay/tree/ee5420744d062478574ea25e173b6411bb92e921)에서 실행한다.
@@ -86,3 +89,5 @@ node tests/benchmark/recovery/reliability.cjs "$BUNDLES_98"
 node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 1 --live-verification
 node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 2 --live-verification
 ```
+
+</details>

@@ -4,4 +4,6 @@
 
 [English](acceptance.md) | [한국어](acceptance.ko.md)
 
-기존 링크에서 찾아올 수 있도록 남겨 둔 문서입니다. 별도로 배포했던 `orchestrator`의 동작은 [당시 테스트 통과 기준](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/acceptance.ko.md)에, 현재 WorkRelay와 함께 쓸 수 있는 범위는 [이전 도구 안내](../standalone-runner/archive.ko.md)에 나와 있습니다. 현재 WorkRelay에서는 프로필에 직접 확인할 수 있는 작업 결과를 정하고 검증 계획에 넣으세요.
+지금 WorkRelay에서 작업을 재개하려면 [중단한 작업 이어가기](usage.ko.md)를 참고하세요. 프로필에서 직접 확인할 수 있는 결과를 정한 뒤 [검증 계획](../verification-evidence/usage.ko.md)에 확정해 두세요.
+
+별도 도구인 `orchestrator`가 필요하다면 [호환성 안내](../standalone-runner/archive.ko.md)와 [당시 테스트 기준](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/acceptance.ko.md)을 참고하세요.

@@ -52,6 +52,9 @@ node tests/benchmark/operator/report.cjs docs/benchmark/supervised.jsonl
 npm run test:benchmark
 ```
 
+<details>
+<summary>당시 버전으로 자동 복구 실험 다시 하기</summary>
+
 실험을 다시 실행하려면 위 환경, 로그인한 Codex, 대화형 터미널, macOS `sandbox-exec`가 필요하다. 민감한 자료가 없는 격리 환경을 사용한다. **실험용 호출 수와 시간 상한이 없으며 계정 사용량이 발생한다.** 대기 중인 각 조건을 `A view`로 열고 `A start`, `A change`, `A resume 메시지`, `A help 메시지`, `A stop` 중 해당하는 입력을 보낸다. 문자를 조건에 맞춰 바꾼다. C의 자동 처리 중에는 입력하지 않는다.
 
 아래 명령은 [실험에 사용한 커밋](https://github.com/ohamin26/workrelay/tree/a05922e3107301e9da93648f7babe10b272042f3)에서 실행한다.
@@ -62,3 +65,5 @@ node tests/benchmark/supervised/run.cjs --live "$OUT/trials" 1
 node tests/benchmark/supervised/run.cjs --live "$OUT/trials" 2
 node tests/benchmark/operator/report.cjs "$OUT/trials/results.jsonl"
 ```
+
+</details>

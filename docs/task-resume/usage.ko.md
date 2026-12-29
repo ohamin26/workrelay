@@ -10,7 +10,7 @@
 | `supervise run`으로 시작했는데 터미널이 닫혔어요 | [마지막 상태 확인하기](#status) |
 | PR을 열다가 응답이 끊겼어요 | [기존 PR 조회하기](../pr-handoff/usage.ko.md#다시-실행할-때) |
 
-아래 터미널 명령은 [WorkRelay 2.0.0](../installation/quickstart.ko.md)을 기준으로 합니다. `SKILL_DIR`은 설치한 스킬 폴더, `INTAKE`는 처음 저장한 `<작업 ID>.intake.json`의 경로입니다. npm 1.2.0을 쓰고 있다면 [해당 버전의 체크포인트 안내](https://github.com/ohamin26/workrelay/blob/v1.2.0/skills/workrelay/references/execution.ko.md#task-checkpoints)를 참고하세요.
+아래 터미널 명령은 [WorkRelay 2.0.0](../installation/quickstart.ko.md)을 기준으로 합니다. `SKILL_DIR`은 설치한 스킬 폴더, `INTAKE`는 처음 저장한 `<작업 ID>.intake.json`의 경로입니다.
 
 <a id="chat"></a>
 
@@ -24,13 +24,13 @@ $workrelay 작업 ID는 readme-check이고 기록은 ~/private/review/records에
 이미 끝낸 일은 빼고 남은 작업부터 이어가 줘.
 ```
 
-체크포인트에는 결정한 내용, 실패한 시도, 마지막 검사 결과와 다음에 할 일이 담겨 있습니다. 터미널에서 직접 확인하려면 아래 명령을 실행하세요.
+터미널에서 마지막 검사 결과나 다음에 할 일을 확인하려면 아래 명령을 실행하세요.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" checkpoint resume --intake "$INTAKE"
 ```
 
-`recovered`가 나오면 기록 폴더의 `<작업 ID>.checkpoint.json`에서 `notes`를 확인하세요. 이 명령은 프로세스를 시작하지 않습니다. 원문을 따로 저장하지 않았다면 처음 요청한 내용도 준비하세요. [원문과 체크포인트 관리](../../skills/workrelay/references/execution.ko.md#request-recovery)
+`recovered`가 나오면 기록 폴더의 `<작업 ID>.checkpoint.json`에서 `notes`를 확인하세요. 명령은 기록만 읽습니다. 원문을 보관하지 않았다면 처음 요청한 내용도 준비하세요. [원문과 체크포인트 관리](../../skills/workrelay/references/execution.ko.md#request-recovery)
 
 <a id="status"></a>
 
@@ -40,7 +40,7 @@ node "$SKILL_DIR/runtime/workrelay.cjs" checkpoint resume --intake "$INTAKE"
 node "$SKILL_DIR/runtime/workrelay.cjs" supervise status --intake "$INTAKE"
 ```
 
-`state`는 마지막으로 저장한 상태입니다. 터미널이 닫혀도 백그라운드 작업은 계속될 수 있고, 반대로 컴퓨터를 재시작한 뒤에도 `running`이 남을 수 있습니다.
+`state`는 마지막으로 저장한 상태입니다. 터미널을 닫아도 작업이 계속될 수 있고, 재부팅 뒤에는 예전 `running` 상태가 남아 있을 수 있습니다.
 
 | 표시된 상태 | 다음에 할 일 |
 |---|---|
@@ -69,4 +69,4 @@ node "$SKILL_DIR/runtime/workrelay.cjs" supervise resume \
 
 ## 예전 버전의 `orchestrator`를 쓰고 있다면
 
-`resume-session`은 별도로 배포했던 `orchestrator`의 명령입니다. 처음에 쓴 worktree, 프롬프트, 로그를 유지하고 [당시 사용법](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/usage.ko.md)과 [호환성 안내](../standalone-runner/archive.ko.md)를 참고하세요.
+예전 버전에서 `resume-session`을 썼다면 원래 worktree와 프롬프트, 로그를 보관하고 [예전 버전과 별도 도구](../README.ko.md#previous-versions)에서 해당 버전의 안내를 찾으세요.

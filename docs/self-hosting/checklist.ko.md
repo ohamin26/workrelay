@@ -10,5 +10,8 @@
 <a id="4-범용성-검증"></a>
 <a id="5-안정판"></a>
 
+지금 WorkRelay 패키지를 배포하려면 [현재 릴리스 절차](rollout.ko.md)에서 검사 항목을 확인하세요.
 
-이 체크리스트는 예전에 `orchestrator`를 이 저장소의 개발에 직접 적용할 때 사용했습니다. 배포할 패키지는 [현재 릴리스 절차](rollout.ko.md)에 따라 검사하세요. 기존 설치와의 호환성은 [보관 안내](../standalone-runner/archive.ko.md), v1.0.0의 검증 결과는 [당시 릴리스 기록](stable/release.ko.md)에서 확인할 수 있습니다.
+- [기존 `orchestrator` 설치의 호환성 안내](../standalone-runner/archive.ko.md)
+- [이전 `orchestrator` 체크리스트 원문](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/self-hosting/checklist.ko.md)
+- [v1.0.0 릴리스 기록](stable/release.ko.md)

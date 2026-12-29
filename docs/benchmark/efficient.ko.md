@@ -65,6 +65,9 @@ node tests/benchmark/operator/report.cjs docs/benchmark/supervised.jsonl
 npm run test:benchmark
 ```
 
+<details>
+<summary>당시 Ruby 버전으로 판정을 대조하고 다시 실행하기</summary>
+
 과거 판정 재현에는 #84의 원본 Git 번들 6개가 있는 디렉터리와 기준 커밋이 필요하다. 라이브 재실행은 로그인한 Codex, 대화형 터미널, macOS `sandbox-exec`가 있는 격리 환경에서 [사용자 역할을 맡은 세션의 진행 방법](supervised.ko.md)을 따른다. 호출 횟수나 시간에는 별도 제한이 없다. 모델을 호출하면 계정 사용량에 반영된다.
 
 아래 명령은 [실험에 사용한 커밋](https://github.com/ohamin26/workrelay/tree/74caf761ac3ae9c1bc979341fb9166d0d80a4009)에서 실행한다.
@@ -76,3 +79,5 @@ node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 1
 node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 2
 node tests/benchmark/operator/report.cjs "$OUT/trials/results.jsonl"
 ```
+
+</details>

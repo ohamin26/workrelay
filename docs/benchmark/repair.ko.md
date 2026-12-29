@@ -80,6 +80,9 @@ node tests/benchmark/operator/report.cjs docs/benchmark/repair.jsonl
 npm run test:benchmark
 ```
 
+<details>
+<summary>당시 버전으로 수정 기능 다시 시험하기</summary>
+
 재실행에는 #89 Git 번들 6개와 기준 커밋, 로그인한 Codex, 대화형 터미널, macOS `sandbox-exec`가 필요하다. 민감한 자료가 없는 격리 환경에서 [사용자 역할을 맡은 세션의 진행 방법](supervised.ko.md)을 따른다. `--check`는 모델 호출 전에 중단한다. `--live`는 실험에서 호출 횟수와 시간을 따로 제한하지 않으며, 모델을 호출하면 계정 사용량에 반영된다.
 
 아래 명령은 [실험에 사용한 커밋](https://github.com/ohamin26/workrelay/tree/b720c832973ce7cd9fb188bfca1832d702845ab6)에서 실행한다.
@@ -92,3 +95,5 @@ node tests/benchmark/repair/replay.cjs --live "$BUNDLES_89" "$OUT/variants"
 node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 1 --guided
 node tests/benchmark/efficient/run.cjs --live "$OUT/trials" 2 --guided
 ```
+
+</details>
