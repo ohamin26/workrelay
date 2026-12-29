@@ -51,7 +51,7 @@ node "$SKILL_DIR/runtime/workrelay.cjs" supervise status --intake "$INTAKE"
 
 ## WorkRelay도 종료됐다면
 
-처음 사용한 원문 파일(`ORIGINAL`), 도구(`PROVIDER`), 검증기(`VALIDATOR`)를 그대로 지정하세요. Codex는 `codex`, Claude Code는 `claude`입니다. 처음에 `--verify-first` 같은 옵션을 썼다면 함께 넣으세요. 아래 예시는 작업과 수정을 이미 승인한 경우입니다.
+처음 쓴 요청 파일(`ORIGINAL`)과 작업 도구(`PROVIDER`), 검증에 사용한 스크립트나 프로그램(`VALIDATOR`)을 그대로 지정하세요. Codex는 `codex`, Claude Code는 `claude`입니다. 처음에 `--verify-first` 같은 옵션을 썼다면 함께 넣으세요. 아래 예시는 작업과 수정을 이미 승인한 경우입니다.
 
 ```sh
 node "$SKILL_DIR/runtime/workrelay.cjs" supervise resume \
@@ -61,10 +61,12 @@ node "$SKILL_DIR/runtime/workrelay.cjs" supervise resume \
 
 - **작업 결과를 저장한 뒤 중단됐다면** WorkRelay가 해당 시도의 기록과 현재 작업 내용을 대조합니다. 일치하면 모델에 같은 일을 다시 맡기지 않습니다. 남은 독립 검증은 그대로 진행합니다.
 - **승인을 기다리는 중이라면** 실제로 승인한 뒤에만 위 명령에 `--wait "$WAIT_ID" --decision "$DECISION_ID"`를 추가하세요. `WAIT_ID`는 상태 조회에 나온 `waitId`, `DECISION_ID`는 해당 요청을 승인했을 때 남긴 ID입니다. `waitId`가 없는 오류에는 쓰지 마세요.
-- **원문이나 검증기가 달라졌거나 기록이 맞지 않으면** 원래 파일과 실행 환경부터 확인하세요. 작업 기록을 지우거나 새 ID로 다시 시작하면 이전 시도를 확인할 수 없습니다.
+- **요청 원문이나 검증에 쓰던 파일이 바뀌었거나 기록이 맞지 않으면** 원래 파일과 실행 환경부터 확인하세요. 작업 기록을 지우거나 새 ID로 다시 시작하면 이전 시도를 확인할 수 없습니다.
 
 [자동 재시작과 수정 한도](../../skills/workrelay/references/supervision.ko.md#resume) · [업데이트 후 이전 설치본 복원](../installation/npm.ko.md#이전-설치본으로-복귀하거나-작업-재개)
 
-## 예전 독립 실행기를 쓰고 있다면
+<a id="예전-독립-실행기를-쓰고-있다면"></a>
 
-`resume-session`은 예전 독립 실행기의 명령입니다. 기존 worktree와 프롬프트, 로그를 유지하고 [당시 사용법](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/usage.ko.md)과 [호환성 안내](../standalone-runner/archive.ko.md)를 참고하세요.
+## 예전 버전의 `orchestrator`를 쓰고 있다면
+
+`resume-session`은 별도로 배포했던 `orchestrator`의 명령입니다. 처음에 쓴 worktree, 프롬프트, 로그를 유지하고 [당시 사용법](https://github.com/ohamin26/workrelay/blob/standalone-runner-v0.1.0/docs/task-resume/usage.ko.md)과 [호환성 안내](../standalone-runner/archive.ko.md)를 참고하세요.

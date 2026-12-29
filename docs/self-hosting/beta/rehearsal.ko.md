@@ -7,4 +7,4 @@
 
 [English](rehearsal.md) | [한국어](rehearsal.ko.md)
 
-이 리허설은 독립 실행기의 과거 자체 적용을 기록합니다. 절차와 결과는 현재 WorkRelay 동작이나 릴리스 검사가 아닙니다. 패키지 검사는 [현재 릴리스 절차](../rollout.ko.md), 기존 실행기 호환성은 [고정 보관 안내](../../standalone-runner/archive.ko.md), 과거 근거는 [v1.0.0 릴리스 기록](../stable/release.ko.md)을 참고하세요.
+이 문서는 예전에 `orchestrator`를 이 저장소의 개발에 직접 적용해 본 기록입니다. 당시 절차와 결과는 그때의 동작을 설명합니다. 지금 배포할 패키지를 검사할 때는 [현재 릴리스 절차](../rollout.ko.md)를 따르세요. 기존 설치를 계속 쓸 때는 [호환성 안내](../../standalone-runner/archive.ko.md), 당시 검증 내역은 [v1.0.0 릴리스 기록](../stable/release.ko.md)에서 확인할 수 있습니다.
