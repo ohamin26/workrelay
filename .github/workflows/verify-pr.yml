@@ -2,13 +2,34 @@ name: WorkRelay PR
 on:
   pull_request:
     branches: [main]
+    types: [opened, reopened, synchronize, edited]
 
 permissions:
   contents: read
 
 jobs:
+  titles:
+    name: Commit and PR titles
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Check the title and commits introduced by this PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: node scripts/check-commit-titles.cjs "$BASE_SHA" "$HEAD_SHA" "$PR_TITLE"
   candidates:
     name: Runtime feasibility (${{ matrix.os }})
+    needs: titles
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -41,6 +62,7 @@ jobs:
           npm run pack:workrelay:candidate -- --out-dir "$RUNNER_TEMP/probes"
   legacy:
     name: Archived compatibility (${{ matrix.os }})
+    needs: titles
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -81,13 +103,13 @@ jobs:
           npm run test:runner-compat -- "$archive/bin/orchestrator"
   verify:
     name: WorkRelay PR verification
-    needs: [candidates, legacy]
+    needs: [titles, candidates, legacy]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Require successful default and archived checks on both platforms
-        if: ${{ needs.candidates.result != 'success' || needs.legacy.result != 'success' }}
+      - name: Require valid titles and successful checks on both platforms
+        if: ${{ needs.titles.result != 'success' || needs.candidates.result != 'success' || needs.legacy.result != 'success' }}
         run: exit 1
       - name: Check source branch name
         shell: bash

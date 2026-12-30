@@ -42,12 +42,13 @@ WorkRelay를 개발할 때는 전용 GitHub Project에서 **이슈와 PR**을 �
 
 `main` 보호 규칙에는 아래 GitHub Actions 검사를 필수로 지정한다. PR에는 대상 브랜치의 최신 변경이 반영돼 있어야 하며, 리뷰에서 나온 논의도 모두 해결해야 한다.
 
-1. [브랜치 이름 규칙](branch-naming.ko.md)에 맞는 브랜치에서 `main`으로 PR을 연다. 변경 범위와 검증 결과를 확인하고 이슈 카드를 In Review로 옮긴다.
+1. [브랜치 이름 규칙](branch-naming.ko.md)에 맞는 브랜치에서 `main`으로 PR을 연다. [커밋 첫 줄과 PR 제목](branch-naming.ko.md#commit-titles)에 변경 유형을 붙이고, 본문에 관련 이슈와 검증 결과를 적는다. 연결된 이슈 카드를 In Review로 옮긴다.
+   - CI는 PR 제목과 새 커밋(`base..head`)의 첫 줄을 먼저 검사한다. PR을 다시 열거나 커밋을 푸시할 때, 제목이나 본문을 수정할 때도 CI가 다시 실행된다.
 2. 대상 브랜치의 최신 커밋과 PR의 HEAD를 기준으로 `WorkRelay PR verification`이 통과했는지 확인한다. 현재 Node.js 기반 WorkRelay의 테스트를 실행하고, Ruby 버전에서 쓰던 고정 테스트 데이터와 기존 `orchestrator`가 남긴 검증 기록도 호환되는지 확인한다. PR이 초안이거나 충돌이 있으면 병합하지 않는다. 해결하지 않은 리뷰 의견이나 변경 요청이 있거나 필수 승인이 남아 있어도 마찬가지다.
-3. 작업을 맡은 에이전트가 방금 검증한 HEAD를 지정해 `gh pr merge <번호> --squash --match-head-commit <검증한-SHA>`를 실행한다. CI가 끝날 때까지 기다리되 사용자에게 같은 승인을 다시 요청하지 않는다. PR의 HEAD나 대상 브랜치의 최신 커밋이 바뀌면 다시 검증한다. 관리자 권한으로 우회하거나 강제 푸시하지 않는다.
+3. CI가 끝나면 PR 제목을 다시 확인한다. 제목 뒤에 ` (#PR번호)`를 붙여 `SQUASH_TITLE`에 저장하고 `gh pr merge <번호> --squash --match-head-commit <검증한-SHA> --subject "$SQUASH_TITLE"`을 실행한다. 사용자에게 같은 승인을 다시 요청하지 않는다. PR 제목이나 HEAD, 대상 브랜치의 최신 커밋이 바뀌면 다시 검증한다. 관리자 권한으로 우회하거나 강제 푸시하지 않는다.
    - 소유자만 브랜치를 변경할 수 있도록 설정한 경우, 검사를 모두 통과해도 CLI가 `BLOCKED`로 중단될 수 있다. 소유자 계정으로 로그인했는지, 적용 중인 규칙이 위에서 설명한 두 가지뿐인지, PR과 필수 검사 규칙에 우회 권한이 있는 계정이나 앱이 없는지 확인한다. 앞선 병합 조건도 모두 다시 확인한다. 하나라도 확인할 수 없다면 중단한다.
-   - 이 경우에만 [GitHub의 일반 PR 병합 API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)에 같은 HEAD를 지정해 `gh api --method PUT repos/ohamin26/workrelay/pulls/<번호>/merge -f merge_method=squash -f sha=<검증한-SHA>`를 실행한다. 응답이 `merged: true`인지 확인하고 GitHub에서 병합 결과를 대조한다. 서버가 거부하면 중단한다. 보호 설정을 바꾸거나 관리자 권한으로 재시도하지 않는다.
-4. GitHub에서 병합 커밋의 SHA를 확인한다. 이슈를 닫고 보드를 Done으로 옮기는 시점은 위 표를 따른다. 작업이 중단됐다면 재개하기 전에 GitHub에서 현재 상태부터 확인한다. 태그 생성, 릴리스 게시, 배포에는 별도 승인이 필요하다.
+   - 이 경우에만 [GitHub의 일반 PR 병합 API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)에 같은 HEAD와 제목을 지정해 `gh api --method PUT repos/ohamin26/workrelay/pulls/<번호>/merge -f merge_method=squash -f sha=<검증한-SHA> -f commit_title="$SQUASH_TITLE"`을 실행한다. 응답이 `merged: true`인지 확인하고 GitHub에서 병합 결과를 대조한다. 서버가 거부하면 중단한다. 보호 설정을 바꾸거나 관리자 권한으로 재시도하지 않는다.
+4. GitHub에서 병합 커밋의 SHA와 제목을 확인한다. 이슈를 닫고 보드를 Done으로 옮기는 시점은 위 표를 따른다. 작업이 중단됐다면 재개하기 전에 GitHub에서 현재 상태부터 확인한다. 태그 생성, 릴리스 게시, 배포에는 별도 승인이 필요하다.
 
 WorkRelay의 [`merge` 명령](../verified-merge/usage.ko.md)을 사용할 때도 위의 기여자 권한, 이슈, 커밋 SHA, 필수 CI 조건을 먼저 확인한다. 스킬을 설치했다고 해서 이 저장소의 PR을 자동으로 병합할 권한이 생기지는 않는다.
 
